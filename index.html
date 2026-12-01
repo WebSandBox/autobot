@@ -38,7 +38,7 @@
 <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:9px">
 <input id="api-url" aria-label="Agent API URL" value="http://localhost:8787" placeholder="https://agent-api.example.com" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
 <input id="api-token" aria-label="Agent API token" type="password" autocomplete="off" placeholder="Bearer token (not stored)" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
-<button class="btn" id="connect-api">CONNECT API</button>
+<button class="btn" id="connect-api">CONNECT API</button><button class="btn" id="orchestrate">RUN 3 AGENTS</button>
 </div>
 <p class="hint" id="api-status" style="margin-top:8px">Disconnected · Token chỉ lưu trong bộ nhớ tab hiện tại. Backend cần cấu hình AGENT_API_TOKEN và AGENT_ALLOWED_ORIGIN.</p>
 </section>
@@ -174,13 +174,33 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
      if(["completed","failed","blocked","planned"].includes(task.status)){clearInterval(poll);poll=null;}
    }catch(error){status("Log stream interrupted: "+error.message);clearInterval(poll);poll=null;}
  }
+ async function refreshApprovals(){
+   if(!activeTask||!connected)return;
+   const data=await request("/api/tasks/"+activeTask);
+   const approvals=data.task.approvals||[];
+   const host=$("approval-list");host.replaceChildren();
+   $("approval-count").textContent=approvals.filter(x=>x.status==="pending").length+" PENDING";
+   if(!approvals.length){host.textContent="No approval requests for this task.";return;}
+   for(const item of approvals){
+     const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;flex-wrap:wrap";
+     const label=document.createElement("span");label.textContent=item.action+" · "+item.status;row.append(label);
+     if(item.status==="pending"){
+       for(const decision of ["approved","rejected"]){
+         const button=document.createElement("button");button.className="btn"+(decision==="approved"?" primary":"");button.textContent=decision.toUpperCase();
+         button.onclick=async()=>{try{await request("/api/tasks/"+activeTask+"/approvals",{method:"POST",body:JSON.stringify({approvalId:item.id,decision})});await refreshApprovals();await refreshLogs();}catch(error){status(error.message);}};
+         row.append(button);
+       }
+     }
+     host.append(row);
+   }
+ }
  async function createTask(){
    if(!connected)throw new Error("Connect the Agent Runtime API first.");
    const data=await request("/api/tasks",{method:"POST",body:JSON.stringify({markdown:$("md").value})});
    activeTask=data.task.id;lastLogCount=0;clearInterval(poll);poll=setInterval(refreshLogs,1200);await refreshLogs();return activeTask;
  }
  $("run").onclick=async()=>{
-   try{const id=await createTask();const result=await request("/api/tasks/"+id+"/run",{method:"POST",body:JSON.stringify({commandId:$("command-id").value})});status("Task "+id+" · "+JSON.stringify(result.result),true);await refreshLogs();}
+   try{const id=await createTask();const result=await request("/api/tasks/"+id+"/run",{method:"POST",body:JSON.stringify({commandId:$("command-id").value})});status("Task "+id+" · "+JSON.stringify(result.result),true);await refreshLogs();await refreshApprovals();}
    catch(error){status(error.message);if(!connected)window.alert(error.message);}
  };
  $("queue").onclick=()=>$("run").click();

@@ -185,7 +185,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
    for(const item of approvals){
      const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;flex-wrap:wrap";
      const label=document.createElement("span");label.textContent=item.action+" · "+item.status;row.append(label);
-     if(item.status==="pending"){
+     if(item.status==="approved" && item.action.startsWith("apply-patch:")){\n       const execute=document.createElement("button");execute.className="btn primary";execute.textContent="EXECUTE IN ISOLATED DOCKER";\n       execute.onclick=async()=>{try{const result=await request("/api/tasks/"+activeTask+"/execute-approved",{method:"POST",body:JSON.stringify({approvalId:item.id})});status("Sandbox execution complete · tests exit "+result.result.testExitCode,true);await refreshApprovals();await refreshLogs();}catch(error){status("Sandbox execution blocked: "+error.message);}};row.append(execute);\n     }\n     if(item.status==="pending"){
        for(const decision of ["approved","rejected"]){
          const button=document.createElement("button");button.className="btn"+(decision==="approved"?" primary":"");button.textContent=decision.toUpperCase();
          button.onclick=async()=>{try{await request("/api/tasks/"+activeTask+"/approvals",{method:"POST",body:JSON.stringify({approvalId:item.id,decision})});await refreshApprovals();await refreshLogs();}catch(error){status(error.message);}};

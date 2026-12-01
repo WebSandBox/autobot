@@ -3,7 +3,7 @@ name: Sandbox Image Build Check
 on:
   pull_request:
     paths:
-      - "Dockerfile.sandbox"
+      - "Dockerfile"\n      - "compose.staging.yml"\n      - "Dockerfile.sandbox"
       - "server/workspace.mjs"
       - ".github/workflows/sandbox-image.yml"
   push:
@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
-      - name: Build sandbox image (no push)
+      - name: Validate staging Compose configuration\n        run: AGENT_API_TOKEN=ci-dummy-token AGENT_ALLOWED_ORIGIN=https://preview.example.test AGENT_ALLOWED_REPOSITORIES=WebSandBox/autobot docker compose -f compose.staging.yml config --quiet\n      - name: Build API image (no push)\n        run: docker build -f Dockerfile -t agent-autorun-backend:ci .\n      - name: Build sandbox image (no push)
         uses: docker/build-push-action@v6
         with:
           context: .

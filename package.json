@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server/index.mjs",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check server/index.mjs && node --check server/runtime.mjs && node --check server/provider.mjs && node --check server/store.mjs && node --check server/workspace.mjs && node scripts/check-ui.mjs && node --check functions/api/health.js && node scripts/check-pages.mjs"
+    "check": "node --check cloudflare/worker.mjs && node --check scripts/autobot-staging-runner.mjs && node --check server/index.mjs && node --check server/runtime.mjs && node --check server/provider.mjs && node --check server/store.mjs && node --check server/workspace.mjs && node scripts/check-ui.mjs && node --check functions/api/health.js && node scripts/check-pages.mjs"
   },
   "engines": {
     "node": ">=20"

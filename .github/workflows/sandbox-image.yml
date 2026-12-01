@@ -1,0 +1,33 @@
+name: Sandbox Image Build Check
+
+on:
+  pull_request:
+    paths:
+      - "Dockerfile.sandbox"
+      - "server/workspace.mjs"
+      - ".github/workflows/sandbox-image.yml"
+  push:
+    branches:
+      - feat/issue-1-auto-assign
+    paths:
+      - "Dockerfile.sandbox"
+      - "server/workspace.mjs"
+      - ".github/workflows/sandbox-image.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build sandbox image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.sandbox
+          push: false
+          tags: agent-autorun-sandbox:ci

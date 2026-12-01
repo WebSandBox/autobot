@@ -17,4 +17,4 @@ Prompt injection can arrive through task Markdown, repository documentation, iss
 
 ## Preview limitation
 
-The current API uses an in-memory task store and a minimal token-based authentication boundary. It is not multi-tenant or production hardened. Do not expose it publicly until rate limiting, identity, durable audit, TLS, secret management and isolation tests are complete.
+The current API uses a minimal token-based authentication boundary. Task data is in memory unless AGENT_DATA_DIR points to a persistent volume; the JSON adapter is single-process and not a transactional multi-writer database. The service is not multi-tenant or production hardened. Do not expose it publicly until rate limiting, identity, durable audit, TLS, secret management and isolation tests are complete.

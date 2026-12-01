@@ -27,4 +27,4 @@ Content-Type: application/json
 }
 ~~~
 
-Task and log storage is currently in memory. API compatibility may change before the first stable release.
+Set AGENT_DATA_DIR to persist tasks, logs, approvals and artifacts to an atomic JSON snapshot on a mounted volume. Without it, the runtime uses in-memory storage. The first adapter is single-process and intended for low-volume staging.

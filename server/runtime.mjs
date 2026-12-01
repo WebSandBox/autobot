@@ -112,7 +112,8 @@ export class AgentRuntime {
       this.log(task, "ok", "command-runner", output.stdout.trim() || "Command completed.", { commandId, exitCode: 0, durationMs: output.durationMs });
       task.status = "completed";
       const report = "# Run report\n\n- Command: " + commandId + "\n- Exit code: 0\n- Duration: " + output.durationMs + " ms\n\n~~~text\n" + output.stdout.slice(0, 12000) + "\n~~~\n";
-      task.artifacts.push({ name: "run-report.md", mediaType: "text/markdown", content: report });\n      this.persist();
+      task.artifacts.push({ name: "run-report.md", mediaType: "text/markdown", content: report });
+      this.persist();
       return { status: task.status, exitCode: 0, durationMs: output.durationMs };
     } catch (error) {
       this.log(task, "error", "command-runner", error.message, { commandId, exitCode: error.exitCode ?? 1 });

@@ -1,6 +1,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { JsonTaskStore } from "./store.mjs";
+import { IsolatedRepositoryWorkspace } from "./workspace.mjs";
 
 export const COMMANDS = Object.freeze({
   "node-version": { label: "Node.js version", argv: ["node", "--version"], risk: "read" },
@@ -34,7 +35,7 @@ export function parseTaskMarkdown(source) {
   if (!["plan", "manual", "autorun"].includes(mode)) throw new Error("Unknown execution mode.");
   const body = normalized.slice(match[0].length);
   const steps = [...body.matchAll(/^\s*[-*]\s+\[ \]\s+(.+)$/gm)].map(x => x[1].trim()).slice(0, 30);
-  return { title, agent, mode, body, steps, raw: normalized };
+  return { title, agent, mode, body, steps, repository: meta.repository || "", ref: meta.ref || "main", raw: normalized };
 }
 
 export function classifyCommand(commandId) {
@@ -44,7 +45,7 @@ export function classifyCommand(commandId) {
 }
 
 export class AgentRuntime {
-  constructor({ runner = runInDocker, now = () => new Date().toISOString(), store = process.env.AGENT_DATA_DIR ? new JsonTaskStore(process.env.AGENT_DATA_DIR) : null } = {}) {
+  constructor({ runner = runInDocker, now = () => new Date().toISOString(), store = process.env.AGENT_DATA_DIR ? new JsonTaskStore(process.env.AGENT_DATA_DIR) : null, workspace = new IsolatedRepositoryWorkspace() } = {}) {
     this.store = store;
     this.tasks = new Map(store ? store.load() : []);
     this.runner = runner;
@@ -173,7 +174,54 @@ export class AgentRuntime {
       throw error;
     }
   }
-  getArtifacts(id) { return this.tasks.get(id)?.artifacts ?? null; }
+
+  async executeApproved(id, approvalId, provider) {
+    const task = this.tasks.get(id);
+    if (!task) return null;
+    const approval = task.approvals.find(item => item.id === approvalId);
+    if (!approval || approval.status !== "approved") throw new Error("An approved patch approval is required.");
+    const artifact = task.artifacts.find(item => item.name === "patch.diff");
+    if (!artifact || !artifact.digest || approval.action !== "apply-patch:" + artifact.digest) throw new Error("Approval does not match the current patch digest.");
+    if (!task.spec.repository) throw new Error("Add repository: owner/name to the task frontmatter.");
+    if (!this.workspace) throw new Error("Isolated repository workspace is not configured.");
+    task.status = "executing_patch";
+    this.log(task, "warn", "workspace", "Approved patch execution started in isolated Docker workspace.", { patchDigest: artifact.digest });
+    try {
+      const result = await this.workspace.applyAndTest({
+        repository: task.spec.repository,
+        ref: task.spec.ref || "main",
+        patch: artifact.content,
+        taskId: id
+      });
+      const actualDiff = result.diff || "";
+      const diffDigest = createHash("sha256").update(actualDiff).digest("hex");
+      task.artifacts.push(
+        { name: "post-execution.diff", mediaType: "text/x-diff", digest: diffDigest, content: actualDiff },
+        { name: "sandbox-test-report.md", mediaType: "text/markdown", content: "# Isolated workspace test report\n\n- Repository: " + result.repository + "\n- Ref: " + result.ref + "\n- Applied: " + result.applied + "\n- Test exit code: " + result.testExitCode + "\n\n~~~text\n" + result.testOutput + "\n~~~\n" }
+      );
+      this.log(task, result.testExitCode === 0 ? "ok" : "error", "workspace", "Patch applied; isolated test exit code " + result.testExitCode + ".", { testExitCode: result.testExitCode, diffDigest });
+      let review = null;
+      if (provider && actualDiff) {
+        task.status = "reviewing";
+        review = await provider.complete({
+          role: "reviewer",
+          instruction: "Review the actual post-execution repository diff and test output. Return JSON {verdict:'approve'|'changes_requested',findings:[{severity:'low'|'medium'|'high'|'critical',file:string,finding:string}],testPlan:string[]}. This is a post-execution audit, not permission to deploy or push.",
+          context: { repository: result.repository, ref: result.ref, diff: actualDiff.slice(0, 64000), testExitCode: result.testExitCode, testOutput: result.testOutput.slice(0, 12000) }
+        });
+        task.artifacts.push({ name: "post-execution-review.md", mediaType: "text/markdown", content: "# Post-execution Reviewer report\n\nVerdict: " + review.verdict + "\n\n" + (review.findings || []).map(item => "- [" + item.severity + "] " + item.file + ": " + item.finding).join("\n") });
+        this.log(task, review.verdict === "approve" ? "ok" : "warn", "reviewer", "Post-execution review: " + review.verdict + ".");
+      }
+      task.status = result.testExitCode === 0 && (!review || review.verdict === "approve") ? "reviewed" : "changes_requested";
+      this.persist();
+      return { task: this.publicTask(task), result, review, applied: true, pushed: false, deployed: false };
+    } catch (error) {
+      task.status = "failed";
+      this.log(task, "error", "workspace", error.message);
+      this.persist();
+      throw error;
+    }
+  }
+\n  getArtifacts(id) { return this.tasks.get(id)?.artifacts ?? null; }
 }
 
 function runInDocker(argv, { timeoutMs }) {

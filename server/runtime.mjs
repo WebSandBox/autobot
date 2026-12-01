@@ -49,6 +49,7 @@ export class AgentRuntime {
     this.store = store;
     this.tasks = new Map(store ? store.load() : []);
     this.runner = runner;
+    this.workspace = workspace;
     this.now = now;
   }
   persist() {

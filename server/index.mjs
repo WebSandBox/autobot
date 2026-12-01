@@ -26,7 +26,7 @@ const server = createServer(async (req, res) => {
   if (origin && allowedOrigin) res.setHeader("access-control-allow-origin", allowedOrigin);
   res.setHeader("vary", "Origin");
   if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "authorization,content-type" }); return res.end(); }
-  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "agent-autorun-runtime", authenticated: Boolean(process.env.AGENT_API_TOKEN), sandbox: process.env.AGENT_SANDBOX_ENABLED === "true" ? "configured" : "disabled", version: "0.1.0" });
+  if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "agent-autorun-runtime", authenticated: Boolean(process.env.AGENT_API_TOKEN), sandbox: process.env.AGENT_SANDBOX_ENABLED === "true" ? "configured" : "disabled", storage: process.env.AGENT_DATA_DIR ? "persistent-json" : "memory", llm: Boolean(llmProvider), version: "0.1.0" });
   if (!authorized(req)) return send(res, 401, { error: "Bearer token required or invalid" });
   try {
     if (req.method === "POST" && url.pathname === "/api/tasks") {

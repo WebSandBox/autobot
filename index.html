@@ -99,7 +99,15 @@ jobs:
   assign:
     runs-on: ubuntu-latest
     steps:
-      - uses: wow-actions/auto-assign@67fafa03df61d7e5f201734a2fa60d1ab111880d
+      - uses: actions/checkout@v4
+      - run: node --test tests/auto-assign-policy.test.mjs
+      - id: eligible
+        env:
+          ASSIGNEES: zskbot
+          AUTHOR: ${{ github.event.issue.user.login || github.event.pull_request.user.login }}
+        run: node scripts/auto-assign-policy.mjs
+      - if: steps.eligible.outputs.assignees != ''
+        uses: wow-actions/auto-assign@67fafa03df61d7e5f201734a2fa60d1ab111880d
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           addReviewers: false

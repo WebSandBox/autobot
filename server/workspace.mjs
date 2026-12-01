@@ -1,6 +1,6 @@
 import { execFile as nodeExecFile } from "node:child_process";
 import { promisify } from "node:util";
-import { chmod, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -51,7 +51,7 @@ export class IsolatedRepositoryWorkspace {
     const repoDir = join(workspace, "repo");
     try {
       await this.clone("https://github.com/" + repository + ".git", ref, repoDir);
-      await chmod(repoDir, 0o777);
+      await execFile("chmod", ["-R", "a+rwX", repoDir], { timeout: 30000 });
       await writeFile(patchFile, patch, { encoding: "utf8", mode: 0o600 });
       const dockerBase = [
         "run", "--rm", "--network=none", "--read-only",

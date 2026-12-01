@@ -8,8 +8,36 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { "content-type": "application/json; charset=utf-8", ...cors }
 });
 const now = () => new Date().toISOString();
+let jwksPromise;
+const decodePart = (value) => JSON.parse(atob(value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=")));
+async function verifyGitHubOidc(request) {
+  try {
+    const token = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const header = decodePart(parts[0]), claims = decodePart(parts[1]);
+    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    const timestamp = Date.now() / 1000;
+    if (header.alg !== "RS256" || !header.kid ||
+      claims.iss !== "https://token.actions.githubusercontent.com" ||
+      !audiences.includes("websandbox-autobot-staging") ||
+      claims.repository !== "WebSandBox/autobot" ||
+      claims.ref !== "refs/heads/main" ||
+      claims.workflow_ref !== "WebSandBox/autobot/.github/workflows/autobot-staging-runner.yml@refs/heads/main" ||
+      !["schedule", "workflow_dispatch"].includes(claims.event_name) ||
+      !claims.exp || claims.exp < timestamp || claims.nbf > timestamp + 30) return false;
+    if (!jwksPromise) jwksPromise = fetch("https://token.actions.githubusercontent.com/.well-known/jwks")
+      .then(response => { if (!response.ok) throw new Error("GitHub OIDC keys unavailable"); return response.json(); })
+      .catch(error => { jwksPromise = null; throw error; });
+    const keyData = (await jwksPromise).keys.find(key => key.kid === header.kid);
+    if (!keyData) return false;
+    const key = await crypto.subtle.importKey("jwk", keyData, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    const signature = Uint8Array.from(atob(parts[2].replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(parts[2].length / 4) * 4, "=")), char => char.charCodeAt(0));
+    return crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, signature, new TextEncoder().encode(parts[0] + "." + parts[1]));
+  } catch { return false; }
+}
 function authorized(request, expected) {
-  const supplied = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const supplied = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
   if (!expected || supplied.length !== expected.length) return false;
   let diff = 0;
   for (let i = 0; i < supplied.length; i++) diff |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);
@@ -30,10 +58,10 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") {
       return json({ ok: true, service: "websandbox-autobot-staging", environment: "staging",
         database: !!env.DB, authConfigured: !!env.AUTOBOT_API_TOKEN,
-        runnerConfigured: !!env.AUTOBOT_RUNNER_TOKEN, time: now() });
+        runnerAuth: "github-oidc", time: now() });
     }
     const runnerRoute = url.pathname.startsWith("/internal/runner/");
-    if (!authorized(request, runnerRoute ? env.AUTOBOT_RUNNER_TOKEN : env.AUTOBOT_API_TOKEN)) {
+    if (runnerRoute ? !(await verifyGitHubOidc(request)) : !authorized(request, env.AUTOBOT_API_TOKEN)) {
       return json({ error: "unauthorized" }, 401);
     }
     const db = env.DB;

@@ -70,3 +70,18 @@ mkdocs build --strict
 ~~~
 
 Pull requests build the MkDocs site as a CI artifact only. No Pages deployment, DNS change or Production release is configured by this workflow.
+
+## Staging stack
+
+The backend serves the responsive dashboard at `/` and the API at `/api/*`. A self-hosted staging stack is provided in `compose.staging.yml`; it includes a separate Docker-in-Docker sandbox daemon and persistent volumes for task data and temporary workspaces.
+
+Before starting it, create a private `.env.staging` on the host with `AGENT_API_TOKEN`, `AGENT_ALLOWED_ORIGIN`, `AGENT_ALLOWED_REPOSITORIES`, and (optionally) `AGENT_LLM_API_KEY` / `AGENT_LLM_MODEL`. Then run:
+
+```sh
+docker compose --env-file .env.staging -f compose.staging.yml up -d --build
+docker compose --env-file .env.staging -f compose.staging.yml ps
+```
+
+The API binds to localhost only. Put an HTTPS reverse proxy or Cloudflare Tunnel in front of it; do not expose port 8787 directly. The sandbox must be explicitly enabled and only runs approved patches for repositories in the allowlist. It has no network access, cannot push, and does not deploy.
+
+This repository contains the staging implementation and build checks, not a provisioned public host. A live Safari preview URL becomes available only after a Docker-capable staging host and HTTPS origin are configured.

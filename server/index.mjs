@@ -1,8 +1,8 @@
 import { createServer } from "node:http";
 import { AgentRuntime } from "./runtime.mjs";
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";\nimport { providerFromEnvironment } from "./provider.mjs";
 
-const runtime = new AgentRuntime();
+const runtime = new AgentRuntime();\nconst llmProvider = providerFromEnvironment();
 const port = Number(process.env.PORT || 8787);
 const send = (res, status, data) => { res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" }); res.end(JSON.stringify(data)); };
 function authorized(req) {
@@ -33,7 +33,7 @@ const server = createServer(async (req, res) => {
       const task = runtime.createTask(input.markdown);
       return send(res, 201, { task });
     }
-    const match = url.pathname.match(/^\/api\/tasks\/([\w-]+)(?:\/(plan|run|logs|events|approvals|artifacts))?$/);
+    const match = url.pathname.match(/^\/api\/tasks\/([\w-]+)(?:\/(plan|run|logs|events|approvals|artifacts|orchestrate))?$/);
     if (!match) return send(res, 404, { error: "Not found" });
     const [, id, action] = match;
     const task = runtime.getTask(id);
@@ -49,7 +49,7 @@ const server = createServer(async (req, res) => {
       pump(); const interval = setInterval(pump, 1000); req.on("close", () => clearInterval(interval)); return;
     }
     if (req.method === "GET" && action === "artifacts") return send(res, 200, { artifacts: runtime.getArtifacts(id) });
-    if (req.method === "POST" && action === "plan") return send(res, 200, runtime.plan(id));
+    if (req.method === "POST" && action === "plan") return send(res, 200, runtime.plan(id));\n    if (req.method === "POST" && action === "orchestrate") return send(res, 200, await runtime.orchestrate(id, llmProvider));
     if (req.method === "POST" && action === "run") {
       const input = await body(req);
       return send(res, 200, { result: await runtime.run(id, input.commandId) });

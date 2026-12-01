@@ -30,17 +30,20 @@ export class IsolatedRepositoryWorkspace {
     root = process.env.AGENT_WORKSPACE_ROOT || join(tmpdir(), "agent-autorun-workspaces"),
     allowedRepositories = (process.env.AGENT_ALLOWED_REPOSITORIES || "").split(",").map(x => x.trim()).filter(Boolean),
     image = process.env.AGENT_SANDBOX_IMAGE || "agent-autorun-sandbox:node22",
+    enabled = process.env.AGENT_SANDBOX_ENABLED === "true",
     clone = async (url, ref, destination) => execFile("git", ["clone", "--depth", "1", "--branch", ref, "--", url, destination], { timeout: 120000, maxBuffer: 1024 * 1024 }),
     execute = async (args, options = {}) => execFile("docker", args, { timeout: options.timeoutMs || 120000, maxBuffer: 1024 * 1024 })
   } = {}) {
     this.root = resolve(root);
     this.allowedRepositories = new Set(allowedRepositories);
     this.image = image;
+    this.enabled = enabled;
     this.clone = clone;
     this.execute = execute;
   }
 
   async applyAndTest({ repository, ref = "main", patch, taskId }) {
+    if (!this.enabled) throw new Error("Docker sandbox is disabled. Set AGENT_SANDBOX_ENABLED=true on the isolated staging host.");
     if (!REPO.test(repository || "") || !this.allowedRepositories.has(repository)) throw new Error("Repository is not in AGENT_ALLOWED_REPOSITORIES.");
     if (!REF.test(ref) || ref.includes("..") || ref.includes("//")) throw new Error("Repository ref is invalid.");
     if (typeof patch !== "string" || patch.length < 1 || patch.length > 1024 * 1024) throw new Error("Patch is empty or exceeds 1 MB.");
@@ -67,13 +70,13 @@ export class IsolatedRepositoryWorkspace {
       const apply = await this.execute([...dockerBase, "sh", "-lc", "git apply --check /tmp/approved.patch && git apply /tmp/approved.patch"], { timeoutMs: 30000 });
       let tests;
       try {
-        tests = await this.execute([...dockerBase, "sh", "-lc", "if [ -f package.json ]; then npm test; elif [ -f pyproject.toml ] || [ -f pytest.ini ]; then python -m pytest -q; else echo 'No supported test manifest found'; exit 2; fi"], { timeoutMs: 180000 });
+        tests = await this.execute([...dockerBase, "sh", "-lc", "if [ -f package.json ]; then npm test; else echo 'No supported npm test manifest found'; exit 2; fi"], { timeoutMs: 180000 });
       } catch (error) {
         tests = { stdout: error.stdout || "", stderr: error.stderr || error.message, code: error.code ?? 1 };
       }
       let diff;
       try {
-        diff = await this.execute([...dockerBase, "git", "diff", "--no-ext-diff", "--binary", "--"], { timeoutMs: 30000 });
+        diff = await this.execute([...dockerBase, "sh", "-lc", "git add -N -- . && git diff --no-ext-diff --binary HEAD --"], { timeoutMs: 30000 });
       } catch (error) {
         throw new Error("Post-execution diff collection failed: " + (error.stderr || error.message));
       }

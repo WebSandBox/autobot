@@ -51,6 +51,7 @@ export class IsolatedRepositoryWorkspace {
     const repoDir = join(workspace, "repo");
     try {
       await this.clone("https://github.com/" + repository + ".git", ref, repoDir);
+      await chmod(repoDir, 0o777);
       await writeFile(patchFile, patch, { encoding: "utf8", mode: 0o600 });
       const dockerBase = [
         "run", "--rm", "--network=none", "--read-only",

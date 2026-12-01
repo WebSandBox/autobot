@@ -110,6 +110,9 @@ export default {
       if (url.pathname === "/internal/runner/claim" && request.method === "POST") {
         const runnerId = String(request.headers.get("x-runner-id") || "github-actions").slice(0, 100);
         const timestamp = now();
+        const stale = await db.prepare("UPDATE tasks SET status='queued',updated_at=? WHERE status='running' AND julianday(updated_at) < julianday(?,'-15 minutes') RETURNING id")
+          .bind(timestamp, timestamp).all();
+        for (const item of stale.results || []) await addEvent(db, item.id, "task.requeued", "Runner lease expired; task returned to queue");
         const job = await db.prepare("UPDATE tasks SET status='running',updated_at=? WHERE id=(SELECT id FROM tasks WHERE status='queued' ORDER BY created_at LIMIT 1) AND status='queued' RETURNING id,title,prompt,plan")
           .bind(timestamp).first();
         await db.prepare("INSERT INTO runner_heartbeats(runner_id,last_seen_at,metadata) VALUES(?,?,?) ON CONFLICT(runner_id) DO UPDATE SET last_seen_at=excluded.last_seen_at,metadata=excluded.metadata")

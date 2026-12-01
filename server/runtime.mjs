@@ -11,14 +11,21 @@ const DENIED = /\b(rm|del|format|mkfs|shutdown|reboot|sudo|su|chmod|chown|curl|w
 
 export function parseTaskMarkdown(source) {
   if (typeof source !== "string" || source.length > 64_000) throw new Error("Markdown must be a string up to 64 KB.");
-  const normalized = source.replace(/\r\n/g, "\n");
-  const match = normalized.match(/^---\n([\s\S]*?)\n---\n?/);
+  const normalized = source.replace(/\r
+/g, "
+");
+  const match = normalized.match(/^---
+([\s\S]*?)
+---
+?/);
   if (!match) throw new Error("YAML frontmatter is required.");
   const meta = {};
-  for (const line of match[1].split("\n")) {
+  for (const line of match[1].split("
+")) {
     if (!line.trim() || line.trim().startsWith("#")) continue;
     const item = line.match(/^([a-z][a-z0-9_-]*):\s*(.*?)\s*$/i);
-    if (!item && /^\\s+-\\s+/.test(line)) continue;\n    if (!item) throw new Error("Unsupported frontmatter syntax.");
+    if (!item && /^\s+-\s+/.test(line)) continue;
+    if (!item) throw new Error("Unsupported frontmatter syntax.");
     const [, key, raw] = item;
     if (Object.hasOwn(meta, key)) throw new Error(`Duplicate frontmatter key: ${key}`);
     if (raw.startsWith("[") || raw.startsWith("{") || raw.includes("&") || raw.includes("*")) throw new Error("Complex YAML values are not supported.");
@@ -115,7 +122,16 @@ export class AgentRuntime {
       const output = await this.runner(result.command.argv, { timeoutMs: 10_000 });
       this.log(task, "ok", "command-runner", output.stdout.trim() || "Command completed.", { commandId, exitCode: 0, durationMs: output.durationMs });
       task.status = "completed";
-      task.artifacts.push({ name: "run-report.md", mediaType: "text/markdown", content: `# Run report\n\n- Command: ${commandId}\n- Exit code: 0\n- Duration: ${output.durationMs} ms\n\n\`\`\`text\n${output.stdout.slice(0, 12000)}\n\`\`\`\n` });
+      task.artifacts.push({ name: "run-report.md", mediaType: "text/markdown", content: `# Run report
+
+- Command: ${commandId}
+- Exit code: 0
+- Duration: ${output.durationMs} ms
+
+\`\`\`text
+${output.stdout.slice(0, 12000)}
+\`\`\`
+` });
       return { status: task.status, exitCode: 0, durationMs: output.durationMs };
     } catch (error) {
       this.log(task, "error", "command-runner", error.message, { commandId, exitCode: error.exitCode ?? 1 });

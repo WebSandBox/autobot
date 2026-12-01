@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: runtime-tests-${{ github.ref }}
+  group: agent-runtime-tests-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

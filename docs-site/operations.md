@@ -1,33 +1,45 @@
-# Isolated workspace and staging
+# VPS-free Preview and GitHub-hosted runner
 
-## Workspace execution contract
+## Architecture
 
-A Coder patch is only a proposal until a human approves the approval record whose action includes the SHA-256 digest. The execution endpoint is:
+- **Cloudflare Pages** serves the static dashboard from `public/`.
+- **Pages Functions** exposes a non-sensitive health endpoint at `GET /api/health`.
+- **GitHub Actions** runs fixed repository validation on GitHub-hosted Ubuntu runners.
+- **Human gate** is the explicit manual `workflow_dispatch` action in GitHub Actions.
+- **No VPS, Docker daemon, public Node API, task database, or Production deployment is required for this Preview.**
 
-`POST /api/tasks/:id/execute-approved`
+The Pages Function is intentionally stateless. It reports Preview capability only; it does not claim that an always-on Agent Runtime API exists.
 
-Body: `{"approvalId":"<approved-id>"}`
+## Configure a Cloudflare Pages Preview
 
-The server verifies the approval state and digest before it starts a disposable repository workspace. The repository must be listed in `AGENT_ALLOWED_REPOSITORIES`; the task frontmatter supplies `repository: owner/name` and an optional `ref:`.
+Create or connect a Pages project in the intended Cloudflare account using:
+- Framework preset: None
+- Root directory: repository root
+- Build command: leave empty
+- Build output directory: `public`
 
-The service clones the allowlisted GitHub repository on the host without running project code, then starts a dedicated sandbox image with:
-- no network, read-only container root filesystem, non-root UID, dropped Linux capabilities and no-new-privileges;
-- memory, CPU, PID and file-descriptor limits;
-- only the temporary repository mounted writable and the approved patch mounted read-only;
-- a fixed `git apply` operation and fixed `npm test` command, never arbitrary shell supplied by the browser or model.
+Enable Git integration and use a non-production branch / pull request to obtain a Preview deployment. Do not attach a custom domain or change DNS for this setup. A live URL exists only after Cloudflare successfully creates the Pages project and completes a deployment.
 
-After execution, the runtime collects the actual post-execution Git diff and test output, then sends the resulting diff and test result to the Reviewer. The workspace is deleted after artifacts are captured. No commit, push, deployment or production mutation is performed.
+## GitHub-hosted runner
 
-The sandbox requires a real Docker daemon and an image built from `Dockerfile.sandbox`. It remains disabled unless `AGENT_SANDBOX_ENABLED=true`.
+Run `.github/workflows/agent-runner.yml` manually from the Actions tab. The workflow:
+1. Checks out the selected ref with persisted credentials disabled.
+2. Runs `npm run check` and `npm test`.
+3. Builds the MkDocs documentation.
+4. Uploads the documentation output as a short-lived artifact.
 
-## Staging deployment
+The workflow has `contents: read`, accepts only a ref input, and contains no user-supplied shell command, Docker-in-Docker service, repository write, package publish, or deployment step. Starting the workflow is an explicit human action.
 
-The repository includes `Dockerfile`, `Dockerfile.sandbox` and `compose.staging.yml` as a self-hosted staging stack. The compose stack isolates the Docker daemon in a dedicated Docker-in-Docker service with TLS client certificates; it does not mount the host Docker socket into the API container. The API port binds to localhost and should sit behind a separately configured HTTPS reverse proxy or Cloudflare Tunnel.
+## Current limitations
 
-Create a private `.env.staging` on the host (never commit it) with:
-- `AGENT_API_TOKEN`: a long random bearer token;
-- `AGENT_ALLOWED_ORIGIN`: exact HTTPS origin of the preview UI;
-- `AGENT_ALLOWED_REPOSITORIES`: comma-separated allowlist such as `WebSandBox/autobot`;
-- `AGENT_LLM_API_KEY` and `AGENT_LLM_MODEL`: optional server-side provider credentials.
+- Dashboard task text is browser-local and is not sent to a task API.
+- There is no durable task store, always-on backend, LLM orchestration endpoint, or remote patch-application endpoint in the Pages Preview.
+- The GitHub runner validates repository revisions; it does not yet execute AI-generated patches.
+- The previous Node/Docker runtime is retained for local development and is not deployed on Cloudflare Workers.
 
-Start with `docker compose --env-file .env.staging -f compose.staging.yml up -d --build`. Verify `GET /api/health` and authenticated task creation before exposing the preview URL. The current repository does not provision a VM, DNS, TLS hostname, provider credentials or a public Staging URL; those remain host-side deployment requirements.
+## Verification
+
+- Confirm the Pages deployment reports a successful Preview URL.
+- Open `/api/health`; expected fields include `ok: true`, `runner: GitHub-hosted Actions`, and `persistentTasks: false`.
+- Start the workflow manually and verify the check jobs and artifact.
+- Keep Production, DNS, custom domains, repository secrets, and PR merge unchanged.

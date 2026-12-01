@@ -10,24 +10,18 @@ export const COMMANDS = Object.freeze({
 const DENIED = /\b(rm|del|format|mkfs|shutdown|reboot|sudo|su|chmod|chown|curl|wget|nc|netcat|ssh|scp|git\s+push|npm\s+publish|wrangler\s+deploy)\b/i;
 
 export function parseTaskMarkdown(source) {
-  if (typeof source !== "string" || source.length > 64_000) throw new Error("Markdown must be a string up to 64 KB.");
-  const normalized = source.replace(/\r
-/g, "
-");
-  const match = normalized.match(/^---
-([\s\S]*?)
----
-?/);
+  if (typeof source !== "string" || source.length > 64000) throw new Error("Markdown must be a string up to 64 KB.");
+  const normalized = source.replace(/\r\n/g, "\n");
+  const match = normalized.match(/^---\n([\s\S]*?)\n---\n?/);
   if (!match) throw new Error("YAML frontmatter is required.");
   const meta = {};
-  for (const line of match[1].split("
-")) {
+  for (const line of match[1].split("\n")) {
     if (!line.trim() || line.trim().startsWith("#")) continue;
     const item = line.match(/^([a-z][a-z0-9_-]*):\s*(.*?)\s*$/i);
     if (!item && /^\s+-\s+/.test(line)) continue;
     if (!item) throw new Error("Unsupported frontmatter syntax.");
     const [, key, raw] = item;
-    if (Object.hasOwn(meta, key)) throw new Error(`Duplicate frontmatter key: ${key}`);
+    if (Object.hasOwn(meta, key)) throw new Error("Duplicate frontmatter key: " + key);
     if (raw.startsWith("[") || raw.startsWith("{") || raw.includes("&") || raw.includes("*")) throw new Error("Complex YAML values are not supported.");
     meta[key] = raw.replace(/^["']|["']$/g, "");
   }
@@ -50,21 +44,18 @@ export function classifyCommand(commandId) {
 
 export class AgentRuntime {
   constructor({ runner = runInDocker, now = () => new Date().toISOString() } = {}) {
-    this.tasks = new Map();
-    this.runner = runner;
-    this.now = now;
+    this.tasks = new Map(); this.runner = runner; this.now = now;
   }
   log(task, level, agent, message, extra = {}) {
     const entry = { id: randomUUID(), at: this.now(), level, agent, message, ...extra };
-    task.logs.push(entry);
-    return entry;
+    task.logs.push(entry); return entry;
   }
   createTask(markdown) {
     const spec = parseTaskMarkdown(markdown);
     const task = { id: randomUUID(), spec, status: "queued", createdAt: this.now(), logs: [], approvals: [], artifacts: [] };
     this.tasks.set(task.id, task);
-    this.log(task, "info", "system", `Task accepted: ${spec.title}`);
-    this.log(task, "info", spec.agent, `Assigned to ${spec.agent}; ${spec.steps.length} checklist item(s) detected.`);
+    this.log(task, "info", "system", "Task accepted: " + spec.title);
+    this.log(task, "info", spec.agent, "Assigned to " + spec.agent + "; " + spec.steps.length + " checklist item(s) detected.");
     return this.publicTask(task);
   }
   publicTask(task) {
@@ -73,70 +64,52 @@ export class AgentRuntime {
   getTask(id) { const task = this.tasks.get(id); return task ? this.publicTask(task) : null; }
   getLogs(id) { return this.tasks.get(id)?.logs ?? null; }
   plan(id) {
-    const task = this.tasks.get(id);
-    if (!task) return null;
+    const task = this.tasks.get(id); if (!task) return null;
     const plan = task.spec.steps.map((description, index) => ({ id: index + 1, description, agent: task.spec.agent, status: "planned" }));
     task.status = "planned";
-    this.log(task, "ok", "planner", `Plan generated with ${plan.length} step(s); no command executed.`);
+    this.log(task, "ok", "planner", "Plan generated with " + plan.length + " step(s); no command executed.");
     return { task: this.publicTask(task), plan };
   }
   requestApproval(id, action) {
-    const task = this.tasks.get(id);
-    if (!task) return null;
+    const task = this.tasks.get(id); if (!task) return null;
     const request = { id: randomUUID(), action: String(action || "unspecified").slice(0, 120), status: "pending", createdAt: this.now() };
-    task.approvals.push(request);
-    task.status = "waiting_approval";
-    this.log(task, "warn", "approval-gate", `Approval required: ${request.action}`, { approvalId: request.id });
+    task.approvals.push(request); task.status = "waiting_approval";
+    this.log(task, "warn", "approval-gate", "Approval required: " + request.action, { approvalId: request.id });
     return request;
   }
   decideApproval(id, approvalId, decision) {
-    const task = this.tasks.get(id);
-    const request = task?.approvals.find(x => x.id === approvalId);
+    const task = this.tasks.get(id); const request = task?.approvals.find(x => x.id === approvalId);
     if (!request || request.status !== "pending") return null;
     if (!["approved", "rejected"].includes(decision)) throw new Error("Decision must be approved or rejected.");
-    request.status = decision;
-    request.decidedAt = this.now();
-    this.log(task, decision === "approved" ? "ok" : "warn", "approval-gate", `Approval ${decision}: ${request.action}`);
+    request.status = decision; request.decidedAt = this.now();
+    this.log(task, decision === "approved" ? "ok" : "warn", "approval-gate", "Approval " + decision + ": " + request.action);
     return request;
   }
   async run(id, commandId) {
-    const task = this.tasks.get(id);
-    if (!task) return null;
+    const task = this.tasks.get(id); if (!task) return null;
     const result = classifyCommand(commandId);
     if (!result.allowed) {
       this.log(task, "error", "command-runner", result.reason, { commandId, exitCode: 126 });
-      task.status = "blocked";
-      return { status: task.status, ...result };
+      task.status = "blocked"; return { status: task.status, ...result };
     }
     if (task.spec.mode === "plan") {
       this.log(task, "info", "command-runner", "Plan-only mode: execution skipped.", { commandId });
       return { status: task.status, skipped: true, reason: "plan-only mode" };
     }
-    if (task.spec.mode === "manual" && !task.approvals.some(x => x.status === "approved" && x.action === `command:${commandId}`)) {
-      this.requestApproval(id, `command:${commandId}`);
-      return { status: task.status, waitingApproval: true };
+    if (task.spec.mode === "manual" && !task.approvals.some(x => x.status === "approved" && x.action === "command:" + commandId)) {
+      this.requestApproval(id, "command:" + commandId); return { status: task.status, waitingApproval: true };
     }
-    task.status = "running";
-    this.log(task, "info", "command-runner", `Starting ${result.command.label}`, { commandId });
+    task.status = "running"; this.log(task, "info", "command-runner", "Starting " + result.command.label, { commandId });
     try {
-      const output = await this.runner(result.command.argv, { timeoutMs: 10_000 });
+      const output = await this.runner(result.command.argv, { timeoutMs: 10000 });
       this.log(task, "ok", "command-runner", output.stdout.trim() || "Command completed.", { commandId, exitCode: 0, durationMs: output.durationMs });
       task.status = "completed";
-      task.artifacts.push({ name: "run-report.md", mediaType: "text/markdown", content: `# Run report
-
-- Command: ${commandId}
-- Exit code: 0
-- Duration: ${output.durationMs} ms
-
-\`\`\`text
-${output.stdout.slice(0, 12000)}
-\`\`\`
-` });
+      const report = "# Run report\n\n- Command: " + commandId + "\n- Exit code: 0\n- Duration: " + output.durationMs + " ms\n\n~~~text\n" + output.stdout.slice(0, 12000) + "\n~~~\n";
+      task.artifacts.push({ name: "run-report.md", mediaType: "text/markdown", content: report });
       return { status: task.status, exitCode: 0, durationMs: output.durationMs };
     } catch (error) {
       this.log(task, "error", "command-runner", error.message, { commandId, exitCode: error.exitCode ?? 1 });
-      task.status = "failed";
-      return { status: task.status, exitCode: error.exitCode ?? 1, error: error.message };
+      task.status = "failed"; return { status: task.status, exitCode: error.exitCode ?? 1, error: error.message };
     }
   }
   getArtifacts(id) { return this.tasks.get(id)?.artifacts ?? null; }
@@ -144,17 +117,17 @@ ${output.stdout.slice(0, 12000)}
 
 function runInDocker(argv, { timeoutMs }) {
   return new Promise((resolve, reject) => {
-    if (process.env.AGENT_SANDBOX_ENABLED !== "true") return reject(new Error("Isolated Docker runner is disabled. Set AGENT_SANDBOX_ENABLED=true only on a host with Docker configured."));
+    if (process.env.AGENT_SANDBOX_ENABLED !== "true") return reject(new Error("Isolated Docker runner is disabled. Configure AGENT_SANDBOX_ENABLED=true only on a host with Docker."));
     const image = process.env.AGENT_SANDBOX_IMAGE || "node:22-alpine";
     const args = ["run", "--rm", "--network=none", "--read-only", "--memory=256m", "--cpus=0.5", "--pids-limit=64", "--cap-drop=ALL", "--security-opt=no-new-privileges", "--user=10001:10001", "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m", image, ...argv];
     const started = Date.now();
     const child = spawn("docker", args, { shell: false, stdio: ["ignore", "pipe", "pipe"], env: { PATH: process.env.PATH || "/usr/bin:/bin" } });
     let stdout = "", stderr = "", settled = false;
-    const timer = setTimeout(() => { child.kill("SIGKILL"); finish(new Error("Sandbox command timed out.")); }, timeoutMs);
     const finish = error => { if (settled) return; settled = true; clearTimeout(timer); error ? reject(error) : resolve({ stdout, stderr, durationMs: Date.now() - started }); };
-    child.stdout.on("data", chunk => { stdout = (stdout + chunk).slice(-16_000); });
-    child.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-8_000); });
-    child.on("error", error => finish(new Error(`Sandbox unavailable: ${error.message}`)));
-    child.on("close", code => code === 0 ? finish() : finish(Object.assign(new Error(stderr.trim() || `Sandbox exited with code ${code}`), { exitCode: code })));
+    const timer = setTimeout(() => { child.kill("SIGKILL"); finish(new Error("Sandbox command timed out.")); }, timeoutMs);
+    child.stdout.on("data", chunk => { stdout = (stdout + chunk).slice(-16000); });
+    child.stderr.on("data", chunk => { stderr = (stderr + chunk).slice(-8000); });
+    child.on("error", error => finish(new Error("Sandbox unavailable: " + error.message)));
+    child.on("close", code => code === 0 ? finish() : finish(Object.assign(new Error(stderr.trim() || "Sandbox exited with code " + code), { exitCode: code })));
   });
 }

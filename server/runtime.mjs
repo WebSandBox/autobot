@@ -18,7 +18,7 @@ export function parseTaskMarkdown(source) {
   for (const line of match[1].split("\n")) {
     if (!line.trim() || line.trim().startsWith("#")) continue;
     const item = line.match(/^([a-z][a-z0-9_-]*):\s*(.*?)\s*$/i);
-    if (!item) throw new Error("Unsupported frontmatter syntax.");
+    if (!item && /^\\s+-\\s+/.test(line)) continue;\n    if (!item) throw new Error("Unsupported frontmatter syntax.");
     const [, key, raw] = item;
     if (Object.hasOwn(meta, key)) throw new Error(`Duplicate frontmatter key: ${key}`);
     if (raw.startsWith("[") || raw.startsWith("{") || raw.includes("&") || raw.includes("*")) throw new Error("Complex YAML values are not supported.");

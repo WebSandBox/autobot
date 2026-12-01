@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const blocks = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+const blocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
 if (!blocks.length) throw new Error("No inline JavaScript blocks found.");
 for (const [index, match] of blocks.entries()) {
   try {
@@ -15,4 +15,4 @@ for (const id of ["api-url", "api-token", "connect-api", "orchestrate", "approva
 }
 if (!html.includes('id="api-url" aria-label="Agent API URL" value=""')) throw new Error("Public dashboard must not default to localhost.");
 if (!html.includes("PREVIEW / RUNTIME DISCONNECTED")) throw new Error("Dashboard must clearly communicate the unconnected Preview state.");
-process.stdout.write("Validated " + blocks.length + " inline script block(s), dashboard controls and Preview defaults.\\n");
+process.stdout.write("Validated " + blocks.length + " inline script block(s), dashboard controls and Preview defaults.\n");

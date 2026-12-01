@@ -1,6 +1,6 @@
 import { execFile as nodeExecFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -53,15 +53,18 @@ export class IsolatedRepositoryWorkspace {
     const patchFile = join(workspace, ".agent-approved.patch");
     const repoDir = join(workspace, "repo");
     try {
+      await chmod(workspace, 0o711);
       await this.clone("https://github.com/" + repository + ".git", ref, repoDir);
       await execFile("chmod", ["-R", "a+rwX", repoDir], { timeout: 30000 });
       await writeFile(patchFile, patch, { encoding: "utf8", mode: 0o600 });
+      await chmod(patchFile, 0o444);
       const dockerBase = [
         "run", "--rm", "--network=none", "--read-only",
         "--memory=512m", "--memory-swap=512m", "--cpus=1",
         "--pids-limit=96", "--ulimit", "nofile=1024:1024",
         "--cap-drop=ALL", "--security-opt=no-new-privileges",
         "--user=10001:10001",
+        "--env", "GIT_CONFIG_COUNT=1", "--env", "GIT_CONFIG_KEY_0=safe.directory", "--env", "GIT_CONFIG_VALUE_0=/workspace",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
         "--mount", "type=bind,src=" + repoDir + ",dst=/workspace",
         "--mount", "type=bind,src=" + patchFile + ",dst=/tmp/approved.patch,readonly",

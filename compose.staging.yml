@@ -1,0 +1,81 @@
+services:
+  sandboxd:
+    image: docker:27-dind
+    privileged: true
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - docker-certs-ca:/certs/ca
+      - docker-certs-client:/certs/client
+      - docker-data:/var/lib/docker
+      - agent-workspaces:/var/lib/agent-workspaces
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  init-data:
+    image: busybox:1.36
+    user: "0:0"
+    command: ["sh", "-c", "mkdir -p /data /workspaces && chown -R 1000:1000 /data /workspaces && chmod 0711 /workspaces"]
+    volumes:
+      - agent-data:/data
+      - agent-workspaces:/workspaces
+    restart: "no"
+
+  sandbox-image:
+    image: docker:27-cli
+    depends_on:
+      sandboxd:
+        condition: service_healthy
+    environment:
+      DOCKER_HOST: tcp://sandboxd:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+    volumes:
+      - docker-certs-client:/certs/client:ro
+      - ./:/src:ro
+    command: ["sh", "-lc", "docker build -f /src/Dockerfile.sandbox -t agent-autorun-sandbox:node22 /src"]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+      sandbox-image:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "8787"
+      AGENT_API_TOKEN: ${AGENT_API_TOKEN:?Set AGENT_API_TOKEN in .env.staging}
+      AGENT_ALLOWED_ORIGIN: ${AGENT_ALLOWED_ORIGIN:?Set AGENT_ALLOWED_ORIGIN to the preview origin}
+      AGENT_LLM_API_KEY: ${AGENT_LLM_API_KEY:-}
+      AGENT_LLM_MODEL: ${AGENT_LLM_MODEL:-}
+      AGENT_LLM_BASE_URL: ${AGENT_LLM_BASE_URL:-https://api.openai.com/v1}
+      AGENT_DATA_DIR: /data
+      AGENT_WORKSPACE_ROOT: /var/lib/agent-workspaces
+      AGENT_ALLOWED_REPOSITORIES: ${AGENT_ALLOWED_REPOSITORIES:?Set owner/repo allowlist}
+      AGENT_SANDBOX_ENABLED: "true"
+      AGENT_SANDBOX_IMAGE: agent-autorun-sandbox:node22
+      DOCKER_HOST: tcp://sandboxd:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+    volumes:
+      - agent-data:/data
+      - agent-workspaces:/var/lib/agent-workspaces
+      - docker-certs-client:/certs/client:ro
+    ports:
+      - "127.0.0.1:8787:8787"
+    restart: unless-stopped
+
+volumes:
+  agent-data:
+  agent-workspaces:
+  docker-data:
+  docker-certs-ca:
+  docker-certs-client:

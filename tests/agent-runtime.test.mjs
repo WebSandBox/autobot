@@ -64,3 +64,31 @@ test("logs include structured agent and command metadata", async () => {
   assert.equal(log.commandId, "node-version");
   assert.equal(log.exitCode, 0);
 });
+
+test("multi-agent orchestration hands off Planner to Coder to Reviewer and never applies patches", async () => {
+  const roles = [];
+  const provider = { complete: async ({ role }) => {
+    roles.push(role);
+    if (role === "planner") return { plan: [{ step: "Inspect source", files: ["src/app.js"], acceptance: ["Tests pass"], risk: "low" }] };
+    if (role === "coder") return { summary: "Proposed change", files: [{ path: "src/app.js", unifiedDiff: "--- a/src/app.js\\n+++ b/src/app.js\\n@@ -1 +1 @@\\n-old\\n+new", rationale: "Fix issue" }], tests: ["npm test"] };
+    return { verdict: "approve", findings: [], testPlan: ["Run unit tests"] };
+  } };
+  const runtime = new AgentRuntime({ runner: async () => { throw new Error("Runner must not be called."); } });
+  const task = runtime.createTask(markdown);
+  const result = await runtime.orchestrate(task.id, provider);
+  assert.deepEqual(roles, ["planner", "coder", "reviewer"]);
+  assert.equal(result.applied, false);
+  assert.equal(result.approval.status, "pending");
+  assert.equal(runtime.getArtifacts(task.id).length, 3);
+});
+
+test("multi-agent orchestration rejects unsafe proposed paths", async () => {
+  const provider = { complete: async ({ role }) => {
+    if (role === "planner") return { plan: [{ step: "Do work", files: [], acceptance: [], risk: "low" }] };
+    if (role === "coder") return { summary: "unsafe", files: [{ path: "../secrets.txt", unifiedDiff: "diff", rationale: "bad" }], tests: [] };
+    return { verdict: "changes_requested", findings: [], testPlan: [] };
+  } };
+  const runtime = new AgentRuntime();
+  const task = runtime.createTask(markdown);
+  await assert.rejects(runtime.orchestrate(task.id, provider), /unsafe repository path/);
+});

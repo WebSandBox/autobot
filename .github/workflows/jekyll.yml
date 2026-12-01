@@ -1,4 +1,4 @@
-name: Deploy AutoBot to GitHub Pages
+name: Deploy AutoBot Preview to GitHub Pages
 
 on:
   push:

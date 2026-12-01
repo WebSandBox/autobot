@@ -12,7 +12,7 @@ let jwksPromise;
 const decodePart = (value) => JSON.parse(atob(value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=")));
 async function verifyGitHubOidc(request) {
   try {
-    const token = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+    const token = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const parts = token.split(".");
     if (parts.length !== 3) return false;
     const header = decodePart(parts[0]), claims = decodePart(parts[1]);
@@ -37,7 +37,7 @@ async function verifyGitHubOidc(request) {
   } catch { return false; }
 }
 function authorized(request, expected) {
-  const supplied = (request.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+  const supplied = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!expected || supplied.length !== expected.length) return false;
   let diff = 0;
   for (let i = 0; i < supplied.length; i++) diff |= supplied.charCodeAt(i) ^ expected.charCodeAt(i);

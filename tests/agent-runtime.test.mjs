@@ -124,7 +124,7 @@ test("approved patch is applied only after matching approval and receives post-e
     return { verdict: "approve", findings: [], testPlan: ["npm test"] };
   } };
   const runtime = new AgentRuntime({ workspace });
-  const task = runtime.createTask(markdown.replace("mode: plan", "mode: manual").replace("title: \\"Safe task\\"", "title: \\"Safe task\\"\\nrepository: WebSandBox/autobot\\nref: main"));
+  const taskMarkdown = markdown.replace("mode: plan", "mode: manual").replace("agent: coder", "agent: coder\\nrepository: WebSandBox/autobot\\nref: main");\n  const task = runtime.createTask(taskMarkdown);
   const proposed = await runtime.orchestrate(task.id, provider);
   await assert.rejects(runtime.executeApproved(task.id, proposed.approval.id, provider), /approved patch approval/);
   runtime.decideApproval(task.id, proposed.approval.id, "approved");

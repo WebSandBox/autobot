@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { IsolatedRepositoryWorkspace, safePatchPaths } from "../server/workspace.mjs";\nimport { mkdirSync } from "node:fs";
+import { IsolatedRepositoryWorkspace, safePatchPaths } from "../server/workspace.mjs";
+import { mkdirSync } from "node:fs";
 
 const patch = "--- a/src/app.js\n+++ b/src/app.js\n@@ -1 +1 @@\n-old\n+new\n";
 

@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Test assignee eligibility policy
-        run: node --test tests/auto-assign-policy.test.mjs
+        run: node --test tests/*.test.mjs\n\n      - name: Check Agent Runtime syntax\n        run: npm run check
 
       - name: Exclude the event author from assignee candidates
         id: eligible

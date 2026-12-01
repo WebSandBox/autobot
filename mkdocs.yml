@@ -1,0 +1,54 @@
+site_name: Agent Autorun
+site_description: Markdown-first autonomous agent runtime documentation
+repo_url: https://github.com/WebSandBox/autobot
+repo_name: WebSandBox/autobot
+edit_uri: edit/feat/issue-1-auto-assign/docs-site/
+docs_dir: docs-site
+site_dir: site
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.instant
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.suggest
+    - search.highlight
+  palette:
+    - scheme: slate
+      primary: black
+      accent: cyan
+  font:
+    text: Inter
+    code: JetBrains Mono
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+plugins:
+  - search
+nav:
+  - Overview: index.md
+  - Getting Started:
+      - Quickstart: getting-started/quickstart.md
+      - Markdown Tasks: getting-started/markdown-tasks.md
+  - Agent Platform:
+      - Architecture: platform/architecture.md
+      - Orchestration: platform/orchestration.md
+      - Approval Gate: platform/approvals.md
+      - Command Runner: platform/command-runner.md
+      - Logs & Artifacts: platform/logs-artifacts.md
+  - API Reference: api/reference.md
+  - Security: security.md
+  - Operations: operations.md

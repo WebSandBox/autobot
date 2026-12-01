@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { IsolatedRepositoryWorkspace, safePatchPaths } from "../server/workspace.mjs";
+import { IsolatedRepositoryWorkspace, safePatchPaths } from "../server/workspace.mjs";\nimport { mkdirSync } from "node:fs";
 
 const patch = "--- a/src/app.js\n+++ b/src/app.js\n@@ -1 +1 @@\n-old\n+new\n";
 
@@ -21,7 +21,7 @@ test("workspace applies patch, runs fixed tests, and collects post-execution dif
   const workspace = new IsolatedRepositoryWorkspace({
     allowedRepositories: ["WebSandBox/autobot"],
     enabled: true,
-    clone: async (url, ref, destination) => { calls.push({ clone: [url, ref, destination] }); },
+    clone: async (url, ref, destination) => { mkdirSync(destination, { recursive: true }); calls.push({ clone: [url, ref, destination] }); },
     execute: async args => {
       calls.push({ docker: args });
       if (args.some(value => typeof value === "string" && value.includes("npm test"))) return { stdout: "12 tests passed", stderr: "" };

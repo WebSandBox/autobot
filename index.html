@@ -42,6 +42,7 @@
 </div>
 <p class="hint" id="api-status" style="margin-top:8px">Disconnected · Token chỉ lưu trong bộ nhớ tab hiện tại. Backend cần cấu hình AGENT_API_TOKEN và AGENT_ALLOWED_ORIGIN.</p>
 </section>
+<section class="panel" id="approval-panel" style="margin-bottom:18px;padding:13px"><div class="panelhead"><b>APPROVAL GATE</b><small id="approval-count">NO ACTIVE TASK</small></div><div id="approval-list" class="hint">Run an orchestration task to review proposed changes. No patch is applied automatically.</div></section>
 <div class="stats"><div class="stat"><label>TASKS TODAY</label><strong id="tasks">08</strong><small>Markdown task queue</small></div><div class="stat"><label>SUCCESSFUL RUNS</label><strong>06</strong><small>Demo telemetry</small></div><div class="stat"><label>REGISTERED AGENTS</label><strong>03</strong><small>Planner · Coder · Reviewer</small></div><div class="stat"><label>APPROVAL GATES</label><strong>02</strong><small>Write access · deploy</small></div></div>
 <div class="section" id="markdown"><h2>01 / MARKDOWN TASK WORKSPACE</h2><span>task.md · source + live preview</span></div>
 <div class="workspace">
@@ -208,5 +209,15 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
    try{const id=await createTask();const result=await request("/api/tasks/"+id+"/plan",{method:"POST",body:"{}"});status("Plan generated · "+result.plan.length+" steps · task "+id,true);await refreshLogs();}
    catch(error){status(error.message);}
  };
+ $("orchestrate").onclick=async()=>{
+   try{
+     const id=await createTask();
+     await request("/api/tasks/"+id+"/orchestrate",{method:"POST",body:"{}"});
+     status("Planner → Coder → Reviewer finished. Human approval required; patch not applied.",true);
+     await refreshApprovals();
+     await refreshLogs();
+   }catch(error){status(error.message);}
+ };
+
 })();
 </script>\n</body></html>

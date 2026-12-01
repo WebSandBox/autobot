@@ -1,45 +1,36 @@
 # AutoBot Cloudflare staging
 
-This is an isolated staging control plane for WebSandBox AutoBot.
+Isolated staging control plane for WebSandBox AutoBot.
 
 ## Resources
-
 - Worker: `websandbox-autobot-staging`
-- workers.dev URL: `https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev`
-- D1: `websandbox-autobot-staging` (APAC)
-- D1 binding: `DB`
+- API: `https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev`
+- D1: `websandbox-autobot-staging` (APAC), binding `DB`
+- Tables: `tasks`, `task_events`, `runner_heartbeats`
 
-## Worker secrets
+## Worker secret
+In Cloudflare Dashboard → Workers & Pages → `websandbox-autobot-staging` → Settings → Variables and Secrets, add:
+- `AUTOBOT_API_TOKEN`: a long random token. Enter it in the dashboard's masked API token field. Never commit or paste it into chat.
 
-Set these in Cloudflare Dashboard → Workers & Pages → `websandbox-autobot-staging` → Settings → Variables and Secrets:
-
-- `AUTOBOT_API_TOKEN`: long random token entered in the dashboard API token field.
-- `AUTOBOT_RUNNER_TOKEN`: a different long random token shared only with the GitHub Actions repository secret of the same name.
-
-Never commit or paste either value into source control or chat.
+The runner uses GitHub Actions OIDC, not a long-lived shared token. The Worker verifies issuer, audience, repository, branch, workflow path and event.
 
 ## GitHub Actions configuration
+After this branch is reviewed and merged to the default branch, add repository variable:
+- `AUTOBOT_STAGING_API_URL` = `https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev`
 
-After this branch is reviewed and merged to the default branch, configure:
+The scheduled workflow polls every five minutes (best effort; GitHub may delay scheduled workflows). It runs only on `main`, with `contents: read` and `id-token: write`.
 
-- Repository variable `AUTOBOT_STAGING_API_URL` = `https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev`
-- Repository secret `AUTOBOT_RUNNER_TOKEN` = same value configured in the Worker.
-
-The scheduled workflow polls every five minutes (best effort; GitHub may delay scheduled workflows). It runs only on `main`, with read-only repository permissions.
-
-## Current execution boundary
-
-The runner deliberately executes only fixed repository validation commands: `npm ci`, `npm run check`, and `npm test`. It never evaluates task prompt text as shell commands, writes to the repository, deploys, or merges. The prompt is currently a task description for a validation request, not arbitrary code execution. A separate sandbox executor and explicit approval gate are required before enabling generated-code execution.
+## Execution boundary
+The runner deliberately executes only fixed repository validation commands: `npm ci`, `npm run check`, and `npm test`. It never evaluates task prompt text as shell commands, writes to the repository, deploys, or merges. The prompt is a task description for a validation request, not arbitrary code execution. A separate sandbox executor and explicit approval gate are required before enabling generated-code execution.
 
 ## API
-
-- `GET /health` — public health and secret-configuration status.
+- `GET /health` — public health and API-secret configuration status.
 - `GET /api/v1/tasks` — list tasks (Bearer API token).
 - `POST /api/v1/tasks` — create task with JSON `{ "title": "...", "prompt": "..." }`.
 - `GET /api/v1/tasks/:id` — task detail.
 - `GET /api/v1/tasks/:id/events` — audit events.
-- `POST /api/v1/tasks/:id/plan` — create a fixed validation plan.
+- `POST /api/v1/tasks/:id/plan` — create fixed validation plan.
 - `POST /api/v1/tasks/:id/run` — enqueue fixed validation.
-- Internal runner routes require `AUTOBOT_RUNNER_TOKEN`.
+- Internal runner routes require a valid GitHub Actions OIDC token.
 
 No Production, DNS, custom domain, or other project resources are modified by this staging setup.

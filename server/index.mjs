@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { AgentRuntime } from "./runtime.mjs";
-import { timingSafeEqual } from "node:crypto";\nimport { providerFromEnvironment } from "./provider.mjs";
+import { timingSafeEqual } from "node:crypto";
+import { providerFromEnvironment } from "./provider.mjs";
 
 const runtime = new AgentRuntime();\nconst llmProvider = providerFromEnvironment();
 const port = Number(process.env.PORT || 8787);

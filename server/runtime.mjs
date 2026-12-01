@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 
 export const COMMANDS = Object.freeze({
@@ -110,6 +110,59 @@ export class AgentRuntime {
     } catch (error) {
       this.log(task, "error", "command-runner", error.message, { commandId, exitCode: error.exitCode ?? 1 });
       task.status = "failed"; return { status: task.status, exitCode: error.exitCode ?? 1, error: error.message };
+    }
+  }
+  async orchestrate(id, provider) {
+    const task = this.tasks.get(id);
+    if (!task) return null;
+    if (!provider) throw new Error("LLM provider is not configured. Set AGENT_LLM_API_KEY and AGENT_LLM_MODEL on the server.");
+    if (["planning", "coding", "reviewing"].includes(task.status)) throw new Error("Task orchestration is already running.");
+    const context = { title: task.spec.title, markdown: task.spec.raw.slice(0, 24000), requestedAgent: task.spec.agent };
+    try {
+      task.status = "planning";
+      this.log(task, "info", "planner", "Planner agent started.");
+      const plan = await provider.complete({
+        role: "planner",
+        instruction: "You are the Planner. Convert the task into a safe, bounded implementation plan. Return JSON: {plan:[{step:string, files:string[], acceptance:string[], risk:'low'|'medium'|'high'}]}. Maximum 20 steps. Do not propose deployments, secrets access or destructive actions.",
+        context
+      });
+      if (!Array.isArray(plan.plan) || plan.plan.length > 20) throw new Error("Planner returned an invalid plan.");
+      this.log(task, "ok", "planner", "Planner produced " + plan.plan.length + " step(s).");
+      task.status = "coding";
+      this.log(task, "info", "coder", "Coder agent started with Planner handoff.");
+      const proposal = await provider.complete({
+        role: "coder",
+        instruction: "You are the Coder. Propose a patch only; never claim files were changed. Return JSON: {summary:string, files:[{path:string, unifiedDiff:string, rationale:string}], tests:string[]}. Maximum 20 files. Use repository-relative paths. Do not include secrets, binaries, lockfile-wide churn or deployment changes.",
+        context: { ...context, approvedPlan: plan.plan }
+      });
+      if (!Array.isArray(proposal.files) || proposal.files.length > 20) throw new Error("Coder returned an invalid file proposal.");
+      for (const file of proposal.files) {
+        if (!file || typeof file.path !== "string" || file.path.startsWith("/") || file.path.includes("\\") || file.path.split("/").includes("..") || file.path.split("/").some(part => part === ".git" || part.startsWith(".env"))) throw new Error("Coder proposed an unsafe repository path.");
+        if (typeof file.unifiedDiff !== "string" || file.unifiedDiff.length > 64000) throw new Error("Coder proposed an invalid or oversized diff.");
+      }
+      this.log(task, "ok", "coder", "Coder produced " + proposal.files.length + " proposed file change(s). No files have been written.");
+      task.status = "reviewing";
+      this.log(task, "info", "reviewer", "Reviewer agent started with proposed diff.");
+      const review = await provider.complete({
+        role: "reviewer",
+        instruction: "You are an independent Reviewer. Inspect the plan and proposed diff for correctness, security, scope and test coverage. Return JSON: {verdict:'approve'|'changes_requested', findings:[{severity:'low'|'medium'|'high'|'critical', file:string, finding:string}], testPlan:string[]}. This is a recommendation only; a human must approve any mutation.",
+        context: { ...context, plan: plan.plan, proposal }
+      });
+      if (!["approve", "changes_requested"].includes(review.verdict) || !Array.isArray(review.findings) || !Array.isArray(review.testPlan)) throw new Error("Reviewer returned an invalid review.");
+      const diff = proposal.files.map(file => file.unifiedDiff).join("\n");
+      const patchDigest = createHash("sha256").update(diff).digest("hex");
+      task.artifacts.push(
+        { name: "plan.md", mediaType: "text/markdown", content: "# Planner output\n\n" + plan.plan.map((step, index) => (index + 1) + ". " + step.step + "\n   - Risk: " + step.risk + "\n   - Acceptance: " + (step.acceptance || []).join("; ")).join("\n") },
+        { name: "patch.diff", mediaType: "text/x-diff", digest: patchDigest, content: diff },
+        { name: "review.md", mediaType: "text/markdown", content: "# Reviewer report\n\nVerdict: " + review.verdict + "\n\n" + review.findings.map(item => "- [" + item.severity + "] " + item.file + ": " + item.finding).join("\n") + "\n\n## Suggested tests\n\n" + review.testPlan.map(item => "- " + item).join("\n") }
+      );
+      this.log(task, review.verdict === "approve" ? "ok" : "warn", "reviewer", "Reviewer verdict: " + review.verdict + ". Human approval is still required.");
+      const approval = this.requestApproval(id, "apply-patch:" + patchDigest);
+      return { task: this.publicTask(task), plan: plan.plan, proposal, review, approval, patchDigest, applied: false };
+    } catch (error) {
+      task.status = "failed";
+      this.log(task, "error", "orchestrator", error.message);
+      throw error;
     }
   }
   getArtifacts(id) { return this.tasks.get(id)?.artifacts ?? null; }

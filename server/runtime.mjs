@@ -1,5 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
-import { spawn } from "node:child_process";\nimport { JsonTaskStore } from "./store.mjs";
+import { spawn } from "node:child_process";
+import { JsonTaskStore } from "./store.mjs";
 
 export const COMMANDS = Object.freeze({
   "node-version": { label: "Node.js version", argv: ["node", "--version"], risk: "read" },

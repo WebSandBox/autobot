@@ -1,9 +1,16 @@
+import { appendFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
 export function eligibleAssignees(candidateLogins, authorLogin) {
   const author = String(authorLogin ?? "").trim().toLowerCase();
+  const candidates = Array.isArray(candidateLogins)
+    ? candidateLogins
+    : [candidateLogins];
   const seen = new Set();
 
-  return candidateLogins
-    .flatMap((value) => String(value).split(/[\\s,]+/))
+  return candidates
+    .flatMap((value) => String(value ?? "").split(/[\\s,]+/))
     .map((login) => login.trim())
     .filter(Boolean)
     .filter((login) => {
@@ -14,7 +21,7 @@ export function eligibleAssignees(candidateLogins, authorLogin) {
     });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const candidates = eligibleAssignees(
     process.env.ASSIGNEES ?? "",
     process.env.AUTHOR ?? "",
@@ -26,7 +33,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     throw new Error("GITHUB_OUTPUT is required when running as a workflow step.");
   }
 
-  const { appendFileSync } = await import("node:fs");
   appendFileSync(outputFile, `assignees=${output}\\n`);
   console.log(
     output

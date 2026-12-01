@@ -27,7 +27,7 @@ MkDocs is the documentation layer. It is not the task API, agent process or sand
 - Node HTTP API with Bearer token authentication.
 - Restricted Markdown frontmatter parser.
 - Deterministic checklist planning.
-- Approval records and structured in-memory logs.
+- Approval records and structured logs; optional persistent JSON snapshots through AGENT_DATA_DIR.
 - Fixed read-only command catalog.
 - Opt-in Docker runner adapter, disabled by default.
 

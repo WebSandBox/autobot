@@ -32,11 +32,11 @@
 <header class="top"><div class="crumb">WebSandBox / <b>Agent Autorun</b></div><span class="env" id="runtime-badge">PREVIEW · API DISCONNECTED</span></header>
 <div class="content" id="overview">
 <div class="head"><div><div class="eyebrow">Markdown-first autonomous workflow</div><h1>Agent control center</h1><p>Viết yêu cầu bằng Markdown, chọn agent, kiểm tra quyền và theo dõi từng bước thực thi.</p></div><div class="actions"><button class="btn" id="reset">RESET DEMO</button><button class="btn primary" id="queue">＋ QUEUE TASK</button></div></div>
-<div class="notice" id="runtime-notice"><b>STATIC PREVIEW</b> Giao diện đang chạy độc lập. Kết nối staging Agent Runtime API để tạo task, xem log thật và chạy command trong Docker sandbox. API không được host bởi GitHub Pages. Không nhập token vào URL hoặc chia sẻ token.</div>
+<div class="notice" id="runtime-notice"><b>STATIC PREVIEW</b> Dashboard tĩnh được host riêng. Kết nối Cloudflare Worker staging để lưu task, lập kế hoạch validation và theo dõi audit events. GitHub Actions runner chỉ chạy bộ kiểm tra cố định; không thực thi prompt như shell. Không nhập token vào URL hoặc chia sẻ token.</div>
 <section class="panel" style="margin-bottom:18px;padding:13px">
 <div class="eyebrow">BACKEND CONNECTION</div>
 <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:9px">
-<input id="api-url" aria-label="Agent API URL" value="" placeholder="https://your-staging-agent-api.example.com" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
+<input id="api-url" aria-label="Agent API URL" value="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev" placeholder="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
 <input id="api-token" aria-label="Agent API token" type="password" autocomplete="off" placeholder="Bearer token (not stored)" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
 <button class="btn" id="connect-api">CONNECT API</button><button class="btn" id="orchestrate">RUN 3 AGENTS</button>
 </div>
@@ -141,95 +141,98 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
 </script>
 
 <script>
-(()=> {
+(()=>{
  const $=id=>document.getElementById(id);
- let base=window.location.origin,token="",connected=false,activeTask=null,poll=null,lastLogCount=0;
+ let base="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev",token="",connected=false,activeTask=null,poll=null,lastEventCount=0;
  $("api-url").value=base;
  const request=async(path,options={})=>{
    const response=await fetch(base+path,{...options,headers:{"content-type":"application/json","authorization":"Bearer "+token,...(options.headers||{})}});
    const data=await response.json().catch(()=>({error:"Invalid API response"}));
-   if(!response.ok) throw new Error(data.error||("HTTP "+response.status));
+   if(!response.ok)throw new Error(data.error||("HTTP "+response.status));
    return data;
  };
  const status=(message,ok=false)=>{
    $("api-status").textContent=message;
-   $("runtime-notice").innerHTML="<b>"+(ok?"CONNECTED":"RUNTIME STATUS")+"</b> "+message.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-   $("runtime-badge").textContent=ok?"API CONNECTED":"API DISCONNECTED";
-   $("backend-indicator").innerHTML="<i></i>"+(ok?"API CONNECTED":"API DISCONNECTED")+"<br><br>SAFE SANDBOX · TOKEN AUTH";
+   $("runtime-notice").textContent=(ok?"CONNECTED · ":"RUNTIME STATUS · ")+message;
+   $("runtime-badge").textContent=ok?"STAGING API CONNECTED":"PREVIEW · API DISCONNECTED";
+   $("backend-indicator").innerHTML="<i></i>"+(ok?"STAGING API CONNECTED":"API DISCONNECTED")+"<br><br>SAFE STAGING · TOKEN AUTH";
  };
  $("connect-api").onclick=async()=>{
    base=$("api-url").value.trim().replace(/\/+$/,"");token=$("api-token").value;
-   if(!/^https?:\/\//i.test(base)||!token){status("Enter a valid API URL and bearer token.");connected=false;return;}
-   try{const health=await fetch(base+"/api/health");const data=await health.json();if(!health.ok||!data.ok)throw new Error("Health check failed");await request("/api/tasks/invalid");}
-   catch(error){if(error.message!=="Task not found"){status(error.message);connected=false;return;}}
-   connected=true;status("API healthy · sandbox "+(await (await fetch(base+"/api/health")).json()).sandbox+" · authenticated",true);
+   if(!/^https:\/\//i.test(base)||!token){connected=false;status("Enter the staging API URL and bearer token.");return;}
+   try{
+     const health=await fetch(base+"/health");
+     const data=await health.json();
+     if(!health.ok||!data.ok)throw new Error("Worker health check failed");
+     await request("/api/v1/tasks");
+     connected=true;
+     status("Worker healthy · D1 "+(data.database?"bound":"missing")+" · API authentication passed · "+(data.runnerConfigured?"runner configured":"runner token pending"),true);
+     await loadTasks();
+   }catch(error){connected=false;status(error.message);}
  };
- function appendLog(entry){
-   const row=document.createElement("div");row.className="log";row.dataset.level=entry.level;
-   for(const [cls,value] of [["logtime",new Date(entry.at).toLocaleTimeString("en-GB",{hour12:false})],["loglevel "+entry.level,entry.level.toUpperCase()],["logmsg",entry.message+(entry.commandId?" · "+entry.commandId:"")+(entry.exitCode!==undefined?" · exit "+entry.exitCode:"")]]){
-     const el=document.createElement("span");el.className=cls;el.textContent=value;row.append(el);
-   }
-   $("logs").prepend(row);$("log-count").textContent=$("logs").children.length+" EVENTS";
+ function addEvent(event){
+   const row=document.createElement("div");row.className="log";
+   const level=event.event==="runner.completed"?"ok":event.event==="runner.claimed"?"info":event.event==="task.queued"?"warn":"info";
+   row.dataset.level=level;
+   const values=[
+     ["logtime",new Date(event.created_at).toLocaleTimeString("en-GB",{hour12:false})],
+     ["loglevel "+level,level.toUpperCase()],
+     ["logmsg",event.event+(event.detail?" · "+event.detail:"")]
+   ];
+   for(const [cls,value] of values){const el=document.createElement("span");el.className=cls;el.textContent=value;row.append(el);}
+   $("logs").prepend(row);
+   $("log-count").textContent=$("logs").children.length+" EVENTS";
  }
- async function refreshLogs(){
-   if(!activeTask||!connected)return;
-   try{const data=await request("/api/tasks/"+activeTask+"/logs");for(const entry of data.logs.slice(lastLogCount)){appendLog(entry);}lastLogCount=data.logs.length;
-     const task=(await request("/api/tasks/"+activeTask)).task;$("tasks").textContent=String(Number($("tasks").textContent)+0).padStart(2,"0");
-     if(["completed","failed","blocked","planned"].includes(task.status)){clearInterval(poll);poll=null;}
-   }catch(error){status("Log stream interrupted: "+error.message);clearInterval(poll);poll=null;}
+ async function loadTasks(){
+   const data=await request("/api/v1/tasks");
+   $("tasks").textContent=String(data.tasks.length).padStart(2,"0");
+   if(data.tasks.length&&!activeTask)activeTask=data.tasks[0].id;
  }
- async function refreshApprovals(){
+ async function refresh(){
    if(!activeTask||!connected)return;
-   const data=await request("/api/tasks/"+activeTask);
-   const approvals=data.task.approvals||[];
-   const host=$("approval-list");host.replaceChildren();
-   $("approval-count").textContent=approvals.filter(x=>x.status==="pending").length+" PENDING";
-   if(!approvals.length){host.textContent="No approval requests for this task.";return;}
-   for(const item of approvals){
-     const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0;flex-wrap:wrap";
-     const label=document.createElement("span");label.textContent=item.action+" · "+item.status;row.append(label);
-     if(item.status==="approved" && item.action.startsWith("apply-patch:")){
-       const execute=document.createElement("button");execute.className="btn primary";execute.textContent="EXECUTE IN ISOLATED DOCKER";
-       execute.onclick=async()=>{try{const result=await request("/api/tasks/"+activeTask+"/execute-approved",{method:"POST",body:JSON.stringify({approvalId:item.id})});status("Sandbox execution complete · tests exit "+result.result.testExitCode,true);await refreshApprovals();await refreshLogs();}catch(error){status("Sandbox execution blocked: "+error.message);}};row.append(execute);
-     }
-     if(item.status==="pending"){
-       for(const decision of ["approved","rejected"]){
-         const button=document.createElement("button");button.className="btn"+(decision==="approved"?" primary":"");button.textContent=decision.toUpperCase();
-         button.onclick=async()=>{try{await request("/api/tasks/"+activeTask+"/approvals",{method:"POST",body:JSON.stringify({approvalId:item.id,decision})});await refreshApprovals();await refreshLogs();}catch(error){status(error.message);}};
-         row.append(button);
-       }
-     }
-     host.append(row);
-   }
-   const artifacts=await request("/api/tasks/"+activeTask+"/artifacts");
-   const diff=(artifacts.artifacts||[]).find(item=>item.name==="patch.diff");
-   const after=(artifacts.artifacts||[]).find(item=>item.name==="post-execution.diff");
-   $("diff-preview").textContent=after?.content || diff?.content || "No diff artifact available.";
+   try{
+     const [taskData,eventData]=await Promise.all([
+       request("/api/v1/tasks/"+activeTask),
+       request("/api/v1/tasks/"+activeTask+"/events")
+     ]);
+     const events=eventData.events||[];
+     for(const event of events.slice(lastEventCount))addEvent(event);
+     lastEventCount=events.length;
+     const task=taskData.task;
+     $("approval-count").textContent=task.status.toUpperCase();
+     $("approval-list").textContent="Task "+task.id+" · "+task.status+" · "+task.title;
+     $("diff-preview").textContent=task.plan||"No plan generated.";
+     if(["succeeded","failed","cancelled"].includes(task.status)){clearInterval(poll);poll=null;}
+   }catch(error){status("Refresh failed: "+error.message);clearInterval(poll);poll=null;}
  }
  async function createTask(){
-   if(!connected)throw new Error("Connect the Agent Runtime API first.");
-   const data=await request("/api/tasks",{method:"POST",body:JSON.stringify({markdown:$("md").value})});
-   activeTask=data.task.id;lastLogCount=0;clearInterval(poll);poll=setInterval(refreshLogs,1200);await refreshLogs();return activeTask;
+   if(!connected)throw new Error("Connect the Cloudflare staging API first.");
+   const title=( $("md").value.match(/^title:\s*["']?(.+?)["']?\s*$/m)||[] )[1]||"Markdown task";
+   const data=await request("/api/v1/tasks",{method:"POST",body:JSON.stringify({title,prompt:$("md").value})});
+   activeTask=data.id;lastEventCount=0;
+   clearInterval(poll);poll=setInterval(refresh,3000);
+   await refresh();
+   return activeTask;
+ }
+ async function generatePlan(){
+   const id=await createTask();
+   const result=await request("/api/v1/tasks/"+id+"/plan",{method:"POST",body:"{}"});
+   $("diff-preview").textContent=result.plan;
+   status("Plan created · no code executed · task "+id,true);
+   await refresh();
  }
  $("run").onclick=async()=>{
-   try{const id=await createTask();const result=await request("/api/tasks/"+id+"/run",{method:"POST",body:JSON.stringify({commandId:$("command-id").value})});status("Task "+id+" · "+JSON.stringify(result.result),true);await refreshLogs();await refreshApprovals();}
-   catch(error){status(error.message);if(!connected)window.alert(error.message);}
- };
- $("queue").onclick=()=>$("run").click();
- $("plan").onclick=async()=>{
-   try{const id=await createTask();const result=await request("/api/tasks/"+id+"/plan",{method:"POST",body:"{}"});status("Plan generated · "+result.plan.length+" steps · task "+id,true);await refreshLogs();}
-   catch(error){status(error.message);}
- };
- $("orchestrate").onclick=async()=>{
    try{
      const id=await createTask();
-     await request("/api/tasks/"+id+"/orchestrate",{method:"POST",body:"{}"});
-     status("Planner → Coder → Reviewer finished. Human approval required; patch not applied.",true);
-     await refreshApprovals();
-     await refreshLogs();
+     if($("mode").value==="plan"){await request("/api/v1/tasks/"+id+"/plan",{method:"POST",body:"{}"});status("Plan-only task saved · no execution queued · "+id,true);}
+     else{const result=await request("/api/v1/tasks/"+id+"/run",{method:"POST",body:JSON.stringify({commandId:$("command-id").value})});status("Task "+id+" · "+result.status,true);}
+     await refresh();
    }catch(error){status(error.message);}
  };
-
+ $("queue").onclick=()=>$("run").click();
+ $("plan").onclick=async()=>{try{await generatePlan();}catch(error){status(error.message);}};
+ $("orchestrate").onclick=async()=>{try{await generatePlan();status("Multi-agent orchestration is not enabled in this staging phase. A fixed validation plan was saved.",true);}catch(error){status(error.message);}};
+ $("connect-api").addEventListener("keydown",e=>{if(e.key==="Enter")$("connect-api").click();});
 })();
 </script>
 </body></html>

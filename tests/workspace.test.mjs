@@ -5,7 +5,7 @@ import { IsolatedRepositoryWorkspace, safePatchPaths } from "../server/workspace
 const patch = "--- a/src/app.js\n+++ b/src/app.js\n@@ -1 +1 @@\n-old\n+new\n";
 
 test("workspace accepts only configured repositories and safe refs", async () => {
-  const workspace = new IsolatedRepositoryWorkspace({ allowedRepositories: ["WebSandBox/autobot"], clone: async () => {}, execute: async () => ({ stdout: "" }) });
+  const workspace = new IsolatedRepositoryWorkspace({ allowedRepositories: ["WebSandBox/autobot"], enabled: true, clone: async () => {}, execute: async () => ({ stdout: "" }) });
   await assert.rejects(workspace.applyAndTest({ repository: "someone/else", ref: "main", patch }), /not in AGENT_ALLOWED_REPOSITORIES/);
   await assert.rejects(workspace.applyAndTest({ repository: "WebSandBox/autobot", ref: "../main", patch }), /ref is invalid/);
 });

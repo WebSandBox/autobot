@@ -25,7 +25,9 @@ const server = createServer(async (req, res) => {
     const task = runtime.getTask(id);
     if (!task) return send(res, 404, { error: "Task not found" });
     if (req.method === "GET" && !action) return send(res, 200, { task });
-    if (req.method === "GET" && action === "logs") return send(res, 200, { logs: runtime.getLogs(id) });\n    if (req.method === "GET" && action === "events") {\n      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });\n      let cursor = 0;\n      const pump = () => { const entries = runtime.getLogs(id) || []; for (; cursor < entries.length; cursor++) res.write(`data: ${JSON.stringify(entries[cursor])}\\n\\n`); };\n      pump(); const interval = setInterval(pump, 1000); req.on("close", () => clearInterval(interval)); return;\n    }
+    if (req.method === "GET" && action === "logs") return send(res, 200, { logs: runtime.getLogs(id) });\n    if (req.method === "GET" && action === "events") {\n      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });\n      let cursor = 0;\n      const pump = () => { const entries = runtime.getLogs(id) || []; for (; cursor < entries.length; cursor++) res.write(`data: ${JSON.stringify(entries[cursor])}
+
+`); };\n      pump(); const interval = setInterval(pump, 1000); req.on("close", () => clearInterval(interval)); return;\n    }
     if (req.method === "GET" && action === "artifacts") return send(res, 200, { artifacts: runtime.getArtifacts(id) });
     if (req.method === "POST" && action === "plan") return send(res, 200, runtime.plan(id));
     if (req.method === "POST" && action === "run") {

@@ -112,11 +112,11 @@ test("persistent store restores tasks and structured logs after runtime restart"
 });
 
 test("approved patch is applied only after matching approval and receives post-execution review", async () => {
-  const patch = "--- a/src/app.js\\n+++ b/src/app.js\\n@@ -1 +1 @@\\n-old\\n+new\\n";
+  const patch = "--- a/src/app.js\n+++ b/src/app.js\n@@ -1 +1 @@\n-old\n+new\n";
   const workspaceCalls = [];
   const workspace = { applyAndTest: async input => {
     workspaceCalls.push(input);
-    return { repository: input.repository, ref: input.ref, paths: ["src/app.js"], applied: true, testExitCode: 0, testOutput: "tests passed", diff: "diff --git a/src/app.js b/src/app.js\\n+new" };
+    return { repository: input.repository, ref: input.ref, paths: ["src/app.js"], applied: true, testExitCode: 0, testOutput: "tests passed", diff: "diff --git a/src/app.js b/src/app.js\n+new" };
   } };
   const provider = { complete: async ({ role }) => {
     if (role === "planner") return { plan: [{ step: "Update source", files: ["src/app.js"], acceptance: ["Tests pass"], risk: "low" }] };
@@ -124,7 +124,8 @@ test("approved patch is applied only after matching approval and receives post-e
     return { verdict: "approve", findings: [], testPlan: ["npm test"] };
   } };
   const runtime = new AgentRuntime({ workspace });
-  const taskMarkdown = markdown.replace("mode: plan", "mode: manual").replace("agent: coder", "agent: coder\\nrepository: WebSandBox/autobot\\nref: main");\n  const task = runtime.createTask(taskMarkdown);
+  const taskMarkdown = markdown.replace("mode: plan", "mode: manual").replace("agent: coder", "agent: coder\nrepository: WebSandBox/autobot\nref: main");
+  const task = runtime.createTask(taskMarkdown);
   const proposed = await runtime.orchestrate(task.id, provider);
   await assert.rejects(runtime.executeApproved(task.id, proposed.approval.id, provider), /approved patch approval/);
   runtime.decideApproval(task.id, proposed.approval.id, "approved");

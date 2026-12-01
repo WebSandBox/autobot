@@ -23,3 +23,9 @@ mkdocs build --strict validates navigation, Markdown and links during pull reque
 - Approval replay and stale-diff invalidation tests pass.
 - Restart recovery and persistent-store backup tests pass.
 - iPhone Safari smoke test passes.
+
+## Persistent task storage
+
+Set AGENT_DATA_DIR to a writable persistent volume path to enable atomic JSON snapshots for tasks, logs, approval records and artifacts. The directory is created with owner-only permissions and should be backed by a persistent disk. Without this variable, the runtime deliberately falls back to in-memory storage.
+
+This first persistent adapter is intended for a single runtime process and low-volume staging. It is not a multi-writer database; use a transactional database before horizontal scaling. Back up the volume and restrict filesystem access to the runtime user.

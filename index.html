@@ -38,8 +38,9 @@
       <aside class="preview" aria-label="Assignment policy preview">
         <div class="preview-head"><span>POLICY PREVIEW / AUTOBOT</span><span class="live">● CONFIGURED</span></div>
         <div class="preview-body">
-          <div class="preview-label">DEFAULT ASSIGNEE</div><h2>One clear owner.</h2>
-          <div class="assign-row"><span>Candidate pool</span><strong>zskbot</strong></div>
+          <div class="preview-label">DEFAULT ASSIGNEE</div><h2>Only eligible owners.</h2>
+          <div class="assign-row"><span>Configured candidate</span><strong>zskbot</strong></div>
+          <div class="assign-row"><span>Author collision</span><span class="pill">EXCLUDED</span></div>
           <div class="assign-row"><span>Assignment count</span><strong>01</strong></div>
           <div class="assign-row"><span>Existing assignments</span><span class="pill">SKIP</span></div>
           <div class="assign-row"><span>Draft pull requests</span><span class="pill">SKIP</span></div>
@@ -52,7 +53,7 @@
     <section id="features">
       <div class="section-head"><div><div class="eyebrow">What it does</div><h2>Small automation.<br>Clear ownership.</h2></div><p>Built around the requirements in WebSandBox/autobot issue #1. No invented team members, no extra credentials, and no hidden assignment rules.</p></div>
       <div class="grid">
-        <article class="card"><span class="num">CAPABILITY / 01</span><h3>Automatic assignment</h3><p>Assign one eligible issue or pull request to the configured candidate: zskbot.</p></article>
+        <article class="card"><span class="num">CAPABILITY / 01</span><h3>Automatic assignment</h3><p>Assign to zskbot only when that account is not the issue or pull-request author.</p></article>
         <article class="card"><span class="num">CAPABILITY / 02</span><h3>Duplicate protection</h3><p>Use the action's built-in checks to skip work that already has an assignee or requested reviewer.</p></article>
         <article class="card"><span class="num">CAPABILITY / 03</span><h3>Invalid user handling</h3><p>Candidate validation is handled by the upstream action; invalid GitHub usernames are ignored.</p></article>
         <article class="card"><span class="num">CAPABILITY / 04</span><h3>Draft-aware reviews</h3><p>Draft pull requests are skipped. The ready-for-review event allows the workflow to re-evaluate them.</p></article>
@@ -66,18 +67,18 @@
       <div class="flow">
         <div class="step"><b>STEP 01</b><strong>GitHub event</strong><span>Issue / PR opened, edited or labeled.</span></div>
         <div class="step"><b>STEP 02</b><strong>Eligibility checks</strong><span>Skip already assigned items, drafts and excluded titles.</span></div>
-        <div class="step"><b>STEP 03</b><strong>Pick candidate</strong><span>Choose from the configured assignee list.</span></div>
+        <div class="step"><b>STEP 03</b><strong>Pick candidate</strong><span>Remove the event author; continue only when an eligible candidate remains.</span></div>
         <div class="step"><b>STEP 04</b><strong>Apply assignment</strong><span>GitHub token updates the issue or PR.</span></div>
       </div>
     </section>
 
     <section id="configuration">
-      <div class="section-head"><div><div class="eyebrow">Repository configuration</div><h2>Explicit policy.<br>No mystery inputs.</h2></div><p>The workflow is pinned to the verified v3.0.2 action commit and keeps reviewer selection disabled until real reviewer usernames are supplied.</p></div>
+      <div class="section-head"><div><div class="eyebrow">Repository configuration</div><h2>Explicit policy.<br>No mystery inputs.</h2></div><p>The workflow runs policy tests, filters the event author, and calls the pinned v3.0.2 action only when an eligible candidate remains. Reviewer selection stays disabled until approved reviewer usernames are supplied.</p></div>
       <div class="config">
         <div class="config-copy">
           <h3>Current assignment policy</h3>
-          <p>Issue #1 already identifies <strong>zskbot</strong> as its assignee. The repository contains no approved reviewer candidate list, so the implementation does not fabricate one.</p>
-          <ul><li>Assignee candidate: <code>zskbot</code></li><li>Assignees per event: <code>1</code></li><li>Reviewer assignment: disabled pending candidate list</li><li>Team reviewer expansion: not enabled</li><li>Token: built-in <code>GITHUB_TOKEN</code></li></ul>
+          <p><strong>zskbot</strong> remains the only configured assignee candidate. The workflow excludes the issue or PR author before assignment; if zskbot opened the item, no assignee is selected. No additional username is assumed.</p>
+          <ul><li>Assignee candidate: <code>zskbot</code></li><li>Event author: always excluded</li><li>No eligible candidate: leave unassigned and emit a notice</li><li>Assignees per event: <code>1</code></li><li>Reviewer assignment: disabled pending candidate list</li><li>Team reviewer expansion: not enabled</li><li>Token: built-in <code>GITHUB_TOKEN</code></li></ul>
           <div class="callout"><strong>TEAM PERMISSIONS</strong><p>GitHub's default token cannot list organization team members or add teams as reviewers. Team routing would require a separately approved GitHub App or PAT with suitable permissions; this implementation does not request one.</p></div>
         </div>
         <div class="codebox">
@@ -103,7 +104,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           addReviewers: false
           addAssignees: true
-          assignees: zskbot
+          assignees: ${{ steps.eligible.outputs.assignees }}
           numberOfAssignees: 1
           skipDraft: true
           skipKeywords: wip, draft</code></pre>
@@ -115,6 +116,7 @@ jobs:
       <div class="section-head"><div><div class="eyebrow">Scope & readiness</div><h2>What is enabled.<br>What stays gated.</h2></div><p>The code is prepared on a feature branch. Existing main-branch Pages deployment and repository settings are left untouched.</p></div>
       <div class="limits">
         <article class="limit"><strong>Configured on feature branch</strong><p>The updated workflow and root landing page are isolated from main until reviewed and merged.</p></article>
+        <article class="limit"><strong>Author is never self-assigned</strong><p>If zskbot authored the issue or PR, it is removed from the candidate pool and the item remains unassigned until another approved candidate exists.</p></article>
         <article class="limit"><strong>Reviewer pool not supplied</strong><p>Reviewer auto-selection remains off until the repository owner provides eligible GitHub usernames.</p></article>
         <article class="limit"><strong>Team routing not enabled</strong><p>No PAT, GitHub App, organization membership permission or additional secret is created.</p></article>
         <article class="limit"><strong>Runtime activation pending</strong><p>GitHub issue and PR events use workflows from the default branch, so this branch alone does not activate automation.</p></article>

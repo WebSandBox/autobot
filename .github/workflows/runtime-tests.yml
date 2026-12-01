@@ -1,0 +1,48 @@
+name: Agent Runtime Tests
+
+on:
+  pull_request:
+    paths:
+      - "server/**"
+      - "tests/**"
+      - "scripts/**"
+      - "package.json"
+      - "index.html"
+      - "Dockerfile"
+      - "Dockerfile.sandbox"
+      - "compose.staging.yml"
+      - ".github/workflows/runtime-tests.yml"
+  push:
+    branches:
+      - feat/issue-1-auto-assign
+    paths:
+      - "server/**"
+      - "tests/**"
+      - "scripts/**"
+      - "package.json"
+      - "index.html"
+      - "Dockerfile"
+      - "Dockerfile.sandbox"
+      - "compose.staging.yml"
+      - ".github/workflows/runtime-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax and UI checks
+        run: npm run check
+      - name: Unit and integration tests
+        run: npm test

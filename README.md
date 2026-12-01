@@ -58,7 +58,7 @@ No LLM key is sent to the browser. The agents produce a plan, proposed unified d
 - Docker runner is disabled unless AGENT_SANDBOX_ENABLED=true.
 - Proposed patches are artifacts only and are not auto-applied.
 - No deployment, production access, secret access or repository write is enabled.
-- Current task/log/approval/artifact storage is in memory and resets on process restart.
+- Set AGENT_DATA_DIR to persist task/log/approval/artifact snapshots on a mounted volume. Without it, storage is in memory. The JSON adapter is single-process and intended for low-volume staging, not multi-writer scale.
 - This is a preview foundation, not a production multi-tenant autonomous coding service.
 
 ## Validation

@@ -85,3 +85,26 @@ docker compose --env-file .env.staging -f compose.staging.yml ps
 The API binds to localhost only. Put an HTTPS reverse proxy or Cloudflare Tunnel in front of it; do not expose port 8787 directly. The sandbox must be explicitly enabled and only runs approved patches for repositories in the allowlist. It has no network access, cannot push, and does not deploy.
 
 This repository contains the staging implementation and build checks, not a provisioned public host. A live Safari preview URL becomes available only after a Docker-capable staging host and HTTPS origin are configured.
+
+
+## VPS-free Preview architecture
+
+The Cloudflare Pages preview is a static dashboard under `public/`; its Pages Function exposes only `GET /api/health`. It does not host the Node.js runtime, persist tasks, or execute repository code.
+
+Repository validation runs on GitHub-hosted Actions runners through the manually dispatched `.github/workflows/agent-runner.yml` workflow. The workflow checks out a selected ref with read-only repository permissions, runs the fixed project checks, and uploads a short-lived build artifact. It does not accept shell commands, write to the repository, publish packages, or deploy Production.
+
+### Cloudflare Pages
+
+Configure a Pages project with:
+- Root directory: repository root
+- Build command: none
+- Build output directory: `public`
+- Functions: `functions/api/health.js`
+
+The Pages Git integration can create Preview deployments for pull requests and non-production branches. No Pages project, account binding, DNS record, or deployment is created by this repository change.
+
+### Manual runner approval
+
+Open GitHub Actions → **Agent Runner (GitHub-hosted)** → **Run workflow**. Select the branch/ref and explicitly start the run. This manual action is the current human gate. It validates the selected repository revision; it does not apply an AI-generated patch.
+
+The previous Docker-based API and workspace modules remain available for local development only. They are not part of the Cloudflare Pages Preview architecture.

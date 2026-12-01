@@ -23,3 +23,14 @@ Provider configuration belongs in server environment variables or a secret manag
 ## Current status
 
 The repository currently has role metadata and deterministic planning only. It does not yet call an LLM or perform real Planner → Coder → Reviewer handoffs. This is a separate implementation gate so credentials and model choice can be configured safely.
+
+## Implemented provider pipeline
+
+The server now exposes POST /api/tasks/:id/orchestrate. When AGENT_LLM_API_KEY and AGENT_LLM_MODEL are configured, the API calls a server-side OpenAI-compatible provider in sequence:
+
+1. Planner returns a bounded JSON plan.
+2. Coder returns proposed repository-relative unified diffs.
+3. Reviewer returns a structured verdict and test plan.
+4. The runtime stores plan, patch and review artifacts, then creates a human approval request bound to the patch SHA-256 digest.
+
+No repository file is written or command executed by this pipeline. Provider output is validated for shape, size and unsafe paths. Reviewer approval is advisory; the human approval gate remains mandatory.

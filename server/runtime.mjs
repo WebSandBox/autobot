@@ -224,7 +224,7 @@ export class AgentRuntime {
       throw error;
     }
   }
-\n  getArtifacts(id) { return this.tasks.get(id)?.artifacts ?? null; }
+  getArtifacts(id) { return this.tasks.get(id)?.artifacts ?? null; }
 }
 
 function runInDocker(argv, { timeoutMs }) {

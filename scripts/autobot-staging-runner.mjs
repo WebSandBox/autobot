@@ -13,7 +13,9 @@ async function getOidcToken() {
   const { value } = await response.json();
   if (!value) throw new Error("GitHub OIDC token was not returned.");
   return value;
-}async function call(path, body) {
+}
+
+async function call(path, body) {
   const oidcToken = await getOidcToken();
   const response = await fetch(new URL(path, api), {
     method: "POST",

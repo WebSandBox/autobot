@@ -7,7 +7,7 @@ All endpoints except health require Authorization: Bearer AGENT_API_TOKEN.
 | GET | /api/health | Runtime health and sandbox readiness |
 | POST | /api/tasks | Create task from Markdown |
 | GET | /api/tasks/:id | Read task state |
-| POST | /api/tasks/:id/plan | Generate deterministic plan |
+| POST | /api/tasks/:id/plan | Generate deterministic plan |\n| POST | /api/tasks/:id/orchestrate | Run Planner → Coder → Reviewer using configured provider |
 | POST | /api/tasks/:id/run | Request an allowlisted command |
 | GET | /api/tasks/:id/logs | Read structured logs |
 | GET | /api/tasks/:id/events | Stream events using SSE |

@@ -1,6 +1,6 @@
 FROM node:22-alpine
 
-RUN apk add --no-cache docker-cli
+RUN apk add --no-cache docker-cli git
 WORKDIR /app
 COPY package.json ./package.json
 COPY server ./server

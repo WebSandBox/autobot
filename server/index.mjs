@@ -51,7 +51,8 @@ const server = createServer(async (req, res) => {
       pump(); const interval = setInterval(pump, 1000); req.on("close", () => clearInterval(interval)); return;
     }
     if (req.method === "GET" && action === "artifacts") return send(res, 200, { artifacts: runtime.getArtifacts(id) });
-    if (req.method === "POST" && action === "plan") return send(res, 200, runtime.plan(id));\n    if (req.method === "POST" && action === "orchestrate") return send(res, 200, await runtime.orchestrate(id, llmProvider));
+    if (req.method === "POST" && action === "plan") return send(res, 200, runtime.plan(id));
+    if (req.method === "POST" && action === "orchestrate") return send(res, 200, await runtime.orchestrate(id, llmProvider));
     if (req.method === "POST" && action === "run") {
       const input = await body(req);
       return send(res, 200, { result: await runtime.run(id, input.commandId) });

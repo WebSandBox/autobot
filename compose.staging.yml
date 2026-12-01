@@ -16,6 +16,17 @@ services:
       retries: 20
     restart: unless-stopped
 
+  init-certs:
+    image: alpine:3.20
+    depends_on:
+      sandboxd:
+        condition: service_healthy
+    user: "0:0"
+    command: ["sh", "-c", "chgrp -R 1000 /certs/client && chmod 0440 /certs/client/key.pem && chmod 0444 /certs/client/ca.pem /certs/client/cert.pem"]
+    volumes:
+      - docker-certs-client:/certs/client
+    restart: "no"
+
   init-data:
     image: busybox:1.36
     user: "0:0"
@@ -28,8 +39,8 @@ services:
   sandbox-image:
     image: docker:27-cli
     depends_on:
-      sandboxd:
-        condition: service_healthy
+      init-certs:
+        condition: service_completed_successfully
     environment:
       DOCKER_HOST: tcp://sandboxd:2376
       DOCKER_TLS_VERIFY: "1"
@@ -48,6 +59,8 @@ services:
       init-data:
         condition: service_completed_successfully
       sandbox-image:
+        condition: service_completed_successfully
+      init-certs:
         condition: service_completed_successfully
     environment:
       NODE_ENV: production

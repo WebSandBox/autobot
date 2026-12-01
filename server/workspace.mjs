@@ -1,8 +1,8 @@
 import { execFile as nodeExecFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve, relative, isAbsolute } from "node:path";
+import { join, resolve, isAbsolute } from "node:path";
 import { randomUUID } from "node:crypto";
 
 const execFile = promisify(nodeExecFile);
@@ -66,7 +66,7 @@ export class IsolatedRepositoryWorkspace {
       const apply = await this.execute([...dockerBase, "sh", "-lc", "git apply --check /tmp/approved.patch && git apply /tmp/approved.patch"], { timeoutMs: 30000 });
       let tests;
       try {
-        tests = await this.execute([...dockerBase, "sh", "-lc", "if [ -f package.json ]; then npm test -- --runInBand; elif [ -f pyproject.toml ] || [ -f pytest.ini ]; then python -m pytest -q; else echo 'No supported test manifest found'; exit 2; fi"], { timeoutMs: 180000 });
+        tests = await this.execute([...dockerBase, "sh", "-lc", "if [ -f package.json ]; then npm test; elif [ -f pyproject.toml ] || [ -f pytest.ini ]; then python -m pytest -q; else echo 'No supported test manifest found'; exit 2; fi"], { timeoutMs: 180000 });
       } catch (error) {
         tests = { stdout: error.stdout || "", stderr: error.stderr || error.message, code: error.code ?? 1 };
       }

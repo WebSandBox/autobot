@@ -10,7 +10,7 @@ export function eligibleAssignees(candidateLogins, authorLogin) {
   const seen = new Set();
 
   return candidates
-    .flatMap((value) => String(value ?? "").split(/[\\s,]+/))
+    .flatMap((value) => String(value ?? "").split(/[\s,]+/))
     .map((login) => login.trim())
     .filter(Boolean)
     .filter((login) => {
@@ -33,10 +33,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     throw new Error("GITHUB_OUTPUT is required when running as a workflow step.");
   }
 
-  appendFileSync(outputFile, `assignees=${output}\\n`);
+  appendFileSync(outputFile, "assignees=" + output + "\n");
   console.log(
     output
-      ? `Eligible assignees: ${output}`
+      ? "Eligible assignees: " + output
       : "No eligible assignee remains after excluding the event author.",
   );
 }

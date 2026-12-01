@@ -44,8 +44,14 @@ export function classifyCommand(commandId) {
 }
 
 export class AgentRuntime {
-  constructor({ runner = runInDocker, now = () => new Date().toISOString() } = {}) {
-    this.tasks = new Map(); this.runner = runner; this.now = now;
+  constructor({ runner = runInDocker, now = () => new Date().toISOString(), store = process.env.AGENT_DATA_DIR ? new JsonTaskStore(process.env.AGENT_DATA_DIR) : null } = {}) {
+    this.store = store;
+    this.tasks = new Map(store ? store.load() : []);
+    this.runner = runner;
+    this.now = now;
+  }
+  persist() {
+    if (this.store) this.store.save([...this.tasks.entries()]);
   }
   log(task, level, agent, message, extra = {}) {
     const entry = { id: randomUUID(), at: this.now(), level, agent, message, ...extra };
@@ -106,7 +112,7 @@ export class AgentRuntime {
       this.log(task, "ok", "command-runner", output.stdout.trim() || "Command completed.", { commandId, exitCode: 0, durationMs: output.durationMs });
       task.status = "completed";
       const report = "# Run report\n\n- Command: " + commandId + "\n- Exit code: 0\n- Duration: " + output.durationMs + " ms\n\n~~~text\n" + output.stdout.slice(0, 12000) + "\n~~~\n";
-      task.artifacts.push({ name: "run-report.md", mediaType: "text/markdown", content: report });
+      task.artifacts.push({ name: "run-report.md", mediaType: "text/markdown", content: report });\n      this.persist();
       return { status: task.status, exitCode: 0, durationMs: output.durationMs };
     } catch (error) {
       this.log(task, "error", "command-runner", error.message, { commandId, exitCode: error.exitCode ?? 1 });

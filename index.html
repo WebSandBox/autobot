@@ -26,13 +26,22 @@
 <a class="brand" href="#overview"><span class="mark">A</span><span><b>AGENT AUTORUN</b><small>WEBSANDBOX / WORKSPACE</small></span></a>
 <div class="navlabel">WORKSPACE</div>
 <nav class="nav"><a class="active" href="#overview"><span>◫</span>Overview</a><a href="#markdown"><span>⌘</span>Markdown tasks</a><a href="#runs"><span>≋</span>Run logs</a><a href="#agents"><span>◇</span>Agents</a><a href="#policy"><span>⊞</span>Execution policy</a></nav>
-<div class="sidefoot"><i></i>BACKEND NOT CONNECTED<br><br>STATIC UI PREVIEW · LOCAL DEMO</div>
+<div class="sidefoot" id="backend-indicator"><i></i>API DISCONNECTED<br><br>SAFE SANDBOX · TOKEN AUTH</div>
 </aside>
 <main class="main">
-<header class="top"><div class="crumb">WebSandBox / <b>Agent Autorun</b></div><span class="env">PREVIEW / SIMULATION</span></header>
+<header class="top"><div class="crumb">WebSandBox / <b>Agent Autorun</b></div><span class="env" id="runtime-badge">API DISCONNECTED</span></header>
 <div class="content" id="overview">
 <div class="head"><div><div class="eyebrow">Markdown-first autonomous workflow</div><h1>Agent control center</h1><p>Viết yêu cầu bằng Markdown, chọn agent, kiểm tra quyền và theo dõi từng bước thực thi.</p></div><div class="actions"><button class="btn" id="reset">RESET DEMO</button><button class="btn primary" id="queue">＋ QUEUE TASK</button></div></div>
-<div class="notice"><b>PREVIEW MODE</b> Giao diện sử dụng dữ liệu mô phỏng trong trình duyệt. Chưa có runner/backend kết nối; không có lệnh hệ thống hoặc repository nào được thực thi thật.</div>
+<div class="notice" id="runtime-notice"><b>RUNTIME DISCONNECTED</b> Kết nối API Agent Runtime để tạo task, xem log thật và chạy command trong Docker sandbox. Không nhập token vào URL hoặc chia sẻ token.</div>
+<section class="panel" style="margin-bottom:18px;padding:13px">
+<div class="eyebrow">BACKEND CONNECTION</div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:9px">
+<input id="api-url" aria-label="Agent API URL" value="http://localhost:8787" placeholder="https://agent-api.example.com" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
+<input id="api-token" aria-label="Agent API token" type="password" autocomplete="off" placeholder="Bearer token (not stored)" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
+<button class="btn" id="connect-api">CONNECT API</button>
+</div>
+<p class="hint" id="api-status" style="margin-top:8px">Disconnected · Token chỉ lưu trong bộ nhớ tab hiện tại. Backend cần cấu hình AGENT_API_TOKEN và AGENT_ALLOWED_ORIGIN.</p>
+</section>
 <div class="stats"><div class="stat"><label>TASKS TODAY</label><strong id="tasks">08</strong><small>Markdown task queue</small></div><div class="stat"><label>SUCCESSFUL RUNS</label><strong>06</strong><small>Demo telemetry</small></div><div class="stat"><label>REGISTERED AGENTS</label><strong>03</strong><small>Planner · Coder · Reviewer</small></div><div class="stat"><label>APPROVAL GATES</label><strong>02</strong><small>Write access · deploy</small></div></div>
 <div class="section" id="markdown"><h2>01 / MARKDOWN TASK WORKSPACE</h2><span>task.md · source + live preview</span></div>
 <div class="workspace">
@@ -77,7 +86,7 @@ Return a Markdown report with:
 <section class="panel"><div class="panelhead"><b>RUN CONFIGURATION</b><small>POLICY CONTROL</small></div><div class="controls">
 <div class="field"><label>ASSIGNED AGENT</label><select id="agent"><option value="planner">Planner — task decomposition</option><option value="coder" selected>Coder — code & tests</option><option value="reviewer">Reviewer — audit & report</option></select></div>
 <div class="field"><label>EXECUTION MODE</label><select id="mode"><option value="manual">Manual approval</option><option value="autorun" selected>Autorun — allowed commands</option><option value="plan">Plan only — no execution</option></select></div>
-<div class="field"><label>WORKSPACE TARGET</label><select id="target"><option>Current repository / feature branch</option><option>Isolated temporary workspace</option><option>Markdown only / no repository</option></select></div>
+<div class="field"><label>SAFE COMMAND CATALOG</label><select id="command-id"><option value="node-version">Node.js version · node --version</option><option value="npm-version">npm version · npm --version</option><option value="git-version">Git version · git --version</option><option value="workspace-list">Sandbox file listing</option></select></div>\n<div class="field"><label>WORKSPACE TARGET</label><select id="target"><option>Current repository / feature branch</option><option>Isolated temporary workspace</option><option>Markdown only / no repository</option></select></div>
 <div class="policy" id="policy"><div class="eyebrow">ACTIVE GUARDRAILS</div><div class="policyrow"><span>Read repository files</span><b>ALLOW</b></div><div class="policyrow"><span>Run tests / lint</span><b>ALLOW</b></div><div class="policyrow"><span>Build artifacts</span><b>ALLOW</b></div><div class="policyrow"><span>Write / delete files</span><b class="warn">APPROVAL</b></div><div class="policyrow"><span>Secrets / production / deploy</span><b class="warn">DENY</b></div></div>
 <div class="runbuttons"><button class="btn" id="plan">GENERATE PLAN</button><button class="btn primary" id="run">QUEUE RUN →</button></div>
 <p class="hint">Autorun chỉ chạy command thuộc allowlist phía backend. Ghi/xóa file, truy cập secret, deploy hoặc thay đổi production cần approval gate hoặc bị từ chối.</p>
@@ -103,7 +112,7 @@ Return a Markdown report with:
 <article class="feature"><b>05 / REVIEW</b><h3>Diff & artifacts</h3><p>Inspect file changes, test reports and generated Markdown before accepting.</p></article>
 <article class="feature"><b>06 / CONTROL</b><h3>Audit & permissions</h3><p>Run cancellation, approval history, secret redaction and audit trail.</p></article>
 </div>
-<footer class="footer"><span>WEBSANDBOX / AGENT AUTORUN · CONCEPT PREVIEW</span><span>NO PRODUCTION ACCESS · NO BROWSER COMMAND EXECUTION</span></footer>
+<footer class="footer"><span>WEBSANDBOX / AGENT AUTORUN · AGENT RUNTIME / PREVIEW</span><span>ISOLATED RUNNER REQUIRED · NO PRODUCTION ACCESS</span></footer>
 </div></main></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 (()=>{const $=id=>document.getElementById(id),md=$("md"),rendered=$("rendered"),logs=$("logs");let filter="all",taskCount=8;
@@ -127,4 +136,57 @@ document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{document.querySel
 document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySelectorAll(".nav a").forEach(x=>x.classList.remove("active"));a.classList.add("active");});
 })();
 </script>
-</body></html>
+
+<script>
+(()=> {
+ const $=id=>document.getElementById(id);
+ let base="",token="",connected=false,activeTask=null,poll=null,lastLogCount=0;
+ const request=async(path,options={})=>{
+   const response=await fetch(base+path,{...options,headers:{"content-type":"application/json","authorization:"Bearer "+token,...(options.headers||{})}});
+   const data=await response.json().catch(()=>({error:"Invalid API response"}));
+   if(!response.ok) throw new Error(data.error||("HTTP "+response.status));
+   return data;
+ };
+ const status=(message,ok=false)=>{
+   $("api-status").textContent=message;
+   $("runtime-notice").innerHTML="<b>"+(ok?"CONNECTED":"RUNTIME STATUS")+"</b> "+message.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+   $("runtime-badge").textContent=ok?"API CONNECTED":"API DISCONNECTED";
+   $("backend-indicator").innerHTML="<i></i>"+(ok?"API CONNECTED":"API DISCONNECTED")+"<br><br>SAFE SANDBOX · TOKEN AUTH";
+ };
+ $("connect-api").onclick=async()=>{
+   base=$("api-url").value.trim().replace(/\/+$/,"");token=$("api-token").value;
+   if(!/^https?:\/\//i.test(base)||!token){status("Enter a valid API URL and bearer token.");connected=false;return;}
+   try{const health=await fetch(base+"/api/health");const data=await health.json();if(!health.ok||!data.ok)throw new Error("Health check failed");await request("/api/tasks/invalid");}
+   catch(error){if(error.message==="Task not found"){}else if(error.message.includes("401")){status("Token rejected. Check AGENT_API_TOKEN.");connected=false;return;}else if(error.message.includes("Failed to fetch")){status("Cannot reach API. Check URL, CORS and server availability.");connected=false;return;}else if(error.message==="Bearer token required or invalid"){status(error.message);connected=false;return;}}
+   connected=true;status("API healthy · sandbox "+(await (await fetch(base+"/api/health")).json()).sandbox+" · authenticated",true);
+ };
+ function appendLog(entry){
+   const row=document.createElement("div");row.className="log";row.dataset.level=entry.level;
+   for(const [cls,value] of [["logtime",new Date(entry.at).toLocaleTimeString("en-GB",{hour12:false})],["loglevel "+entry.level,entry.level.toUpperCase()],["logmsg",entry.message+(entry.commandId?" · "+entry.commandId:"")+(entry.exitCode!==undefined?" · exit "+entry.exitCode:"")]]){
+     const el=document.createElement("span");el.className=cls;el.textContent=value;row.append(el);
+   }
+   $("logs").prepend(row);$("log-count").textContent=$("logs").children.length+" EVENTS";
+ }
+ async function refreshLogs(){
+   if(!activeTask||!connected)return;
+   try{const data=await request("/api/tasks/"+activeTask+"/logs");for(const entry of data.logs.slice(lastLogCount)){appendLog(entry);}lastLogCount=data.logs.length;
+     const task=(await request("/api/tasks/"+activeTask)).task;$("tasks").textContent=String(Number($("tasks").textContent)+0).padStart(2,"0");
+     if(["completed","failed","blocked","planned"].includes(task.status)){clearInterval(poll);poll=null;}
+   }catch(error){status("Log stream interrupted: "+error.message);clearInterval(poll);poll=null;}
+ }
+ async function createTask(){
+   if(!connected)throw new Error("Connect the Agent Runtime API first.");
+   const data=await request("/api/tasks",{method:"POST",body:JSON.stringify({markdown:$("md").value})});
+   activeTask=data.task.id;lastLogCount=0;clearInterval(poll);poll=setInterval(refreshLogs,1200);await refreshLogs();return activeTask;
+ }
+ $("run").onclick=async()=>{
+   try{const id=await createTask();const result=await request("/api/tasks/"+id+"/run",{method:"POST",body:JSON.stringify({commandId:$("command-id").value})});status("Task "+id+" · "+JSON.stringify(result.result),true);await refreshLogs();}
+   catch(error){status(error.message);if(!connected)window.alert(error.message);}
+ };
+ $("queue").onclick=()=>$("run").click();
+ $("plan").onclick=async()=>{
+   try{const id=await createTask();const result=await request("/api/tasks/"+id+"/plan",{method:"POST",body:"{}"});status("Plan generated · "+result.plan.length+" steps · task "+id,true);await refreshLogs();}
+   catch(error){status(error.message);}
+ };
+})();
+</script>\n</body></html>

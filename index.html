@@ -157,7 +157,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
    base=$("api-url").value.trim().replace(/\/+$/,"");token=$("api-token").value;
    if(!/^https?:\/\//i.test(base)||!token){status("Enter a valid API URL and bearer token.");connected=false;return;}
    try{const health=await fetch(base+"/api/health");const data=await health.json();if(!health.ok||!data.ok)throw new Error("Health check failed");await request("/api/tasks/invalid");}
-   catch(error){if(error.message==="Task not found"){}else if(error.message.includes("401")){status("Token rejected. Check AGENT_API_TOKEN.");connected=false;return;}else if(error.message.includes("Failed to fetch")){status("Cannot reach API. Check URL, CORS and server availability.");connected=false;return;}else if(error.message==="Bearer token required or invalid"){status(error.message);connected=false;return;}}
+   catch(error){if(error.message!=="Task not found"){status(error.message);connected=false;return;}}
    connected=true;status("API healthy · sandbox "+(await (await fetch(base+"/api/health")).json()).sandbox+" · authenticated",true);
  };
  function appendLog(entry){

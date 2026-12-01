@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { JsonTaskStore } from "../server/store.mjs";
 import { AgentRuntime, parseTaskMarkdown, classifyCommand } from "../server/runtime.mjs";
 
 const markdown = `---
@@ -91,4 +95,18 @@ test("multi-agent orchestration rejects unsafe proposed paths", async () => {
   const runtime = new AgentRuntime();
   const task = runtime.createTask(markdown);
   await assert.rejects(runtime.orchestrate(task.id, provider), /unsafe repository path/);
+});
+
+test("persistent store restores tasks and structured logs after runtime restart", () => {
+  const directory = mkdtempSync(join(tmpdir(), "agent-runtime-test-"));
+  try {
+    const store = new JsonTaskStore(directory);
+    const first = new AgentRuntime({ store });
+    const task = first.createTask(markdown);
+    const restored = new AgentRuntime({ store: new JsonTaskStore(directory) });
+    assert.equal(restored.getTask(task.id).title, "Safe task");
+    assert.equal(restored.getLogs(task.id).length, 2);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

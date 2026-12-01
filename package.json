@@ -1,9 +1,14 @@
 {
-  "name": "demo-repo",
-  "version": "0.2.0",
-  "description": "A sample package.json",
-  "dependencies": {
-    "@primer/css": "17.0.1"
+  "name": "websandbox-agent-autorun",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check server/index.mjs && node --check server/runtime.mjs"
   },
-  "license": "MIT"
-}
+  "engines": {
+    "node": ">=20"
+  }
+}\n

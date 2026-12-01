@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
 import { AgentRuntime } from "./runtime.mjs";
 import { timingSafeEqual } from "node:crypto";
 import { providerFromEnvironment } from "./provider.mjs";
@@ -6,6 +7,7 @@ import { providerFromEnvironment } from "./provider.mjs";
 const runtime = new AgentRuntime();
 const llmProvider = providerFromEnvironment();
 const port = Number(process.env.PORT || 8787);
+const dashboardHtml = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const send = (res, status, data) => { res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" }); res.end(JSON.stringify(data)); };
 function authorized(req) {
   const expected = process.env.AGENT_API_TOKEN;
@@ -27,6 +29,7 @@ const server = createServer(async (req, res) => {
   if (origin && allowedOrigin) res.setHeader("access-control-allow-origin", allowedOrigin);
   res.setHeader("vary", "Origin");
   if (req.method === "OPTIONS") { res.writeHead(204, { "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "authorization,content-type" }); return res.end(); }
+  if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) { res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY" }); return res.end(dashboardHtml); }
   if (req.method === "GET" && url.pathname === "/api/health") return send(res, 200, { ok: true, service: "agent-autorun-runtime", authenticated: Boolean(process.env.AGENT_API_TOKEN), sandbox: process.env.AGENT_SANDBOX_ENABLED === "true" ? "configured" : "disabled", storage: process.env.AGENT_DATA_DIR ? "persistent-json" : "memory", llm: Boolean(llmProvider), version: "0.1.0" });
   if (!authorized(req)) return send(res, 401, { error: "Bearer token required or invalid" });
   try {

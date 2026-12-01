@@ -16,7 +16,6 @@ on:
       - "wrangler.jsonc"
       - ".github/workflows/agent-runner.yml"
       - ".github/workflows/runtime-tests.yml"
-      - ".github/workflows/runtime-tests.yml"
   push:
     branches:
       - feat/issue-1-auto-assign
@@ -29,6 +28,10 @@ on:
       - "Dockerfile"
       - "Dockerfile.sandbox"
       - "compose.staging.yml"
+      - "public/**"
+      - "functions/**"
+      - "wrangler.jsonc"
+      - ".github/workflows/agent-runner.yml"
       - ".github/workflows/runtime-tests.yml"
 
 permissions:

@@ -1,0 +1,49 @@
+name: MkDocs Documentation
+
+on:
+  pull_request:
+    paths:
+      - "mkdocs.yml"
+      - "requirements-docs.txt"
+      - "docs-site/**"
+      - ".github/workflows/mkdocs.yml"
+  push:
+    branches:
+      - feat/issue-1-auto-assign
+    paths:
+      - "mkdocs.yml"
+      - "requirements-docs.txt"
+      - "docs-site/**"
+      - ".github/workflows/mkdocs.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mkdocs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-docs.txt
+      - name: Install MkDocs
+        run: python -m pip install -r requirements-docs.txt
+      - name: Build documentation strictly
+        run: mkdocs build --strict
+      - name: Upload documentation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-autorun-mkdocs
+          path: site/
+          if-no-files-found: error
+          retention-days: 7

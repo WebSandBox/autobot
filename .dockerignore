@@ -1,0 +1,10 @@
+.git
+.github
+docs
+docs-site
+site
+node_modules
+.agent-data
+.env
+.env.*
+!.env.example

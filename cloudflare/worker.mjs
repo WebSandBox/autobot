@@ -44,8 +44,9 @@ function authorized(request, expected) {
   return diff === 0;
 }
 async function readJson(request) {
-  if (Number(request.headers.get("content-length") || 0) > 32768) throw new Error("payload_too_large");
-  return request.json();
+  const body = await request.text();
+  if (new TextEncoder().encode(body).byteLength > 32768) throw new Error("payload_too_large");
+  try { return JSON.parse(body); } catch { throw new Error("invalid_json"); }
 }
 async function addEvent(db, taskId, event, detail = "") {
   await db.prepare("INSERT INTO task_events(task_id,event,detail,created_at) VALUES(?,?,?,?)")

@@ -8,7 +8,7 @@
 | AGENT_API_TOKEN | Yes | Bearer token for task API |
 | AGENT_ALLOWED_ORIGIN | Cross-origin UI | Exact allowed browser origin |
 | AGENT_SANDBOX_ENABLED | No | Must be true to enable Docker runner |
-| AGENT_SANDBOX_IMAGE | No | Sandbox image (default node:22-alpine) |
+| AGENT_SANDBOX_IMAGE | No | Sandbox image (default node:22-alpine) |\n| AGENT_LLM_API_KEY | For multi-agent calls | Server-side provider credential |\n| AGENT_LLM_MODEL | For multi-agent calls | Provider model ID |\n| AGENT_LLM_BASE_URL | No | OpenAI-compatible API base URL |\n| AGENT_DATA_DIR | No | Persistent task/log/approval/artifact JSON store directory |
 
 ## Documentation CI
 

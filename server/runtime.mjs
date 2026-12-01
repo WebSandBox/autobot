@@ -212,7 +212,7 @@ export class AgentRuntime {
         task.artifacts.push({ name: "post-execution-review.md", mediaType: "text/markdown", content: "# Post-execution Reviewer report\n\nVerdict: " + review.verdict + "\n\n" + (review.findings || []).map(item => "- [" + item.severity + "] " + item.file + ": " + item.finding).join("\n") });
         this.log(task, review.verdict === "approve" ? "ok" : "warn", "reviewer", "Post-execution review: " + review.verdict + ".");
       }
-      task.status = result.testExitCode === 0 && (!review || review.verdict === "approve") ? "reviewed" : "changes_requested";
+      approval.status = "executed";\n      approval.executedAt = this.now();\n      task.status = result.testExitCode === 0 && (!review || review.verdict === "approve") ? "reviewed" : "changes_requested";
       this.persist();
       return { task: this.publicTask(task), result, review, applied: true, pushed: false, deployed: false };
     } catch (error) {

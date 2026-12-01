@@ -1,32 +1,33 @@
-# Operations
+# Isolated workspace and staging
 
-## Environment variables
+## Workspace execution contract
 
-| Variable | Required | Purpose |
-|---|---|---|
-| PORT | No | HTTP port (default 8787) |
-| AGENT_API_TOKEN | Yes | Bearer token for task API |
-| AGENT_ALLOWED_ORIGIN | Cross-origin UI | Exact allowed browser origin |
-| AGENT_SANDBOX_ENABLED | No | Must be true to enable Docker runner |
-| AGENT_SANDBOX_IMAGE | No | Sandbox image (default node:22-alpine) |
-| AGENT_LLM_API_KEY | For multi-agent calls | Server-side provider credential |\n| AGENT_LLM_MODEL | For multi-agent calls | Provider model ID |\n| AGENT_LLM_BASE_URL | No | OpenAI-compatible API base URL |\n| AGENT_DATA_DIR | No | Persistent task/log/approval/artifact JSON store directory |
+A Coder patch is only a proposal until a human approves the approval record whose action includes the SHA-256 digest. The execution endpoint is:
 
-## Documentation CI
+`POST /api/tasks/:id/execute-approved`
 
-mkdocs build --strict validates navigation, Markdown and links during pull requests. The workflow builds an artifact only; it does not publish or change DNS.
+Body: `{"approvalId":"<approved-id>"}`
 
-## Staging release gate
+The server verifies the approval state and digest before it starts a disposable repository workspace. The repository must be listed in `AGENT_ALLOWED_REPOSITORIES`; the task frontmatter supplies `repository: owner/name` and an optional `ref:`.
 
-- MkDocs strict build passes.
-- Runtime unit and integration tests pass.
-- Authentication and authorization tests pass.
-- Sandbox escape and resource-limit tests pass.
-- Approval replay and stale-diff invalidation tests pass.
-- Restart recovery and persistent-store backup tests pass.
-- iPhone Safari smoke test passes.
+The service clones the allowlisted GitHub repository on the host without running project code, then starts a dedicated sandbox image with:
+- no network, read-only container root filesystem, non-root UID, dropped Linux capabilities and no-new-privileges;
+- memory, CPU, PID and file-descriptor limits;
+- only the temporary repository mounted writable and the approved patch mounted read-only;
+- a fixed `git apply` operation and fixed `npm test` command, never arbitrary shell supplied by the browser or model.
 
-## Persistent task storage
+After execution, the runtime collects the actual post-execution Git diff and test output, then sends the resulting diff and test result to the Reviewer. The workspace is deleted after artifacts are captured. No commit, push, deployment or production mutation is performed.
 
-Set AGENT_DATA_DIR to a writable persistent volume path to enable atomic JSON snapshots for tasks, logs, approval records and artifacts. The directory is created with owner-only permissions and should be backed by a persistent disk. Without this variable, the runtime deliberately falls back to in-memory storage.
+The sandbox requires a real Docker daemon and an image built from `Dockerfile.sandbox`. It remains disabled unless `AGENT_SANDBOX_ENABLED=true`.
 
-This first persistent adapter is intended for a single runtime process and low-volume staging. It is not a multi-writer database; use a transactional database before horizontal scaling. Back up the volume and restrict filesystem access to the runtime user.
+## Staging deployment
+
+The repository includes `Dockerfile`, `Dockerfile.sandbox` and `compose.staging.yml` as a self-hosted staging stack. The compose stack isolates the Docker daemon in a dedicated Docker-in-Docker service with TLS client certificates; it does not mount the host Docker socket into the API container. The API port binds to localhost and should sit behind a separately configured HTTPS reverse proxy or Cloudflare Tunnel.
+
+Create a private `.env.staging` on the host (never commit it) with:
+- `AGENT_API_TOKEN`: a long random bearer token;
+- `AGENT_ALLOWED_ORIGIN`: exact HTTPS origin of the preview UI;
+- `AGENT_ALLOWED_REPOSITORIES`: comma-separated allowlist such as `WebSandBox/autobot`;
+- `AGENT_LLM_API_KEY` and `AGENT_LLM_MODEL`: optional server-side provider credentials.
+
+Start with `docker compose --env-file .env.staging -f compose.staging.yml up -d --build`. Verify `GET /api/health` and authenticated task creation before exposing the preview URL. The current repository does not provision a VM, DNS, TLS hostname, provider credentials or a public Staging URL; those remain host-side deployment requirements.

@@ -16,4 +16,4 @@ jobs:
           docker run \
             -v ${{ github.workspace }}:/srv/jekyll \
             -v ${{ github.workspace }}/_site:/srv/jekyll/_site \
-            jekyll/builder:latest /bin/bash -c "chmod -R 777 /srv/jekyll && printf '%s\\n' 'exclude:' '  - docs' '  - Gemfile' '  - Gemfile.lock' '  - node_modules' '  - vendor/bundle/' '  - vendor/cache/' '  - vendor/gems/' '  - vendor/ruby/' > /tmp/jekyll-ci.yml && jekyll build --future --config /tmp/jekyll-ci.yml"
+            jekyll/builder:latest /bin/bash -c "chmod -R 777 /srv/jekyll && printf '%s\n' 'exclude:' '  - docs' '  - Gemfile' '  - Gemfile.lock' '  - node_modules' '  - vendor/bundle/' '  - vendor/cache/' '  - vendor/gems/' '  - vendor/ruby/' > /tmp/jekyll-ci.yml && jekyll build --future --config /tmp/jekyll-ci.yml"

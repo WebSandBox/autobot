@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 function validateScripts(path) {
   const html = readFileSync(new URL(path, import.meta.url), "utf8");
-  const blocks = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  const blocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
   if (!blocks.length) throw new Error(path + ": no inline JavaScript blocks found.");
   for (const [index, match] of blocks.entries()) {
     try { new Function(match[1]); }
@@ -22,4 +22,4 @@ const total = validateScripts("../index.html") + validateScripts("../public/inde
 const publicHtml = readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
 if (!publicHtml.includes("https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev")) throw new Error("Pages dashboard must point to the dedicated staging Worker.");
 if (!publicHtml.includes("/api/v1/tasks")) throw new Error("Pages dashboard must use the versioned staging API.");
-process.stdout.write("Validated " + total + " inline scripts and root/Pages dashboard controls.\\n");
+process.stdout.write("Validated " + total + " inline scripts and root/Pages dashboard controls.\n");

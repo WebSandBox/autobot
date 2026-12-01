@@ -1,19 +1,33 @@
 name: Auto Assign
+
 on:
   issues:
-    types: [opened]
+    types: [opened, edited, labeled, unlabeled]
   pull_request:
-    types: [opened]
+    types: [opened, edited, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: auto-assign-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
-  run:
+  assign:
+    name: Assign issue or pull request
     runs-on: ubuntu-latest
-    permissions:
-      issues: write
-      pull-requests: write
+    timeout-minutes: 5
     steps:
-    - name: 'Auto-assign issue'
-      uses: pozil/auto-assign-issue@v1
-      with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Assign configured candidate
+        uses: wow-actions/auto-assign@67fafa03df61d7e5f201734a2fa60d1ab111880d # v3.0.2
+        with:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          addReviewers: false
+          addAssignees: true
           assignees: zskbot
-          numOfAssignee: 1
+          numberOfAssignees: 1
+          skipDraft: true
+          skipKeywords: wip, draft

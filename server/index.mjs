@@ -3,7 +3,8 @@ import { AgentRuntime } from "./runtime.mjs";
 import { timingSafeEqual } from "node:crypto";
 import { providerFromEnvironment } from "./provider.mjs";
 
-const runtime = new AgentRuntime();\nconst llmProvider = providerFromEnvironment();
+const runtime = new AgentRuntime();
+const llmProvider = providerFromEnvironment();
 const port = Number(process.env.PORT || 8787);
 const send = (res, status, data) => { res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" }); res.end(JSON.stringify(data)); };
 function authorized(req) {

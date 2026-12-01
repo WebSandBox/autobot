@@ -1,0 +1,25 @@
+# Operations
+
+## Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| PORT | No | HTTP port (default 8787) |
+| AGENT_API_TOKEN | Yes | Bearer token for task API |
+| AGENT_ALLOWED_ORIGIN | Cross-origin UI | Exact allowed browser origin |
+| AGENT_SANDBOX_ENABLED | No | Must be true to enable Docker runner |
+| AGENT_SANDBOX_IMAGE | No | Sandbox image (default node:22-alpine) |
+
+## Documentation CI
+
+mkdocs build --strict validates navigation, Markdown and links during pull requests. The workflow builds an artifact only; it does not publish or change DNS.
+
+## Staging release gate
+
+- MkDocs strict build passes.
+- Runtime unit and integration tests pass.
+- Authentication and authorization tests pass.
+- Sandbox escape and resource-limit tests pass.
+- Approval replay and stale-diff invalidation tests pass.
+- Restart recovery and persistent-store backup tests pass.
+- iPhone Safari smoke test passes.

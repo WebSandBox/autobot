@@ -47,7 +47,8 @@ The Planner → Coder → Reviewer pipeline uses a server-side OpenAI-compatible
 
 - AGENT_LLM_API_KEY
 - AGENT_LLM_MODEL
-- AGENT_LLM_BASE_URL (optional; defaults to https://api.openai.com/v1)\n- AGENT_DATA_DIR (optional; persistent volume for atomic JSON task, log, approval and artifact snapshots)
+- AGENT_LLM_BASE_URL (optional; defaults to https://api.openai.com/v1)
+- AGENT_DATA_DIR (optional; persistent volume for atomic JSON task, log, approval and artifact snapshots)
 
 No LLM key is sent to the browser. The agents produce a plan, proposed unified diff and review report. A human approval is still required. The current preview does not apply generated patches to a repository.
 

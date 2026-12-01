@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn } from "node:child_process";\nimport { JsonTaskStore } from "./store.mjs";
 
 export const COMMANDS = Object.freeze({
   "node-version": { label: "Node.js version", argv: ["node", "--version"], risk: "read" },
@@ -48,7 +48,7 @@ export class AgentRuntime {
   }
   log(task, level, agent, message, extra = {}) {
     const entry = { id: randomUUID(), at: this.now(), level, agent, message, ...extra };
-    task.logs.push(entry); return entry;
+    task.logs.push(entry); this.persist(); return entry;
   }
   createTask(markdown) {
     const spec = parseTaskMarkdown(markdown);

@@ -35,7 +35,7 @@ const server = createServer(async (req, res) => {
       const task = runtime.createTask(input.markdown);
       return send(res, 201, { task });
     }
-    const match = url.pathname.match(/^\/api\/tasks\/([\w-]+)(?:\/(plan|run|logs|events|approvals|artifacts|orchestrate))?$/);
+    const match = url.pathname.match(/^\/api\/tasks\/([\w-]+)(?:\/(plan|run|logs|events|approvals|artifacts|orchestrate|execute-approved))?$/);
     if (!match) return send(res, 404, { error: "Not found" });
     const [, id, action] = match;
     const task = runtime.getTask(id);
@@ -53,6 +53,10 @@ const server = createServer(async (req, res) => {
     if (req.method === "GET" && action === "artifacts") return send(res, 200, { artifacts: runtime.getArtifacts(id) });
     if (req.method === "POST" && action === "plan") return send(res, 200, runtime.plan(id));
     if (req.method === "POST" && action === "orchestrate") return send(res, 200, await runtime.orchestrate(id, llmProvider));
+    if (req.method === "POST" && action === "execute-approved") {
+      const input = await body(req);
+      return send(res, 200, await runtime.executeApproved(id, input.approvalId, llmProvider));
+    }
     if (req.method === "POST" && action === "run") {
       const input = await body(req);
       return send(res, 200, { result: await runtime.run(id, input.commandId) });

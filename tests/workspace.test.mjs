@@ -20,11 +20,12 @@ test("workspace applies patch, runs fixed tests, and collects post-execution dif
   const calls = [];
   const workspace = new IsolatedRepositoryWorkspace({
     allowedRepositories: ["WebSandBox/autobot"],
+    enabled: true,
     clone: async (url, ref, destination) => { calls.push({ clone: [url, ref, destination] }); },
     execute: async args => {
       calls.push({ docker: args });
       if (args.includes("npm")) return { stdout: "12 tests passed", stderr: "" };
-      if (args.includes("--binary")) return { stdout: "diff --git a/src/app.js b/src/app.js\n+new", stderr: "" };
+      if (args.some(value => typeof value === "string" && value.includes("--binary"))) return { stdout: "diff --git a/src/app.js b/src/app.js\n+new", stderr: "" };
       return { stdout: "patch applied", stderr: "" };
     }
   });

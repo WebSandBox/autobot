@@ -78,12 +78,16 @@ services:
       DOCKER_HOST: tcp://sandboxd:2376
       DOCKER_TLS_VERIFY: "1"
       DOCKER_CERT_PATH: /certs/client
+      DOCKER_CONFIG: /tmp/docker-config
     volumes:
       - agent-data:/data
       - agent-workspaces:/var/lib/agent-workspaces
       - docker-certs-client:/certs/client:ro
     ports:
       - "127.0.0.1:8787:8787"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
     restart: unless-stopped
 
 volumes:

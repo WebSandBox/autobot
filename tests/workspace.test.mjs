@@ -39,3 +39,5 @@ test("workspace applies patch, runs fixed tests, and collects post-execution dif
   assert.ok(dockerCalls.every(x => x.docker.includes("--network=none")));
   assert.ok(dockerCalls.every(x => x.docker.includes("--read-only")));
 });
+
+// Regression coverage for the approval-bound isolated workspace.

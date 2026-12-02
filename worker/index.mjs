@@ -81,6 +81,71 @@ async function conn(env,id) {
 async function repository(env,id) {
   return env.DB.prepare("SELECT r.*,c.access_token_ciphertext,c.access_token_iv FROM connected_repositories r JOIN provider_connections c ON c.id=r.connection_id WHERE r.id=? AND c.workspace_id=? AND c.revoked_at IS NULL").bind(id,ws(env)).first();
 }
+
+const cookieValue = (req,name) => (req.headers.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(name+"="))?.slice(name.length+1) || "";
+const sessionCookie = (value,maxAge=604800) => `autobot_session=${value}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;
+async function authStart(req,env,p) {
+  if(!P[p])return err("Unsupported provider",404);
+  const client=env[p==="github"?"GITHUB_CLIENT_ID":"GITLAB_CLIENT_ID"];
+  if(!client||!env.TOKEN_ENCRYPTION_KEY)return err("OAuth provider credentials and TOKEN_ENCRYPTION_KEY must be configured",503);
+  if(!env.DB)return err("D1 database is not configured",503);
+  const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
+  const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=`${env.WORKER_ORIGIN||new URL(req.url).origin}/auth/${p}/callback`;
+  const expires=new Date(Date.now()+600000).toISOString();
+  await env.DB.prepare("INSERT INTO auth_oauth_states (id,provider,state_hash,verifier_ciphertext,verifier_iv,redirect_uri,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?)")
+    .bind(id,p,await digest(state),v.ciphertext,v.iv,redirect,stamp(),expires).run();
+  const u=new URL(P[p].authorize);
+  const scopes=p==="github"?"read:user user:email":"read_user";
+  Object.entries({client_id:client,redirect_uri:redirect,response_type:"code",scope:scopes,state,code_challenge:challenge,code_challenge_method:"S256"}).forEach(([k,val])=>u.searchParams.set(k,val));
+  return Response.redirect(u.toString(),302);
+}
+async function authCallback(req,env,p) {
+  const u=new URL(req.url),code=u.searchParams.get("code"),state=u.searchParams.get("state");
+  if(u.searchParams.has("error"))return new Response("OAuth authorization was denied.",{status:401});
+  if(!code||!state)return new Response("Missing OAuth code or state.",{status:400});
+  const row=await env.DB.prepare("SELECT * FROM auth_oauth_states WHERE provider=? AND state_hash=? AND consumed_at IS NULL").bind(p,await digest(state)).first();
+  if(!row||row.expires_at<=stamp())return new Response("Invalid or expired OAuth state.",{status:400});
+  const consumed=await env.DB.prepare("UPDATE auth_oauth_states SET consumed_at=? WHERE id=? AND consumed_at IS NULL").bind(stamp(),row.id).run();
+  if(!consumed.meta?.changes)return new Response("OAuth state has already been used.",{status:409});
+  const clientId=env[p==="github"?"GITHUB_CLIENT_ID":"GITLAB_CLIENT_ID"],secret=env[p==="github"?"GITHUB_CLIENT_SECRET":"GITLAB_CLIENT_SECRET"];
+  if(!clientId||!secret)return new Response("OAuth credentials are not configured.",{status:503});
+  const verifier=await decrypt(row.verifier_ciphertext,row.verifier_iv,env);
+  const form=new URLSearchParams({client_id:clientId,client_secret:secret,code,redirect_uri:row.redirect_uri,code_verifier:verifier,grant_type:"authorization_code"});
+  const tr=await fetch(P[p].token,{method:"POST",headers:{"accept":"application/json","content-type":"application/x-www-form-urlencoded"},body:form});
+  const td=await tr.json();if(!tr.ok||!td.access_token)return new Response("OAuth token exchange failed.",{status:502});
+  const profile=await api(p,"/user",td.access_token);
+  let email=profile.email||null;
+  if(p==="github"&&!email){
+    try{const emails=await api(p,"/user/emails",td.access_token);email=emails.find(x=>x.primary&&x.verified)?.email||null;}catch{}
+  }
+  const providerId=String(profile.id),username=profile.login||profile.username||providerId;
+  const existing=await env.DB.prepare("SELECT user_id FROM auth_identities WHERE provider=? AND provider_user_id=?").bind(p,providerId).first();
+  let userId=existing?.user_id;
+  if(!userId){
+    userId=crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO auth_users (id,email,display_name,avatar_url,created_at,updated_at) VALUES (?,?,?,?,?,?)")
+      .bind(userId,email,profile.name||username,profile.avatar_url||profile.avatar_url||profile.avatar_url||null,stamp(),stamp()).run();
+    await env.DB.prepare("INSERT INTO auth_identities (id,user_id,provider,provider_user_id,provider_username,created_at) VALUES (?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),userId,p,providerId,username,stamp()).run();
+  } else {
+    await env.DB.prepare("UPDATE auth_users SET email=COALESCE(?,email),display_name=?,avatar_url=COALESCE(?,avatar_url),updated_at=? WHERE id=?")
+      .bind(email,profile.name||username,profile.avatar_url||null,stamp(),userId).run();
+  }
+  const session=b64(rand(32)),csrf=b64(rand(24)),sessionHash=await digest(session),expires=new Date(Date.now()+7*86400000).toISOString();
+  await env.DB.prepare("INSERT INTO auth_user_sessions (id,user_id,session_hash,csrf_token,created_at,expires_at,last_seen_at) VALUES (?,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(),userId,sessionHash,csrf,stamp(),expires,stamp()).run();
+  const dashboard=env.DASHBOARD_ORIGIN||"https://e2ad2273.autobot-staging-preview.pages.dev";
+  return new Response(null,{status:302,headers:{location:dashboard+"/autobot/","set-cookie":sessionCookie(session),"cache-control":"no-store","referrer-policy":"no-referrer"}});
+}
+async function getSession(req,env) {
+  const raw=cookieValue(req,"autobot_session");if(!raw||!env.DB)return null;
+  const s=await env.DB.prepare("SELECT s.id,s.user_id,s.csrf_token,s.expires_at,u.email,u.display_name,u.avatar_url FROM auth_user_sessions s JOIN auth_users u ON u.id=s.user_id WHERE s.session_hash=? AND s.revoked_at IS NULL")
+    .bind(await digest(raw)).first();
+  if(!s||s.expires_at<=stamp())return null;
+  return s;
+}
+async function authenticated(req,env) { return Boolean(await getSession(req,env)); }
+
 async function route(req,env) {
   const u=new URL(req.url), path=u.pathname, method=req.method;
   const cb=path.match(/^\/oauth\/(github|gitlab)\/callback$/);
@@ -149,7 +214,7 @@ async function route(req,env) {
 export default { async fetch(req,env) {
   const origin=req.headers.get("origin")||"", allowed=origin===(env.DASHBOARD_ORIGIN||"https://e2ad2273.autobot-staging-preview.pages.dev")||/^https:\/\/[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin);
   const headers=new Headers();
-  if(allowed){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-methods","GET,POST,DELETE,OPTIONS");headers.set("access-control-allow-headers","authorization,content-type");headers.set("vary","Origin");}
+  if(allowed){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-methods","GET,POST,DELETE,OPTIONS");headers.set("access-control-allow-headers","authorization,content-type,x-csrf-token");headers.set("access-control-allow-credentials","true");headers.set("vary","Origin");}
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
   try{const r=await route(req,env);r.headers.forEach((v,k)=>headers.set(k,v));return new Response(r.body,{status:r.status,headers});}
   catch(_){return json({error:"Internal service error"},500);}

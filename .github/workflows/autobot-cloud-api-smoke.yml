@@ -29,7 +29,7 @@ jobs:
           const base = process.env.API_ORIGIN;
           const headers = { 'content-type': 'application/json' };
           async function request(path, init = {}) {
-            return fetch(base + path, { ...init, signal: AbortSignal.timeout(15000) });
+            return fetch(base + path, { redirect: 'manual', ...init, signal: AbortSignal.timeout(15000) });
           }
           async function expectStatus(label, response, expected) {
             assert.equal(response.status, expected, `${label}: expected HTTP ${expected}, got ${response.status}`);

@@ -155,6 +155,14 @@ async function getSession(req,env) {
 }
 async function authenticated(req,env) { return Boolean(await getSession(req,env)); }
 
+function authReturnOrigin(req,env) {
+  const fallback=env.DASHBOARD_ORIGIN||"https://e2ad2273.autobot-staging-preview.pages.dev";
+  try {
+    const origin=new URL(req.headers.get("origin")||fallback);
+    const allowed=origin.protocol==="https:"&&(origin.hostname===new URL(fallback).hostname||/^[a-z0-9-]+\\.autobot-staging-preview\\.pages\\.dev$/.test(origin.hostname));
+    return allowed?origin.origin:new URL(fallback).origin;
+  } catch { return new URL(fallback).origin; }
+}
 const normalizeEmail = value => String(value||"").trim().toLowerCase();
 const validEmail = value => value.length<=254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
 const passwordHash = async (password,salt) => {
@@ -198,7 +206,7 @@ async function authRegister(req,env) {
     await env.DB.prepare("INSERT INTO auth_users (id,email,display_name,avatar_url,password_hash,password_salt,email_verified_at,created_at,updated_at) VALUES (?,?,?,NULL,?,?,NULL,?,?)")
       .bind(userId,email,email.split("@")[0],record.hash,record.salt,now,now).run();
   }
-  try { await issueEmailToken(env,userId,email,"verify",new URL(req.headers.get("origin")||env.DASHBOARD_ORIGIN).origin); }
+  try { await issueEmailToken(env,userId,email,"verify",authReturnOrigin(req,env)); }
   catch(_) { return err("Account saved but verification email could not be sent. Configure email delivery and request a new verification link.",503); }
   return json({registered:true,verificationRequired:true,message:"Check your email for the verification link."},201);
 }

@@ -74,19 +74,58 @@ jobs:
               throw new Error(`Worker API token check failed: HTTP ${apiResponse.status}. Response body intentionally omitted.`);
             }
             const apiPayload = await apiResponse.json();
-            if (!apiPayload || typeof apiPayload !== 'object') {
-              throw new Error('Worker API returned an unexpected payload.');
+            if (!apiPayload || !Array.isArray(apiPayload.tasks)) {
+              throw new Error('Worker API returned an unexpected task-list payload.');
             }
-            core.info('Repository secret accepted by staging Worker API; task-list endpoint responded successfully.');
+            if (apiPayload.tasks.some(task => ['queued', 'running'].includes(task.status))) {
+              throw new Error('Staging queue already contains a pending task; refusing to claim unrelated work.');
+            }
+            core.info('Repository secret accepted; staging queue is clear for an isolated smoke test.');
+
+            const apiHeaders = {
+              authorization: `Bearer ${apiToken}`,
+              'content-type': 'application/json'
+            };
+            const prompt = 'Staging lifecycle smoke test only: verify task creation, queue, runner claim and completion. Do not execute shell commands, modify repository files, deploy, or run the prompt as code.';
+            const createResponse = await fetch(`${base}/api/v1/tasks`, {
+              method: 'POST',
+              headers: apiHeaders,
+              body: JSON.stringify({ title: `Staging lifecycle smoke test ${context.runId}`, prompt })
+            });
+            const createText = await createResponse.text();
+            if (!createResponse.ok) {
+              throw new Error(`Staging task create failed: HTTP ${createResponse.status} ${createText}`);
+            }
+            const created = JSON.parse(createText);
+            if (!created.id || created.status !== 'created') {
+              throw new Error('Worker did not return a newly created task.');
+            }
+            core.info(`Created isolated staging task ${created.id}`);
+
+            const queueResponse = await fetch(`${base}/api/v1/tasks/${created.id}/run`, {
+              method: 'POST',
+              headers: apiHeaders,
+              body: '{}'
+            });
+            const queueText = await queueResponse.text();
+            if (!queueResponse.ok) {
+              throw new Error(`Staging task queue failed: HTTP ${queueResponse.status} ${queueText}`);
+            }
+            const queued = JSON.parse(queueText);
+            if (queued.id !== created.id || queued.status !== 'queued') {
+              throw new Error('Task was not queued as expected.');
+            }
+            core.info(`Queued staging task ${created.id}`);
+
             const token = await core.getIDToken('websandbox-autobot-staging');
-            const headers = {
+            const runnerHeaders = {
               authorization: `Bearer ${token}`,
               'content-type': 'application/json',
               'x-runner-id': `github-actions-${context.runId}`
             };
             const claimResponse = await fetch(`${base}/internal/runner/claim`, {
               method: 'POST',
-              headers,
+              headers: runnerHeaders,
               body: '{}'
             });
             const claimText = await claimResponse.text();
@@ -94,23 +133,42 @@ jobs:
               throw new Error(`Staging OIDC claim failed: HTTP ${claimResponse.status} ${claimText}`);
             }
             const claim = JSON.parse(claimText);
-            if (!claim.job) {
-              core.setOutput('claimed', 'false');
-              core.info('OIDC accepted; staging queue is empty.');
-              return;
+            if (!claim.job || claim.job.id !== created.id) {
+              throw new Error('Runner did not claim the smoke-test task created by this run.');
             }
+            core.info(`Runner claimed staging task ${created.id}`);
+
             const completion = await fetch(`${base}/internal/runner/complete`, {
               method: 'POST',
-              headers,
+              headers: runnerHeaders,
               body: JSON.stringify({
-                id: claim.job.id,
+                id: created.id,
                 status: 'succeeded',
-                output: 'Staging validation runner completed the fixed repository checks. Prompt content was not executed.'
+                output: 'Lifecycle smoke test passed. Fixed repository validation completed; prompt content was not executed.'
               })
             });
             const completionText = await completion.text();
             if (!completion.ok) {
               throw new Error(`Staging task completion failed: HTTP ${completion.status} ${completionText}`);
             }
-            core.setOutput('claimed', 'true');
-            core.info(`Completed staging validation task ${claim.job.id}`);
+            const completed = JSON.parse(completionText);
+            if (completed.id !== created.id || completed.status !== 'succeeded') {
+              throw new Error('Worker did not mark the smoke-test task succeeded.');
+            }
+
+            const [taskResponse, eventsResponse] = await Promise.all([
+              fetch(`${base}/api/v1/tasks/${created.id}`, { headers: apiHeaders }),
+              fetch(`${base}/api/v1/tasks/${created.id}/events`, { headers: apiHeaders })
+            ]);
+            if (!taskResponse.ok || !eventsResponse.ok) {
+              throw new Error(`Task read-back failed: task HTTP ${taskResponse.status}, events HTTP ${eventsResponse.status}`);
+            }
+            const taskPayload = await taskResponse.json();
+            const eventsPayload = await eventsResponse.json();
+            const events = (eventsPayload.events || []).map(item => item.event);
+            const expected = ['task.created', 'task.queued', 'runner.claimed', 'runner.completed'];
+            if (taskPayload.task?.status !== 'succeeded' ||
+                expected.some((event, index) => events[index] !== event)) {
+              throw new Error(`Lifecycle read-back mismatch: status=${taskPayload.task?.status}; events=${events.join(',')}`);
+            }
+            core.info(`PASS: ${created.id} created → queued → claimed → succeeded; 4 lifecycle events verified.`);

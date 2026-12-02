@@ -29,7 +29,7 @@
 <section class="panel hidden" id="overviewPanel">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2>Saved configuration</h2><button id="reopen">OPEN EDITOR</button></div>
 <p>Only names and configuration status are shown. Secret values cannot be read back.</p>
-<div class="list" id="savedList"></div>
+<div class="list" id="savedList"></div><div class="status ok" id="overviewStatus" role="status">Values are saved. Secret values are hidden.</div>
 <div class="actions"><button id="lock">LOCK &amp; HIDE</button></div>
 </section>
 
@@ -53,7 +53,7 @@
 <script>
 (()=>{
  const $=id=>document.getElementById(id);
- let adminToken="",known=[];
+ let adminToken="",known=[],openAfterUnlock=false;
  const names=["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","RESEND_API_KEY","AUTH_EMAIL_FROM","DASHBOARD_ORIGIN","WORKER_ORIGIN"];
  const headers=()=>({"authorization":"Bearer "+adminToken,"content-type":"application/json"});
  const show=(id,on)=>$(id).classList.toggle("hidden",!on);
@@ -61,10 +61,10 @@
  function message(id,text,kind=""){const el=$(id);el.textContent=text;el.className="status "+kind;}
  async function api(path,options={}){const r=await fetch("/api/v1/admin/runtime-secrets/"+path,{...options,headers:{...headers(),...(options.headers||{})},cache:"no-store"});const data=await r.json().catch(()=>({error:"Invalid server response"}));if(!r.ok)throw Error(data.error||("HTTP "+r.status));return data;}
  function render(){const list=$("savedList");list.replaceChildren();for(const item of known){const name=document.createElement("div");name.className="item";name.textContent=item.name;const state=document.createElement("div");state.className="item state";state.textContent="CONFIGURED";list.append(name,state);}if(!known.length){const empty=document.createElement("div");empty.className="item";empty.textContent="No runtime values configured yet.";list.append(empty);}}
- async function unlock(){adminToken=$("adminToken").value.trim();if(!adminToken){message("unlockStatus","Enter the staging API token.","error");return;} $("unlock").disabled=true;try{const data=await api("status");known=data.configured||[];render();show("lockPanel",false);show("overviewPanel",true);show("editorPanel",false);message("unlockStatus","");}catch(e){adminToken="";$("adminToken").value="";message("unlockStatus",e.message,"error");}finally{$("unlock").disabled=false;}}
+ async function unlock(){adminToken=$("adminToken").value.trim();if(!adminToken){message("unlockStatus","Enter the staging API token.","error");return;} $("unlock").disabled=true;try{const data=await api("status");known=data.configured||[];render();show("lockPanel",false);show("overviewPanel",true);show("editorPanel",openAfterUnlock);openAfterUnlock=false;message("unlockStatus","");}catch(e){adminToken="";$("adminToken").value="";message("unlockStatus",e.message,"error");}finally{$("unlock").disabled=false;}}
  function lock(){adminToken="";$("adminToken").value="";clearFields();show("editorPanel",false);show("overviewPanel",false);show("lockPanel",true);}
- function openEditor(){show("editorPanel",true);clearFields();message("saveStatus","");}
- async function save(){const values={};for(const name of names){const value=$(name).value.trim();if(value)values[name]=value;}if(!Object.keys(values).length){message("saveStatus","Enter at least one value to save.","error");return;} $("save").disabled=true;try{const data=await api("save",{method:"POST",body:JSON.stringify({values})});known=data.configured||known;render();clearFields();show("editorPanel",false);show("overviewPanel",true);message("saveStatus","");}catch(e){message("saveStatus",e.message,"error");}finally{$("save").disabled=false;}}
+ function openEditor(){clearFields();message("saveStatus","");if(!adminToken){openAfterUnlock=true;show("overviewPanel",false);show("lockPanel",true);$("adminToken").focus();return;}show("editorPanel",true);}
+ async function save(){const values={};for(const name of names){const value=$(name).value.trim();if(value)values[name]=value;}if(!Object.keys(values).length){message("saveStatus","Enter at least one value to save.","error");return;} $("save").disabled=true;try{const data=await api("save",{method:"POST",body:JSON.stringify({values})});known=data.configured||known;render();clearFields();adminToken="";$("adminToken").value="";show("editorPanel",false);show("overviewPanel",true);message("overviewStatus","Saved successfully. Values are hidden; reopen requires administrator authentication.","ok");message("saveStatus","");}catch(e){message("saveStatus",e.message,"error");}finally{$("save").disabled=false;}}
  $("unlock").addEventListener("click",unlock);$("adminToken").addEventListener("keydown",e=>{if(e.key==="Enter")unlock();});
  $("reopen").addEventListener("click",openEditor);$("lock").addEventListener("click",lock);$("cancel").addEventListener("click",()=>{clearFields();show("editorPanel",false);});$("save").addEventListener("click",save);
  document.addEventListener("visibilitychange",()=>{if(document.hidden)clearFields();});

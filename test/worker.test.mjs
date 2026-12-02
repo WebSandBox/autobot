@@ -115,6 +115,10 @@ test("email registration, verification, login, and browser session complete end-
   assert.equal(register.status,201);
   assert.equal(state.user.email,email);
   assert.ok(state.verification);
+  const originalPasswordHash=state.user.password_hash;
+  const duplicate=await worker.fetch(new Request("https://worker.test/api/v1/auth/register",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email,password:"Different-Attacker-Password-2026!"})}),configured);
+  assert.equal(duplicate.status,202);
+  assert.equal(state.user.password_hash,originalPasswordHash);
   const link=emailPayload.html.match(/href="([^"]+)"/)?.[1];
   assert.ok(link);
   const token=new URL(link).searchParams.get("verify");

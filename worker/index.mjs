@@ -40,7 +40,7 @@ async function api(p,path,token,init={}) {
 }
 async function startOAuth(p,env) {
   if(!P[p])return err("Unsupported provider",404);
-  const client=env[p==="github"?"GITHUB_CLIENT_ID":"GITLAB_CLIENT_ID"];
+  const client=env[p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID"];
   if(!client)return err("OAuth client is not configured",503);
   const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
   const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=callback(p,env);
@@ -59,7 +59,7 @@ async function finishOAuth(req,env,p) {
   if(!s||s.expires_at<=stamp()||s.redirect_uri!==callback(p,env))return err("Invalid, expired, or replayed OAuth state",400);
   const used=await env.DB.prepare("UPDATE oauth_sessions SET consumed_at=? WHERE id=? AND consumed_at IS NULL").bind(stamp(),s.id).run();
   if(!used.meta?.changes)return err("OAuth state already consumed",409);
-  const clientId=env[p==="github"?"GITHUB_CLIENT_ID":"GITLAB_CLIENT_ID"], secret=env[p==="github"?"GITHUB_CLIENT_SECRET":"GITLAB_CLIENT_SECRET"];
+  const clientId=env[p==="github"?"GITHUB_CLIENT_ID":"GITLAB_CLIENT_ID"], secret=env[p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET"];
   if(!clientId||!secret)return err("OAuth client credentials are not configured",503);
   const verifier=await decrypt(s.pkce_verifier_ciphertext,s.pkce_verifier_iv,env);
   const form=new URLSearchParams({client_id:clientId,client_secret:secret,code,redirect_uri:s.redirect_uri,code_verifier:verifier,grant_type:"authorization_code"});

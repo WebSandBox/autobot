@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fff"><title>Ask AutoBot</title>
+<script src="https://cdn.tailwindcss.com"></script><script src="https://unpkg.com/lucide@latest"></script>
+<style>
+*{box-sizing:border-box;touch-action:manipulation}html,body{height:100%;margin:0}body{background:#fff;color:#171717;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+#sidebar{transition:transform .25s ease}#scrim{display:none}#scrim.open{display:block}.brandmark{width:30px;height:30px}.page{display:none}.page.active{display:flex}
+#messages{scroll-behavior:smooth}.bubble{max-width:88%;overflow-wrap:anywhere}.assistant{align-self:flex-start}.user{align-self:flex-end;background:#f2f3f5;border-radius:18px 18px 4px 18px;padding:11px 14px}.assistant-card{border-left:2px solid #4f8cff;padding:3px 0 3px 13px;color:#404653;white-space:pre-wrap;overflow-wrap:anywhere}
+#composer{padding-bottom:max(12px,env(safe-area-inset-bottom))}.code{font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;tab-size:2}.tab.active{color:#2563eb;border-bottom:2px solid #2563eb}
+#workspace{transform:translateY(105%);transition:transform .35s ease}#workspace.open{transform:translateY(0)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #4f8cff;outline-offset:2px}
+</style>
+</head>
+<body class="h-[100dvh] overflow-hidden flex flex-col">
+<div id="scrim" class="fixed inset-0 bg-black/20 z-40" onclick="menu(false)"></div>
+<aside id="sidebar" class="fixed inset-y-0 left-0 w-[78%] max-w-[270px] bg-white border-r border-gray-100 -translate-x-full z-50 flex flex-col shadow-xl">
+ <div class="p-4 border-b flex items-center justify-between"><b class="text-xs tracking-wide">AUTOBOT MENU</b><button onclick="menu(false)" aria-label="Close menu"><i data-lucide="x"></i></button></div>
+ <nav class="p-3 space-y-2"><button onclick="newChat()" class="w-full flex gap-3 items-center p-3 bg-gray-50 text-sm font-semibold"><i data-lucide="plus" class="w-4"></i> New App</button><div class="px-2 pt-5 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Recent History</div><div id="history" class="text-xs text-gray-400 px-2 py-3">No conversations yet</div></nav>
+ <div class="mt-auto p-4 border-t text-[10px] text-gray-400">AUTOBOT · STAGING WORKSPACE</div>
+</aside>
+<header class="h-14 shrink-0 border-b border-gray-100 flex items-center justify-between px-3">
+ <div class="flex items-center gap-3"><button onclick="menu(true)" aria-label="Open menu" class="p-2 text-gray-500"><i data-lucide="panel-left" class="w-5"></i></button><div class="flex items-center gap-2"><svg class="brandmark" viewBox="0 0 100 100"><rect x="12" y="22" width="62" height="9" rx="3" fill="#171717"/><rect x="12" y="45" width="48" height="9" rx="3" fill="#171717"/><rect x="12" y="68" width="62" height="9" rx="3" fill="#171717"/><circle cx="77" cy="50" r="8" fill="#4F8CFF"/></svg><b class="text-xs tracking-wider">AUTOBOT</b></div></div>
+ <div class="flex items-center gap-2"><button onclick="settings()" aria-label="Settings" class="p-2 text-gray-400"><i data-lucide="settings" class="w-4"></i></button><span class="text-[10px] text-gray-400">PREVIEW</span></div>
+</header>
+<main id="home" class="page active flex-1 min-h-0 flex-col px-4 pt-3">
+ <section id="welcome" class="flex-1 flex flex-col items-center justify-center text-center pb-8"><svg class="w-12 h-12 mb-4" viewBox="0 0 100 100"><rect x="12" y="22" width="62" height="9" rx="3" fill="#171717"/><rect x="12" y="45" width="48" height="9" rx="3" fill="#171717"/><rect x="12" y="68" width="62" height="9" rx="3" fill="#171717"/><circle cx="77" cy="50" r="8" fill="#4F8CFF"/></svg><h1 class="text-xl font-bold tracking-tight">ASK AUTOBOT</h1><p class="text-xs text-gray-400 mt-2 max-w-xs">Describe what you want to build. AutoBot will plan with the connected AI runtime.</p></section>
+ <section id="messages" class="hidden flex-1 min-h-0 overflow-y-auto max-w-2xl w-full mx-auto py-5 flex-col gap-5"></section>
+ <section id="composer" class="w-full max-w-2xl mx-auto shrink-0">
+  <div class="border border-gray-200 rounded-2xl p-2 shadow-sm focus-within:border-blue-400">
+   <textarea id="prompt" rows="2" placeholder="Message AutoBot…" class="w-full resize-none outline-none px-2 py-2 text-sm" style="max-height:160px"></textarea>
+   <div class="flex items-center justify-between px-1"><div class="text-[10px] text-gray-400">AI plan · repository context optional</div><button id="send" onclick="sendPrompt()" class="w-9 h-9 bg-black text-white rounded-xl flex items-center justify-center disabled:opacity-30" aria-label="Send"><i data-lucide="arrow-up" class="w-4"></i></button></div>
+  </div>
+  <div id="suggestions" class="grid grid-cols-2 gap-2 mt-3 mb-2">
+   <button class="suggest border border-gray-100 rounded-xl p-3 text-left text-[11px] text-gray-600" data-prompt="Build an AI startup landing page">◫ &nbsp; AI Startup Landing</button>
+   <button class="suggest border border-gray-100 rounded-xl p-3 text-left text-[11px] text-gray-600" data-prompt="Create a developer platform dashboard">▦ &nbsp; Dev Platform</button>
+   <button class="suggest border border-gray-100 rounded-xl p-3 text-left text-[11px] text-gray-600" data-prompt="Design a minimal developer portfolio">✳ &nbsp; Portfolio</button>
+   <button class="suggest border border-gray-100 rounded-xl p-3 text-left text-[11px] text-gray-600" data-prompt="Set up a CI/CD pipeline visualizer">⑂ &nbsp; CI/CD Pipeline</button>
+  </div>
+ </section>
+</main>
+<section id="workspace" class="fixed inset-0 z-30 bg-[#0d0d0d] text-white flex flex-col">
+ <div class="h-14 shrink-0 flex items-center border-b border-white/10 px-3 gap-4 bg-[#121212]"><button onclick="closeWorkspace()" class="text-gray-400"><i data-lucide="chevron-left"></i></button><b class="text-xs mr-auto">WORKSPACE</b><button id="codeTab" onclick="tab('code')" class="tab active h-full px-3 text-[10px]">PLAN / CODE</button><button id="previewTab" onclick="tab('preview')" class="tab h-full px-3 text-[10px] text-gray-500">PREVIEW</button></div>
+ <div id="codePane" class="flex-1 overflow-auto p-4"><div class="text-[10px] text-gray-500 mb-3">AUTOBOT RESPONSE</div><pre id="output" class="code whitespace-pre-wrap text-green-300"></pre></div>
+ <div id="previewPane" class="hidden flex-1 bg-white text-black p-5 overflow-auto"><div class="text-sm text-gray-500">Preview will appear after AutoBot produces an actual HTML artifact. Planning text is not executable code.</div></div>
+</section>
+<div id="settingsPanel" class="hidden fixed inset-0 z-[60] bg-black/30 items-end sm:items-center justify-center p-3">
+ <div class="bg-white w-full max-w-md p-5 shadow-xl"><div class="flex justify-between items-center mb-4"><b class="text-sm">Connection settings</b><button onclick="settings(false)"><i data-lucide="x"></i></button></div>
+ <label class="block text-[10px] text-gray-500 mb-1">Worker API URL</label><input id="apiUrl" class="w-full border p-3 text-xs mb-3" value="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev">
+ <label class="block text-[10px] text-gray-500 mb-1">Staging API token (session only)</label><input id="apiToken" type="password" autocomplete="off" placeholder="Paste token locally; never share in chat" class="w-full border p-3 text-xs mb-3">
+ <label class="block text-[10px] text-gray-500 mb-1">Connected repository (optional)</label><input id="repoId" placeholder="Repository ID returned by API" class="w-full border p-3 text-xs mb-4">
+ <div class="flex gap-2"><button onclick="saveSettings()" class="bg-black text-white px-4 py-2 text-xs">Save in this tab</button><button onclick="testConnection()" class="border px-4 py-2 text-xs">Test connection</button></div><p id="settingsStatus" class="text-[10px] text-gray-400 mt-3">Token is kept in memory only and is not sent to analytics.</p></div>
+</div>
+<script>
+lucide.createIcons();
+const state={token:"",api:"https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev",repo:"",busy:false,turns:[]};
+const $=id=>document.getElementById(id);
+function menu(open){$("sidebar").classList.toggle("-translate-x-full",!open);$("scrim").classList.toggle("open",open)}
+function settings(open=true){$("settingsPanel").classList.toggle("hidden",!open);$("settingsPanel").classList.toggle("flex",open);if(open){$("apiUrl").value=state.api;$("repoId").value=state.repo;$("apiToken").value=state.token}}
+function saveSettings(){state.api=$("apiUrl").value.trim().replace(/\/$/,"");state.token=$("apiToken").value.trim();state.repo=$("repoId").value.trim();$("settingsStatus").textContent="Settings stored in this tab memory.";settings(false)}
+async function testConnection(){saveSettings();try{const r=await fetch(state.api+"/health");const d=await r.json();$("settingsStatus").textContent=r.ok?"Worker healthy · "+(d.service||"API"):"Worker returned HTTP "+r.status}catch(e){$("settingsStatus").textContent="Connection failed: "+e.message}settings(true)}
+function addBubble(text,kind){const el=document.createElement("div");el.className="bubble "+(kind==="user"?"user":"assistant");if(kind==="user")el.textContent=text;else{const tag=document.createElement("div");tag.className="text-[10px] uppercase tracking-widest text-blue-600 font-bold mb-2";tag.textContent="AUTOBOT";const body=document.createElement("div");body.className="assistant-card text-sm leading-6";body.textContent=text;el.append(tag,body)}$("messages").append(el);$("messages").scrollTop=$("messages").scrollHeight;return el}
+async function sendPrompt(){if(state.busy)return;const prompt=$("prompt").value.trim();if(!prompt)return;if(!state.token){settings(true);$("settingsStatus").textContent="Configure the staging API token in this tab before sending.";return}
+ state.busy=true;$("send").disabled=true;$("welcome").classList.add("hidden");$("suggestions").classList.add("hidden");$("messages").classList.remove("hidden");$("messages").classList.add("flex");$("prompt").value="";addBubble(prompt,"user");
+ const pending=addBubble("Connecting to AutoBot AI runtime…","assistant");
+ try{const r=await fetch(state.api+"/api/v1/ai/plan",{method:"POST",headers:{"authorization":"Bearer "+state.token,"content-type":"application/json"},body:JSON.stringify({prompt,repository_id:state.repo||null})});const data=await r.json();if(!r.ok)throw new Error(data.error||("HTTP "+r.status));pending.remove();const answer=typeof data.plan==="string"?data.plan:JSON.stringify(data.plan,null,2);addBubble(answer,"assistant");$("output").textContent=answer;$("workspace").classList.add("open");}
+ catch(e){pending.remove();addBubble("Không thể gọi AI runtime: "+e.message+"\n\nKhông có mã giả lập nào được tạo. Kiểm tra API token và Workers AI binding AI trong Worker staging.","assistant")}
+ finally{state.busy=false;$("send").disabled=false}
+}
+function tab(which){const code=which==="code";$("codePane").classList.toggle("hidden",!code);$("previewPane").classList.toggle("hidden",code);$("codeTab").classList.toggle("active",code);$("previewTab").classList.toggle("active",!code)}
+function closeWorkspace(){$("workspace").classList.remove("open")}
+function newChat(){$("messages").replaceChildren();$("messages").classList.add("hidden");$("messages").classList.remove("flex");$("welcome").classList.remove("hidden");$("suggestions").classList.remove("hidden");$("output").textContent="";closeWorkspace();menu(false)}
+document.querySelectorAll(".suggest").forEach(b=>b.addEventListener("click",()=>{$("prompt").value=b.dataset.prompt;$("prompt").focus()}));
+$("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendPrompt()}});
+</script>
+</body></html>

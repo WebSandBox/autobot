@@ -449,6 +449,9 @@ async function route(req,env) {
     return json({path:p,ref,content:dec(bytes),size:bytes.length});
   }
   if(path==="/api/v1/ai/plan"&&method==="POST"){
+    const session=await getSession(req,env);
+    if(!session)return err("Authentication required",401);
+    if(req.headers.get("x-csrf-token")!==session.csrf_token)return err("CSRF validation failed",403);
     if(!env.AI||typeof env.AI.run!=="function")return err("Workers AI binding AI is not configured; no model was called",503);
     const body=await req.json(), prompt=String(body.prompt||"").trim();
     if(!prompt||prompt.length>12000)return err("Prompt required; maximum 12,000 characters");

@@ -124,6 +124,37 @@ textarea{background:#09111a;color:#d5e1ec;padding:15px;font-size:10px;line-heigh
 @media(max-width:650px){.repo-form{grid-template-columns:1fr}.repo-connected{align-items:flex-start;flex-direction:column}}
 
 
+
+.ask-shell{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,.8fr);gap:14px;align-items:start}
+.ask-main,.ask-side{border:1px solid var(--line);background:#080d13;min-width:0}
+.ask-toolbar{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:18px;border-bottom:1px solid var(--line)}
+.ask-kicker,.ask-side-head,.ask-composer>label,.ask-context label,.ask-ai-config>b{font:9px var(--mono);letter-spacing:.12em;color:var(--cyan)}
+.ask-toolbar h2{font-size:22px;margin:7px 0 5px}.ask-toolbar p{font-size:11px;color:var(--muted);margin:0;line-height:1.6}
+.ask-runtime{font:8px var(--mono);color:#e7b96c;border:1px solid #5b482b;padding:7px 8px;white-space:nowrap}
+.ask-runtime i,.ask-live{display:inline-block;width:6px;height:6px;background:#d9a44e;margin-right:6px}
+.ask-context{display:grid;grid-template-columns:1.3fr 1fr .7fr;gap:9px;padding:13px;border-bottom:1px solid var(--line)}
+.ask-context label{display:grid;gap:7px;font-size:8px}
+.ask-context select,.ask-context input,.ask-composer textarea{width:100%;min-width:0;background:#05090e;border:1px solid #2a3948;color:var(--text);padding:10px;font:10px var(--mono);border-radius:0}
+.ask-transcript{min-height:290px;max-height:440px;overflow:auto;padding:18px}
+.ask-welcome{display:flex;gap:12px;max-width:680px;padding:15px;border:1px solid #263748;background:#0b141e}
+.ask-avatar{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;background:#10313b;border:1px solid #176477;color:#72e4f5;font:10px var(--mono)}
+.ask-welcome b{font-size:12px}.ask-welcome p{font-size:11px;line-height:1.7;color:#9eafc0;margin:8px 0 13px}
+.ask-suggestions{display:flex;flex-wrap:wrap;gap:7px}.ask-suggestions button{background:#0a1119;border:1px solid #2b3c4e;color:#b7c6d5;padding:8px;font:9px var(--mono);cursor:pointer}
+.ask-composer{border-top:1px solid var(--line);padding:14px}
+.ask-composer>label{display:block;margin-bottom:8px}.ask-composer textarea{resize:vertical;min-height:94px;line-height:1.6}
+.ask-compose-bottom{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px}
+.ask-compose-bottom span{font:9px var(--mono);color:var(--muted);line-height:1.5}
+.ask-side{padding:15px}.ask-side-head{display:flex;justify-content:space-between;align-items:center;padding-bottom:13px;border-bottom:1px solid var(--line)}
+.ask-live{width:auto;height:auto;background:#172f28;color:#7bd9a4;padding:5px 7px;font-size:8px}
+.ask-step{display:grid;grid-template-columns:25px 1fr auto;gap:8px;align-items:center;padding:14px 0;border-bottom:1px solid #1c2935}
+.ask-step>b{font:10px var(--mono);color:var(--cyan)}.ask-step strong{display:block;font-size:10px}.ask-step small{display:block;color:var(--muted);font:8px var(--mono);margin-top:4px}
+.ask-step em{font:7px var(--mono);font-style:normal;color:#a4b2c0}
+.ask-guard,.ask-ai-config{margin-top:13px;padding:12px;border:1px solid #344456;background:#0b141d}
+.ask-guard>b{font:9px var(--mono);color:#7bd9a4}.ask-guard p,.ask-ai-config p{font-size:9px;line-height:1.7;color:#9eafc0;margin:8px 0 0}
+.ask-ai-config{border-color:#5b482b}.ask-ai-config>b{color:#e7b96c}.ask-ai-config span{display:block;font:8px var(--mono);color:#7bd9a4;margin-top:10px}
+@media(max-width:900px){.ask-shell{grid-template-columns:1fr}.ask-context{grid-template-columns:1fr 1fr}.ask-context label:last-child{grid-column:1/-1}}
+@media(max-width:560px){.ask-toolbar{flex-direction:column}.ask-context{grid-template-columns:1fr}.ask-context label:last-child{grid-column:auto}.ask-compose-bottom{align-items:flex-start;flex-direction:column}.ask-compose-bottom button{width:100%}.ask-transcript{min-height:230px}}
+
 </style>
 <!-- preview-build: premium-dashboard-2026-12-02 -->
 </head>
@@ -390,6 +421,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
  const policy=document.createElement('section');policy.className='route-page';policy.dataset.route='policy';
  const settings=document.createElement('section');settings.className='route-page';settings.dataset.route='settings';
  const repositories=document.createElement('section');repositories.className='route-page';repositories.dataset.route='repositories';
+ const askai=document.createElement('section');askai.className='route-page';askai.dataset.route='askai';
  const title=(name,desc)=>{const el=document.createElement('div');el.className='route-title';el.innerHTML='<div><div class="eyebrow">AUTOBOT / WORKSPACE</div><h1>'+name+'</h1></div><p>'+desc+'</p>';return el;};
  [by('.head'),by('.notice'),by('body > #none'),by('#approval-panel'),by('.stats')].filter(Boolean).forEach(el=>overview.append(el));
  const directPanels=direct.filter(el=>el.matches('section.panel'));
@@ -415,20 +447,48 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
  repoPanel.innerHTML='<div class="panelhead"><b>SOURCE CONTROL / REPOSITORIES</b><small>READ-ONLY CONNECTION</small></div><p class="hint" style="padding:10px 0 14px">Connect public repositories or use a short-lived personal access token for private repository metadata. Credentials stay in tab memory only and are never saved.</p><div class="repo-form"><div class="field"><label for="repo-provider" id="repo-provider-label">PROVIDER</label><select id="repo-provider"><option value="github">GitHub</option><option value="gitlab">GitLab</option></select></div><div class="field"><label for="repo-url" id="repo-url-label">REPOSITORY URL</label><input id="repo-url" type="url" placeholder="https://github.com/owner/repository" autocomplete="url"></div><div class="field"><label for="repo-branch" id="repo-branch-label">BRANCH (OPTIONAL)</label><input id="repo-branch" type="text" placeholder="default branch"></div><div class="field"><label for="repo-token" id="repo-token-label">ACCESS TOKEN (PRIVATE REPOS ONLY)</label><input id="repo-token" type="password" autocomplete="off" placeholder="Optional · memory only"></div></div><div class="settings-actions"><button class="btn primary" id="repo-connect">TEST & CONNECT REPOSITORY</button><span class="settings-status" id="repo-status" aria-live="polite">No repository connected.</span></div><div id="repo-connected-list" class="repo-connected-list"><div class="repo-empty">No connected repositories yet.</div></div><div class="settings-note" id="repo-scope" style="margin-top:14px">Current scope: repository identity, visibility, default branch and branch existence checks. No clone, push, commit, file write or merge action is enabled. OAuth and server-side token vault are required before write access.</div>';
  repositories.append(repoPanel);
 
+
  repositories.append(title('Source control','Connect GitHub and GitLab repositories to this workspace.'));
- [overview,tasks,activity,agents,policy,settings,repositories].forEach(p=>root.append(p));
+ askai.append(title('Ask AI','Chat with your repository context and turn requests into reviewable workflows.'));
+ const askShell=document.createElement('div');askShell.className='ask-shell';
+ askShell.innerHTML=`
+ <div class="ask-main">
+  <div class="ask-toolbar"><div><span class="ask-kicker">WORKFLOW ASSISTANT / PREVIEW</span><h2>Ask AI</h2><p>Describe the change. Review the plan before any repository write.</p></div><span class="ask-runtime"><i></i> AI RUNTIME NOT CONFIGURED</span></div>
+  <div class="ask-context">
+   <label>REPOSITORY CONTEXT<select id="ask-repository"><option value="">Select a connected repository…</option></select></label>
+   <label>WORKFLOW TEMPLATE<select id="ask-template"><option value="feature">Implement feature</option><option value="bugfix">Fix a bug</option><option value="review">Code review</option><option value="tests">Add tests</option><option value="docs">Update documentation</option></select></label>
+   <label>BASE BRANCH<input id="ask-base-branch" value="main" autocomplete="off"></label>
+  </div>
+  <div class="ask-transcript" id="ask-messages" aria-live="polite">
+   <div class="ask-welcome"><span class="ask-avatar">AI</span><div><b>Repository-aware workflow assistant</b><p>Connect a repository, describe the outcome you want, and review a proposed workflow. AI execution is disabled until a model provider is configured.</p><div class="ask-suggestions"><button type="button" data-prompt="Inspect the project architecture and identify the safest implementation plan.">Inspect architecture</button><button type="button" data-prompt="Find likely bugs and propose a minimal, testable fix.">Find and fix a bug</button><button type="button" data-prompt="Review security, dependencies and test coverage.">Review code quality</button></div></div></div>
+  </div>
+  <div class="ask-composer"><label for="ask-prompt">YOUR REQUEST / WORKFLOW SPEC</label><textarea id="ask-prompt" rows="4" placeholder="Example: Add OAuth sign-in, read the repository structure, create a feature branch and open a draft pull request."></textarea><div class="ask-compose-bottom"><span id="ask-draft-status">Draft stays in this tab. No model request will be sent yet.</span><button type="button" class="btn primary" id="ask-save-draft">SAVE WORKFLOW DRAFT ↗</button></div></div>
+ </div>
+ <aside class="ask-side">
+  <div class="ask-side-head"><span>WORKFLOW BUILDER</span><span class="ask-live">DRAFT</span></div>
+  <div class="ask-step"><b>01</b><div><strong>Understand request</strong><small>Prompt and repository context</small></div><em>READY</em></div>
+  <div class="ask-step"><b>02</b><div><strong>Inspect repository</strong><small>Tree, manifests and relevant files</small></div><em>WAITING</em></div>
+  <div class="ask-step"><b>03</b><div><strong>Generate implementation plan</strong><small>Tasks, risks and test strategy</small></div><em>WAITING</em></div>
+  <div class="ask-step"><b>04</b><div><strong>Prepare isolated branch</strong><small>Never write to the base branch</small></div><em>APPROVAL</em></div>
+  <div class="ask-step"><b>05</b><div><strong>Review diff and checks</strong><small>Tests, security and file changes</small></div><em>APPROVAL</em></div>
+  <div class="ask-step"><b>06</b><div><strong>Open PR / Merge Request</strong><small>Draft by default · no auto-merge</small></div><em>APPROVAL</em></div>
+  <div class="ask-guard"><b><span>◇</span> SAFETY POLICY</b><p>Read-only by default. Branch creation, file writes and PR/MR creation require explicit approval. Production, secrets and merges remain blocked.</p></div>
+  <div class="ask-ai-config"><b>AI PROVIDER</b><p>Not connected. Configure a server-side model provider before enabling live AI responses.</p><span>NO API KEY IN BROWSER</span></div>
+ </aside>`;
+ askai.append(askShell);
+ [overview,tasks,activity,agents,policy,settings,repositories,askai].forEach(p=>root.append(p));
  if(featureHeading&&features){const extra=document.createElement('section');extra.className='route-page';extra.dataset.route='capabilities';extra.append(title('Capabilities','Các nhóm chức năng của Agent Autorun.'),featureHeading,features);root.append(extra);}
  if(footer)root.append(footer);
  const nav=side.querySelector('.nav');
  const entries=[
-  ['overview','Overview'],['tasks','Markdown tasks'],['activity','Run logs'],['agents','Agents'],['policy','Execution policy'],['capabilities','Capabilities'],['settings','System settings'],['repositories','Repositories']
+  ['overview','Overview'],['tasks','Markdown tasks'],['activity','Run logs'],['agents','Agents'],['policy','Execution policy'],['capabilities','Capabilities'],['settings','System settings'],['repositories','Repositories'],['askai','Ask AI']
  ];
- nav.innerHTML=entries.map(([key,label],i)=>'<a href="#'+key+'" data-page="'+key+'" '+(i===0?'class="active"':'')+'><span class="navicon">'+(['◫','▤','≋','◇','⊞','✧','⚙','⌘'][i])+'</span>'+label+'</a>').join('');
+ nav.innerHTML=entries.map(([key,label],i)=>'<a href="#'+key+'" data-page="'+key+'" '+(i===0?'class="active"':'')+'><span class="navicon">'+(['◫','▤','≋','◇','⊞','✧','⚙','⌘','✳'][i])+'</span>'+label+'</a>').join('');
 
  const languageNames={vi:'Tiếng Việt',en:'English','ja':'日本語','ko':'한국어','zh-CN':'简体中文','zh-TW':'繁體中文',fr:'Français',de:'Deutsch',es:'Español',pt:'Português',hi:'हिन्दी',id:'Bahasa Indonesia',th:'ไทย',ru:'Русский',ar:'العربية'};
  const translations={
-  vi:{overview:'Tổng quan',tasks:'Tác vụ Markdown',activity:'Nhật ký chạy',agents:'Tác nhân',policy:'Chính sách thực thi',capabilities:'Tính năng',settings:'Cài đặt hệ thống',pageOverview:'Tổng quan hệ thống',pageTasks:'Không gian tác vụ',pageActivity:'Luồng thực thi',pageAgents:'Nhóm tác nhân',pagePolicy:'Chính sách thực thi',pageCapabilities:'Các tính năng',pageSettings:'Cài đặt hệ thống',save:'LƯU CÀI ĐẶT',saved:'Đã lưu cài đặt trên thiết bị này.',language:'NGÔN NGỮ HIỂN THỊ',languageDesc:'Chọn ngôn ngữ hiển thị cho Dashboard. Bạn có thể đổi lại bất cứ lúc nào.',storage:'LƯU TRỮ TÙY CHỌN',storageDesc:'Cài đặt được lưu cục bộ trong trình duyệt trên thiết bị này. Không gửi tùy chọn giao diện lên Worker.',storageNote:'Lưu ý: xóa dữ liệu trang web hoặc dùng trình duyệt khác có thể làm mất cài đặt đã lưu.'},
-  en:{overview:'Overview',tasks:'Markdown tasks',activity:'Run logs',agents:'Agents',policy:'Execution policy',capabilities:'Capabilities',settings:'System settings',pageOverview:'System overview',pageTasks:'Task workspace',pageActivity:'Execution stream',pageAgents:'Agent pool',pagePolicy:'Execution policy',pageCapabilities:'Platform capabilities',pageSettings:'System settings',save:'SAVE SETTINGS',saved:'Settings saved on this device.',language:'DISPLAY LANGUAGE',languageDesc:'Choose the Dashboard display language. You can change it at any time.',storage:'PREFERENCES STORAGE',storageDesc:'Settings are stored locally in this browser on this device. Interface preferences are not sent to the Worker.',storageNote:'Note: clearing site data or using another browser may remove saved settings.'},
+  vi:{askai:'Ask AI',overview:'Tổng quan',tasks:'Tác vụ Markdown',activity:'Nhật ký chạy',agents:'Tác nhân',policy:'Chính sách thực thi',capabilities:'Tính năng',settings:'Cài đặt hệ thống',pageOverview:'Tổng quan hệ thống',pageTasks:'Không gian tác vụ',pageActivity:'Luồng thực thi',pageAgents:'Nhóm tác nhân',pagePolicy:'Chính sách thực thi',pageCapabilities:'Các tính năng',pageSettings:'Cài đặt hệ thống',save:'LƯU CÀI ĐẶT',saved:'Đã lưu cài đặt trên thiết bị này.',language:'NGÔN NGỮ HIỂN THỊ',languageDesc:'Chọn ngôn ngữ hiển thị cho Dashboard. Bạn có thể đổi lại bất cứ lúc nào.',storage:'LƯU TRỮ TÙY CHỌN',storageDesc:'Cài đặt được lưu cục bộ trong trình duyệt trên thiết bị này. Không gửi tùy chọn giao diện lên Worker.',storageNote:'Lưu ý: xóa dữ liệu trang web hoặc dùng trình duyệt khác có thể làm mất cài đặt đã lưu.'},
+  en:{askai:'Ask AI',overview:'Overview',tasks:'Markdown tasks',activity:'Run logs',agents:'Agents',policy:'Execution policy',capabilities:'Capabilities',settings:'System settings',pageOverview:'System overview',pageTasks:'Task workspace',pageActivity:'Execution stream',pageAgents:'Agent pool',pagePolicy:'Execution policy',pageCapabilities:'Platform capabilities',pageSettings:'System settings',save:'SAVE SETTINGS',saved:'Settings saved on this device.',language:'DISPLAY LANGUAGE',languageDesc:'Choose the Dashboard display language. You can change it at any time.',storage:'PREFERENCES STORAGE',storageDesc:'Settings are stored locally in this browser on this device. Interface preferences are not sent to the Worker.',storageNote:'Note: clearing site data or using another browser may remove saved settings.'},
   ja:{overview:'概要',tasks:'Markdownタスク',activity:'実行ログ',agents:'エージェント',policy:'実行ポリシー',capabilities:'機能',settings:'システム設定',pageOverview:'システム概要',pageTasks:'タスクワークスペース',pageActivity:'実行ストリーム',pageAgents:'エージェントプール',pagePolicy:'実行ポリシー',pageCapabilities:'プラットフォーム機能',pageSettings:'システム設定',save:'設定を保存',saved:'この端末に設定を保存しました。',language:'表示言語',languageDesc:'ダッシュボードの表示言語を選択します。いつでも変更できます。',storage:'設定の保存先',storageDesc:'設定はこの端末のブラウザー内に保存されます。',storageNote:'サイトデータを削除すると保存した設定が失われる場合があります。'},
   ko:{overview:'개요',tasks:'Markdown 작업',activity:'실행 로그',agents:'에이전트',policy:'실행 정책',capabilities:'기능',settings:'시스템 설정',pageOverview:'시스템 개요',pageTasks:'작업 공간',pageActivity:'실행 스트림',pageAgents:'에이전트 풀',pagePolicy:'실행 정책',pageCapabilities:'플랫폼 기능',pageSettings:'시스템 설정',save:'설정 저장',saved:'이 기기에 설정을 저장했습니다.',language:'표시 언어',languageDesc:'대시보드 표시 언어를 선택하세요.',storage:'설정 저장',storageDesc:'설정은 이 기기의 브라우저에 로컬로 저장됩니다.',storageNote:'사이트 데이터를 삭제하면 저장된 설정이 사라질 수 있습니다.'},
   'zh-CN':{overview:'概览',tasks:'Markdown 任务',activity:'运行日志',agents:'智能体',policy:'执行策略',capabilities:'功能',settings:'系统设置',pageOverview:'系统概览',pageTasks:'任务工作区',pageActivity:'执行流',pageAgents:'智能体池',pagePolicy:'执行策略',pageCapabilities:'平台功能',pageSettings:'系统设置',save:'保存设置',saved:'设置已保存在此设备。',language:'显示语言',languageDesc:'选择控制台显示语言。您可以随时更改。',storage:'偏好设置存储',storageDesc:'设置仅保存在此设备的浏览器中。',storageNote:'清除网站数据可能会删除已保存的设置。'},
@@ -448,7 +508,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
   activeLang=translations[lang]?lang:'en';const t=translations[activeLang];
   document.documentElement.lang=activeLang;
   nav.querySelectorAll('a[data-page]').forEach(a=>{const key=a.dataset.page;a.lastChild.textContent=t[key]||key;});
-  const routeTitles={overview:t.pageOverview,tasks:t.pageTasks,activity:t.pageActivity,agents:t.pageAgents,policy:t.pagePolicy,capabilities:t.pageCapabilities,settings:t.pageSettings,repositories:activeLang==='vi'?'Kho mã nguồn':'Repositories'};
+  const routeTitles={overview:t.pageOverview,tasks:t.pageTasks,activity:t.pageActivity,agents:t.pageAgents,policy:t.pagePolicy,capabilities:t.pageCapabilities,settings:t.pageSettings,repositories:activeLang==='vi'?'Kho mã nguồn':'Repositories',askai:'Ask AI'};
   root.querySelectorAll('.route-title h1').forEach(h=>{const route=h.closest('[data-route]')?.dataset.route;if(route&&routeTitles[route])h.textContent=routeTitles[route];});
   const crumb=document.getElementById('current-page-name');const current=location.hash.slice(1)||'overview';if(crumb)crumb.textContent=t[current]||t.overview;
   const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
@@ -592,7 +652,24 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
    if(accessToken)repoTokenMemory.set(item.url,accessToken);
    document.getElementById('repo-token').value='';
    say((activeLang==='vi'?'Đã xác minh repository: ':'Repository verified: ')+fullName+' · '+(selectedBranch||'default branch'));
-   renderConnectedRepos();
+  
+ renderConnectedRepos();
+ const askRepo=document.getElementById('ask-repository');
+ const refreshAskRepos=()=>{if(!askRepo)return;const selected=askRepo.value;askRepo.replaceChildren(new Option(activeLang==='vi'?'Chọn repository đã kết nối…':'Select a connected repository…',''));readConnectedRepos().forEach(item=>askRepo.add(new Option(item.fullName,item.url)));if([...askRepo.options].some(o=>o.value===selected))askRepo.value=selected;};
+ refreshAskRepos();
+ document.querySelectorAll('.ask-suggestions [data-prompt]').forEach(button=>button.addEventListener('click',()=>{const input=document.getElementById('ask-prompt');if(input){input.value=button.dataset.prompt;input.focus();}}));
+ document.getElementById('ask-save-draft')?.addEventListener('click',()=>{
+  const prompt=document.getElementById('ask-prompt')?.value.trim(),repo=askRepo?.selectedOptions[0]?.textContent||'No repository selected',template=document.getElementById('ask-template')?.value||'feature';
+  const status=document.getElementById('ask-draft-status');
+  if(!prompt){if(status)status.textContent=activeLang==='vi'?'Nhập yêu cầu trước khi lưu bản nháp.':'Enter a request before saving a draft.';return;}
+  const draft={prompt,repository:repo,template,baseBranch:document.getElementById('ask-base-branch')?.value||'main',createdAt:new Date().toISOString()};
+  window.__autobotAskDraft=draft;
+  const bubble=document.createElement('div');bubble.className='ask-welcome';bubble.style.marginTop='12px';
+  const avatar=document.createElement('span');avatar.className='ask-avatar';avatar.textContent='YOU';
+  const body=document.createElement('div');const title=document.createElement('b');title.textContent=activeLang==='vi'?'Bản nháp workflow đã lưu trong phiên này':'Workflow draft saved in this session';const content=document.createElement('p');content.textContent=prompt+' · '+repo+' · '+template;const note=document.createElement('p');note.textContent=activeLang==='vi'?'Chưa gửi đến mô hình AI. AI runtime chưa được cấu hình; chưa có thay đổi repository nào được thực hiện.':'Not sent to an AI model. AI runtime is not configured; no repository changes were made.';body.append(title,content,note);bubble.append(avatar,body);document.getElementById('ask-messages')?.append(bubble);
+  if(status)status.textContent=activeLang==='vi'?'Đã lưu bản nháp tạm thời · chưa gọi AI.':'Draft saved temporarily · AI was not called.';
+ });
+
   }catch(error){say('Connection failed: '+error.message);}
  }
  document.getElementById('repo-connect')?.addEventListener('click',connectRepository);

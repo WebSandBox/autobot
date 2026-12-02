@@ -382,7 +382,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
  settings.append(settingsLayout);
  const repoPanel=document.createElement('section');repoPanel.className='panel';repoPanel.style.cssText='margin-top:14px;padding:16px';
  repoPanel.innerHTML='<div class="panelhead"><b>SOURCE CONTROL / REPOSITORIES</b><small>READ-ONLY CONNECTION</small></div><p class="hint" style="padding:10px 0 14px">Connect public repositories or use a short-lived personal access token for private repository metadata. Credentials stay in tab memory only and are never saved.</p><div class="repo-form"><div class="field"><label for="repo-provider" id="repo-provider-label">PROVIDER</label><select id="repo-provider"><option value="github">GitHub</option><option value="gitlab">GitLab</option></select></div><div class="field"><label for="repo-url" id="repo-url-label">REPOSITORY URL</label><input id="repo-url" type="url" placeholder="https://github.com/owner/repository" autocomplete="url"></div><div class="field"><label for="repo-branch" id="repo-branch-label">BRANCH (OPTIONAL)</label><input id="repo-branch" type="text" placeholder="default branch"></div><div class="field"><label for="repo-token" id="repo-token-label">ACCESS TOKEN (PRIVATE REPOS ONLY)</label><input id="repo-token" type="password" autocomplete="off" placeholder="Optional · memory only"></div></div><div class="settings-actions"><button class="btn primary" id="repo-connect">TEST & CONNECT REPOSITORY</button><span class="settings-status" id="repo-status" aria-live="polite">No repository connected.</span></div><div id="repo-connected-list" class="repo-connected-list"><div class="repo-empty">No connected repositories yet.</div></div><div class="settings-note" id="repo-scope" style="margin-top:14px">Current scope: repository identity, visibility, default branch and branch existence checks. No clone, push, commit, file write or merge action is enabled. OAuth and server-side token vault are required before write access.</div>';
- settings.append(repoPanel);
+ repositories.append(repoPanel);
 
  repositories.append(title('Source control','Connect GitHub and GitLab repositories to this workspace.'));
  [overview,tasks,activity,agents,policy,settings,repositories].forEach(p=>root.append(p));
@@ -429,6 +429,64 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
   const repoLabels=activeLang==='vi'?{repositories:'Kho mã nguồn',repoTitle:'Kết nối GitHub và GitLab',repoDesc:'Kết nối repository GitHub hoặc GitLab vào workspace.',repoProvider:'NHÀ CUNG CẤP',repoUrl:'URL REPOSITORY',repoBranch:'NHÁNH (TÙY CHỌN)',repoToken:'ACCESS TOKEN (CHỈ DÙNG CHO REPO RIÊNG TƯ)',repoConnect:'KIỂM TRA & KẾT NỐI REPOSITORY',repoScope:'Phạm vi hiện tại: chỉ đọc thông tin repository, quyền riêng tư, nhánh mặc định và kiểm tra nhánh. Chưa bật clone, push, commit, ghi file hoặc merge.'}:{repositories:'Repositories',repoTitle:'Connect GitHub and GitLab',repoDesc:'Connect GitHub or GitLab repositories to this workspace.',repoProvider:'PROVIDER',repoUrl:'REPOSITORY URL',repoBranch:'BRANCH (OPTIONAL)',repoToken:'ACCESS TOKEN (PRIVATE REPOS ONLY)',repoConnect:'TEST & CONNECT REPOSITORY',repoScope:'Current scope: read-only repository metadata, visibility, default branch and branch checks. Clone, push, commit, file writes and merge are disabled.'};
   const rset=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
   rset('repo-provider-label',repoLabels.repoProvider);rset('repo-url-label',repoLabels.repoUrl);rset('repo-branch-label',repoLabels.repoBranch);rset('repo-token-label',repoLabels.repoToken);rset('repo-connect',repoLabels.repoConnect);rset('repo-scope',repoLabels.repoScope);
+  const copy=activeLang==='vi'?{
+   eyebrow:'QUY TRÌNH TỰ ĐỘNG DỰA TRÊN MARKDOWN',hero:'Trung tâm điều khiển Agent',heroDesc:'Viết yêu cầu bằng Markdown, chọn agent, kiểm tra quyền và theo dõi từng bước thực thi.',
+   reset:'↺ ĐẶT LẠI DEMO',queue:'＋ ĐƯA TÁC VỤ VÀO HÀNG ĐỢI',notice:'<b>BẢN XEM TRƯỚC TĨNH</b> Dashboard được host riêng. Kết nối Cloudflare Worker staging để lưu tác vụ, tạo kế hoạch kiểm tra và theo dõi audit events. GitHub Actions runner chỉ chạy bộ kiểm tra cố định; không thực thi prompt như shell. Không nhập token vào URL hoặc chia sẻ token.',
+   backend:'KẾT NỐI BACKEND',connectApi:'KẾT NỐI API',orchestrate:'CHẠY 3 AGENT',apiHint:'Đã ngắt kết nối · Token chỉ lưu trong bộ nhớ tab hiện tại. Worker giữ secret AUTOBOT_API_TOKEN phía server; không gửi token qua chat.',
+   approval:'CỔNG PHÊ DUYỆT',noTask:'CHƯA CÓ TÁC VỤ ĐANG CHẠY',diff:'BẢN DIFF ĐỀ XUẤT',noDiff:'Chưa có bản diff.',stats:['TÁC VỤ HÔM NAY','LẦN CHẠY THÀNH CÔNG','AGENT ĐÃ ĐĂNG KÝ','CỔNG PHÊ DUYỆT'],statsSub:['Hàng đợi tác vụ Markdown','Planner · Coder · Reviewer','Quyền ghi · triển khai'],
+   sections:['01 / KHÔNG GIAN TÁC VỤ MARKDOWN','02 / LUỒNG THỰC THI','03 / MARKDOWN + NĂNG LỰC AGENT'],sectionMeta:['task.md · mã nguồn + xem trước trực tiếp','THEO DÕI SỰ KIỆN','SOẠN · ĐIỀU PHỐI · THỰC THI · KIỂM TRA'],
+   editor:'SOẠN THẢO',preview:'XEM TRƯỚC',copy:'SAO CHÉP',format:'ĐỊNH DẠNG',spec:'TÁC VỤ MỚI / ĐẶC TẢ',source:'TASK.MD / MÃ NGUỒN',rendered:'MARKDOWN ĐÃ KẾT XUẤT / TRỰC TIẾP',
+   config:'CẤU HÌNH CHẠY',agent:'AGENT ĐƯỢC GIAO',mode:'CHẾ ĐỘ THỰC THI',command:'DANH MỤC LỆNH AN TOÀN',target:'ĐÍCH WORKSPACE',policy:'CÁC RÀNG BUỘC ĐANG ÁP DỤNG',
+   policyRows:['Đọc tệp repository','Chạy test / lint','Build artifacts','Ghi / xóa tệp','Secrets / Production / deploy'],policyAllow:'CHO PHÉP',policyApproval:'CẦN DUYỆT',plan:'TẠO KẾ HOẠCH',run:'ĐƯA VÀO HÀNG ĐỢI →',
+   runHint:'Autorun chỉ chạy lệnh thuộc allowlist phía backend. Ghi/xóa file, truy cập secret, deploy hoặc thay đổi Production cần cổng phê duyệt hoặc bị từ chối.',
+   logs:'NHẬT KÝ CHẠY / LUỒNG SỰ KIỆN',agents:'NHÓM AGENT',agentNames:['Lập kế hoạch','Lập trình','Đánh giá'],agentRoles:['Phân rã · ưu tiên · lập kế hoạch','Triển khai · kiểm thử · build','Kiểm toán · bảo mật · báo cáo'],
+   featureTitles:['Markdown + Frontmatter','Điều phối đa agent','Lệnh được cho phép','Nhật ký chạy có cấu trúc','Diff & artifacts','Kiểm toán & quyền hạn'],
+   featureDescs:['Metadata tác vụ, tiêu đề, checklist, code fence, bảng và đầu ra mong đợi.','Planner → Coder → Reviewer với quyền sở hữu và sự kiện bàn giao.','Runner theo chính sách với timeout, workspace cô lập và cổng phê duyệt.','Thời gian, mức độ, agent, lệnh, exit code và đầu ra có thể mở rộng.','Kiểm tra thay đổi tệp, báo cáo test và Markdown được tạo trước khi chấp nhận.','Hủy lượt chạy, lịch sử phê duyệt, che giấu secret và audit trail.'],
+   footer:'WEBSANDBOX / AGENT AUTORUN · WORKSPACE / PREVIEW',footerRight:'CẦN RUNNER CÔ LẬP · KHÔNG CÓ QUYỀN PRODUCTION',
+   repoIntro:'Kết nối repository công khai hoặc dùng Personal Access Token tạm thời để đọc metadata repository riêng tư. Token chỉ tồn tại trong bộ nhớ tab, không được lưu.',repoEmpty:'Chưa có repository nào được kết nối.'
+  }:{
+   eyebrow:'MARKDOWN-FIRST AUTONOMOUS WORKFLOW',hero:'Agent control center',heroDesc:'Write requests in Markdown, choose an agent, review permissions and track each execution step.',
+   reset:'↺ RESET DEMO',queue:'＋ QUEUE TASK',notice:'<b>STATIC PREVIEW</b> Dashboard is hosted separately. Connect the Cloudflare staging Worker to persist tasks, create validation plans and track audit events. The GitHub Actions runner only runs a fixed validation suite; it does not execute prompts as shell commands. Never put tokens in URLs or share them.',
+   backend:'BACKEND CONNECTION',connectApi:'CONNECT API',orchestrate:'RUN 3 AGENTS',apiHint:'Disconnected · Token stays in this tab memory only. Worker stores AUTOBOT_API_TOKEN server-side; never send the token in chat.',
+   approval:'APPROVAL GATE',noTask:'NO ACTIVE TASK',diff:'PROPOSED UNIFIED DIFF',noDiff:'No diff artifact available.',stats:['TASKS TODAY','SUCCESSFUL RUNS','REGISTERED AGENTS','APPROVAL GATES'],statsSub:['Markdown task queue','Planner · Coder · Reviewer','Write access · deploy'],
+   sections:['01 / MARKDOWN TASK WORKSPACE','02 / EXECUTION STREAM','03 / MARKDOWN + AGENT CAPABILITIES'],sectionMeta:['task.md · source + live preview','EVENT MONITOR','AUTHOR · ORCHESTRATE · EXECUTE · INSPECT'],
+   editor:'EDITOR',preview:'PREVIEW',copy:'COPY',format:'FORMAT',spec:'NEW TASK / SPECIFICATION',source:'TASK.MD / SOURCE',rendered:'RENDERED MARKDOWN / LIVE',
+   config:'RUN CONFIGURATION',agent:'ASSIGNED AGENT',mode:'EXECUTION MODE',command:'SAFE COMMAND CATALOG',target:'WORKSPACE TARGET',policy:'ACTIVE GUARDRAILS',
+   policyRows:['Read repository files','Run tests / lint','Build artifacts','Write / delete files','Secrets / Production / deploy'],policyAllow:'ALLOW',policyApproval:'APPROVAL',plan:'GENERATE PLAN',run:'QUEUE RUN →',
+   runHint:'Autorun only executes commands on the backend allowlist. File writes/deletes, secret access, deploys or Production changes require approval or are denied.',
+   logs:'RUN LOGS / EVENT FEED',agents:'AGENT POOL',agentNames:['Planner','Coder','Reviewer'],agentRoles:['Decompose · prioritize · plan','Implement · test · build','Audit · security · report'],
+   featureTitles:['Markdown + Frontmatter','Multi-agent routing','Allowlisted commands','Structured run logs','Diff & artifacts','Audit & permissions'],
+   featureDescs:['Task metadata, headings, checklists, code fences, tables and expected output.','Planner → Coder → Reviewer with ownership and handoff events.','Policy-based runner with timeout, workspace isolation and approval gates.','Timestamp, severity, agent, command, exit code and expandable output.','Inspect file changes, test reports and generated Markdown before accepting.','Run cancellation, approval history, secret redaction and audit trail.'],
+   footer:'WEBSANDBOX / AGENT AUTORUN · AGENT RUNTIME / PREVIEW',footerRight:'ISOLATED RUNNER REQUIRED · NO PRODUCTION ACCESS',
+   repoIntro:'Connect public repositories or use a short-lived personal access token for private repository metadata. Credentials stay in tab memory only and are never saved.',repoEmpty:'No connected repositories yet.'
+  };
+  const text=(selector,value)=>{const el=document.querySelector(selector);if(el)el.textContent=value;};
+  text('.head .eyebrow',copy.eyebrow);text('.head h1',copy.hero);text('.head p',copy.heroDesc);
+  text('#reset',copy.reset);text('#queue',copy.queue);
+  const notice=document.getElementById('runtime-notice');if(notice)notice.innerHTML=copy.notice;
+  text('.connection-panel .eyebrow',copy.backend);text('#connect-api',copy.connectApi);text('#orchestrate',copy.orchestrate);
+  if(!document.getElementById('api-status')?.dataset.connected)text('#api-status',copy.apiHint);
+  text('#approval-panel .panelhead b',copy.approval);text('#approval-count',copy.noTask);text('#diff-preview',copy.noDiff);
+  document.querySelectorAll('.stat label').forEach((el,i)=>{if(copy.stats[i])el.textContent=copy.stats[i];});
+  document.querySelectorAll('.stat small').forEach((el,i)=>{if(copy.statsSub[i])el.textContent=copy.statsSub[i];});
+  document.querySelectorAll('.section h2').forEach((el,i)=>{if(copy.sections[i])el.textContent=copy.sections[i];});
+  document.querySelectorAll('.section>span').forEach((el,i)=>{if(copy.sectionMeta[i])el.textContent=copy.sectionMeta[i];});
+  text('#edit-tab',copy.editor);text('#preview-tab',copy.preview);text('#copy',copy.copy);text('#format',copy.format);
+  const panelHeads=[copy.spec,copy.config,copy.logs,copy.agents];document.querySelectorAll('.workspace .panelhead b,.lower .panelhead b').forEach((el,i)=>{if(panelHeads[i])el.textContent=panelHeads[i];});
+  document.querySelectorAll('.panetitle').forEach((el,i)=>{if(i===0)el.textContent=copy.source;if(i===1)el.textContent=copy.rendered;});
+  const labels=[copy.agent,copy.mode,copy.command,copy.target];document.querySelectorAll('.controls .field label').forEach((el,i)=>{if(labels[i])el.textContent=labels[i];});
+  text('#policy .eyebrow',copy.policy);
+  document.querySelectorAll('.policyrow span').forEach((el,i)=>{if(copy.policyRows[i])el.textContent=copy.policyRows[i];});
+  document.querySelectorAll('.policyrow b').forEach((el,i)=>{el.textContent=i<3?copy.policyAllow:copy.policyApproval;});
+  text('#plan',copy.plan);text('#run',copy.run);text('.controls .hint',copy.runHint);
+  document.querySelectorAll('.feature h3').forEach((el,i)=>{if(copy.featureTitles[i])el.textContent=copy.featureTitles[i];});
+  document.querySelectorAll('.feature p').forEach((el,i)=>{if(copy.featureDescs[i])el.textContent=copy.featureDescs[i];});
+  document.querySelectorAll('.agentinfo b').forEach((el,i)=>{if(copy.agentNames[i])el.textContent=copy.agentNames[i];});
+  document.querySelectorAll('.agentinfo small').forEach((el,i)=>{if(copy.agentRoles[i])el.textContent=copy.agentRoles[i];});
+  const footer=document.querySelector('.footer');if(footer){footer.children[0].textContent=copy.footer;footer.children[1].textContent=copy.footerRight;}
+  const repoIntro=document.querySelector('[data-route="repositories"] .panel .hint');if(repoIntro)repoIntro.textContent=copy.repoIntro;
+  const repoEmpty=document.querySelector('.repo-empty');if(repoEmpty)repoEmpty.textContent=copy.repoEmpty;
+ 
   const repoNav=nav.querySelector('a[data-page="repositories"]');if(repoNav)repoNav.lastChild.textContent=repoLabels.repositories;
   const repoHeading=root.querySelector('[data-route="repositories"] .route-title h1');if(repoHeading)repoHeading.textContent=repoLabels.repositories;
   const repoDesc=root.querySelector('[data-route="repositories"] .route-title p');if(repoDesc)repoDesc.textContent=repoLabels.repoDesc;

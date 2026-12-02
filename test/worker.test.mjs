@@ -77,7 +77,7 @@ test("password registration and login work without an email provider",async()=>{
    return null;
   },
   run:async()=>{
-   if(sql.startsWith("INSERT INTO auth_users"))state.user={id:args[0],email:args[1],display_name:args[2],password_hash:args[3],password_salt:args[4],email_verified_at:args[5]};
+   if(sql.startsWith("INSERT INTO auth_users"))state.user={id:args[0],email:args[1],display_name:args[2],password_hash:args[3],password_salt:args[4],email_verified_at:null};
    else if(sql.startsWith("INSERT INTO auth_user_sessions"))state.session={id:args[0],user_id:args[1],session_hash:args[2],csrf_token:args[3],expires_at:args[5]};
    return {meta:{changes:1}};
   }

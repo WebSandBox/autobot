@@ -45,11 +45,11 @@ async function reclaimExpired(db) {
   }
   return reclaimed;
 }
-async function claimTask(db,runnerId) {
+async function claimTask(db,runnerId,requestedTaskId="") {
   await reclaimExpired(db);
   const timestamp=now(), leaseToken=crypto.randomUUID(), expiresAt=addSeconds(timestamp,LEASE_SECONDS);
-  const job=await db.prepare("UPDATE tasks SET status='running',attempt_count=attempt_count+1,lease_owner=?,lease_token=?,lease_expires_at=?,last_heartbeat_at=?,next_retry_at=NULL,updated_at=? WHERE id=(SELECT id FROM tasks WHERE status='queued' AND (next_retry_at IS NULL OR next_retry_at<=?) ORDER BY created_at LIMIT 1) AND status='queued' RETURNING id,title,prompt,plan,attempt_count,max_attempts,lease_expires_at")
-    .bind(runnerId,leaseToken,expiresAt,timestamp,timestamp,timestamp).first();
+  const job=await db.prepare("UPDATE tasks SET status='running',attempt_count=attempt_count+1,lease_owner=?,lease_token=?,lease_expires_at=?,last_heartbeat_at=?,next_retry_at=NULL,updated_at=? WHERE id=(SELECT id FROM tasks WHERE status='queued' AND (next_retry_at IS NULL OR next_retry_at<=?) AND (?='' OR id=?) ORDER BY created_at LIMIT 1) AND status='queued' RETURNING id,title,prompt,plan,attempt_count,max_attempts,lease_expires_at")
+    .bind(runnerId,leaseToken,expiresAt,timestamp,timestamp,timestamp,requestedTaskId,requestedTaskId).first();
   await db.prepare("INSERT INTO runner_heartbeats(runner_id,last_seen_at,metadata) VALUES(?,?,?) ON CONFLICT(runner_id) DO UPDATE SET last_seen_at=excluded.last_seen_at,metadata=excluded.metadata")
     .bind(runnerId,timestamp,JSON.stringify({source:"github-actions"})).run();
   if(!job)return {job:null};
@@ -97,7 +97,7 @@ export default {
     await addEvent(db,match[1],"task.queued","Queued for isolated runner; bounded retry policy applies");return respond({id:match[1],status:"queued"});
    }
    if(url.pathname==="/internal/runner/claim"&&request.method==="POST"){
-    const runnerId=String(request.headers.get("x-runner-id")||"github-actions").slice(0,100);return respond(await claimTask(db,runnerId));
+    const runnerId=String(request.headers.get("x-runner-id")||"github-actions").slice(0,100),data=await readJson(request),requestedTaskId=String(data.taskId||"");return respond(await claimTask(db,runnerId,requestedTaskId));
    }
    if(url.pathname==="/internal/runner/heartbeat"&&request.method==="POST"){
     const data=await readJson(request),id=String(data.id||""),leaseToken=String(data.leaseToken||""),runnerId=String(request.headers.get("x-runner-id")||"github-actions").slice(0,100);

@@ -2,15 +2,14 @@
 
 ## AutoBot Login / Register (browser identity)
 
-Create dedicated OAuth applications for browser sign-in, separate from the repository-authorization apps below. This keeps the single callback URL of each provider app unambiguous.
+Browser sign-in exposes only GitHub. Email/password accounts are handled separately by the AutoBot auth API.
 
-- GitHub sign-in callback: `https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev/auth/github/callback`
-- GitLab sign-in callback: `https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev/auth/gitlab/callback`
+- GitHub sign-in callback: `https://feat-autobot-login-register.autobot-staging-preview.pages.dev/auth/github/callback`
+- Required Worker secrets: `GITHUB_AUTH_CLIENT_ID`, `GITHUB_AUTH_CLIENT_SECRET`, and `TOKEN_ENCRYPTION_KEY`.
 
-Use minimum identity scopes only: GitHub `read:user user:email`; GitLab `read_user`. Add these encrypted Worker secrets: `GITHUB_AUTH_CLIENT_ID`, `GITHUB_AUTH_CLIENT_SECRET`, `GITLAB_AUTH_CLIENT_ID`, and `GITLAB_AUTH_CLIENT_SECRET`. These credentials are used only to authenticate the AutoBot account. Repository permissions are not granted by signing in.
+The Pages Functions at `/api/*` and `/auth/*` proxy requests to the staging Worker on the same origin. This keeps browser sessions first-party on iOS Safari. The browser flow uses Authorization Code + PKCE (S256), one-time hashed state, encrypted PKCE verifier, and a random opaque server-side session. Session cookies are `HttpOnly; Secure; SameSite=Lax`; provider access tokens are never returned to the browser.
 
-The browser flow uses Authorization Code + PKCE (S256), one-time hashed state, encrypted PKCE verifier, and a random opaque server-side session. The session cookie is `HttpOnly; Secure; SameSite=None`; the browser receives no provider access token. The dashboard checks `/api/v1/auth/session` and redirects unauthenticated visitors to `/login/`.
-
+The Pages Preview alias above is the stable callback for this feature branch. Update the GitHub OAuth application's callback if the staging alias changes. Do not configure GitLab as a browser identity provider.
 
 This setup is required before enabling private repository OAuth. Do not paste credentials into chat or commit them to Git.
 
@@ -59,4 +58,4 @@ The OAuth implementation is not enabled until:
 4. OAuth state replay, expiry, PKCE, token encryption/decryption, session expiry/revocation, CSRF and scope tests pass.
 5. A private repository can be read without exposing tokens in browser storage, URLs, responses or logs.
 
-The current migration is only committed to the development branch. It has not been applied to D1, and no OAuth credentials have been configured.
+The browser identity and email/password migrations are committed to the feature branch and the email/password schema is applied to staging D1. GitHub OAuth and transactional email credentials still require staging configuration.

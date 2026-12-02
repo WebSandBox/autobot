@@ -4,7 +4,7 @@
 
 Browser sign-in exposes only GitHub. Email/password accounts are handled separately by the AutoBot auth API.
 
-- GitHub sign-in callback: `https://feat-autobot-login-register.autobot-staging-preview.pages.dev/auth/github/callback`
+- GitHub sign-in callback (GitHub OAuth App → Authorization callback URL): `https://feat-autobot-login-register.autobot-staging-preview.pages.dev/auth/github/callback`
 - Required Worker secrets: `GITHUB_AUTH_CLIENT_ID`, `GITHUB_AUTH_CLIENT_SECRET`, and `TOKEN_ENCRYPTION_KEY`.
 
 The Pages Functions at `/api/*` and `/auth/*` proxy requests to the staging Worker on the same origin. This keeps browser sessions first-party on iOS Safari. The browser flow uses Authorization Code + PKCE (S256), one-time hashed state, encrypted PKCE verifier, and a random opaque server-side session. Session cookies are `HttpOnly; Secure; SameSite=Lax`; provider access tokens are never returned to the browser.
@@ -13,12 +13,15 @@ The Pages Preview alias above is the stable callback for this feature branch. Up
 
 This setup is required before enabling private repository OAuth. Do not paste credentials into chat or commit them to Git.
 
-## Fixed callback URLs
+## Browser identity callback URL
 
-- GitHub App user authorization callback: `https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev/oauth/github/callback`
-- GitLab OAuth redirect URI: `https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev/oauth/gitlab/callback`
+The browser identity flow uses the Pages Preview alias and its same-origin proxy so the callback response can set the first-party `autobot_session` cookie on the browser's Pages host. Configure the GitHub OAuth App → **Authorization callback URL** to this exact value:
 
-The Worker must use these exact callback values. Do not use a Pages Preview URL as the OAuth callback; Preview URLs change between deployments.
+`https://feat-autobot-login-register.autobot-staging-preview.pages.dev/auth/github/callback`
+
+Do **not** set the callback to the bare domain (`https://feat-autobot-login-register.autobot-staging-preview.pages.dev/`) or the Worker `workers.dev` origin. Those are different callback URLs and will not match the `redirect_uri` sent by `/auth/github/start`. The `/oauth/github/callback` Worker route is for repository-provider connections and is not the browser identity callback.
+
+Keep the Pages Preview alias stable. If the alias or hostname changes, update the GitHub OAuth App callback URL and the `DASHBOARD_ORIGIN` runtime setting together.
 
 ## GitHub
 

@@ -481,5 +481,5 @@ export default { async fetch(req,env) {
   if(allowed){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-methods","GET,POST,DELETE,OPTIONS");headers.set("access-control-allow-headers","authorization,content-type,x-csrf-token");headers.set("access-control-allow-credentials","true");headers.set("vary","Origin");}
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
   try{const r=await route(req,env);r.headers.forEach((v,k)=>headers.set(k,v));return new Response(r.body,{status:r.status,headers});}
-  catch(_){return json({error:"Internal service error"},500);}
+  catch(error){console.error("AutoBot request failed",String(error?.message||error));return json({error:"Internal service error"},500);}
 }};

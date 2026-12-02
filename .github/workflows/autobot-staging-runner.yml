@@ -3,7 +3,7 @@ name: AutoBot Staging Runner
 on:
   push:
     branches:
-      - feat/autobot-staging-dashboard
+      - preview/autobot-staging
     paths:
       - index.html
       - .github/workflows/autobot-staging-runner.yml

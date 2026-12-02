@@ -23,7 +23,7 @@ Set these on the staging Worker `websandbox-autobot-staging`:
 | `DASHBOARD_ORIGIN` | Variable | AutoBot Pages Preview origin |
 | `WORKER_ORIGIN` | Variable | Worker origin used by GitHub OAuth callback |
 
-Keep existing `DB`, `TOKEN_ENCRYPTION_KEY`, and GitHub identity OAuth settings. Do not put secret values in source control or chat.
+Keep existing `DB` and `TOKEN_ENCRYPTION_KEY`. The Pages Functions proxy `/api/*` and `/auth/*` to the Worker on the same origin, so browser session cookies remain first-party. GitHub's browser OAuth callback is `https://feat-autobot-login-register.autobot-staging-preview.pages.dev/auth/github/callback`; register that exact URL in the dedicated GitHub OAuth app. Do not put secret values in source control or chat.
 
 Resend must have a verified sending domain before arbitrary users can receive verification and reset messages. If mail delivery is not configured, registration fails closed with a clear setup error; it does not create a usable account. The resend-verification endpoint can be used after mail is configured.
 

@@ -29,8 +29,8 @@ test("runtime secrets are encrypted at rest and never returned to the client",as
  const {env,values}=vaultEnv();
  const secret="re_test_sensitive_value_123";
  const encryptionKey=btoa("12345678901234567890123456789012");
- const values={RESEND_API_KEY:secret,AUTH_EMAIL_FROM:"AutoBot <auth@example.com>",GITHUB_AUTH_CLIENT_ID:"github-client",GITHUB_AUTH_CLIENT_SECRET:"github-secret",TOKEN_ENCRYPTION_KEY:encryptionKey};
- const save=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/save",{method:"POST",headers:adminHeaders,body:JSON.stringify({values})}),env);
+ const configValues={RESEND_API_KEY:secret,AUTH_EMAIL_FROM:"AutoBot <auth@example.com>",GITHUB_AUTH_CLIENT_ID:"github-client",GITHUB_AUTH_CLIENT_SECRET:"github-secret",TOKEN_ENCRYPTION_KEY:encryptionKey};
+ const save=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/save",{method:"POST",headers:adminHeaders,body:JSON.stringify({values:configValues})}),env);
  assert.equal(save.status,200);
  const saved=await save.json();
  assert.deepEqual(saved.savedNames.sort(),["AUTH_EMAIL_FROM","GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","RESEND_API_KEY","TOKEN_ENCRYPTION_KEY"]);

@@ -69,8 +69,8 @@ jobs:
               if (!q.ok) throw new Error(`Queue Task failed: HTTP ${q.status}`);
               return t.id;
             };
-            const claim = async () => {
-              const r = await fetch(`${base}/internal/runner/claim`, { method: 'POST', headers: runnerHeaders, body: '{}' });
+            const claim = async taskId => {
+              const r = await fetch(`${base}/internal/runner/claim`, { method: 'POST', headers: runnerHeaders, body: JSON.stringify(taskId ? { taskId } : {}) });
               if (!r.ok) throw new Error(`Claim failed: HTTP ${r.status}`);
               return r.json();
             };
@@ -78,9 +78,9 @@ jobs:
               fetch(`${base}/internal/runner/complete`, { method: 'POST', headers: runnerHeaders, body: JSON.stringify({ id, leaseToken, status, ...extra }) });
 
             const lifecycleId = await create(`Reliability lifecycle ${context.runId}`);
-            const firstClaim = await claim();
+            const firstClaim = await claim(lifecycleId);
             if (firstClaim.job?.id !== lifecycleId || !firstClaim.leaseToken) throw new Error('Claim did not return Task + lease token.');
-            const duplicate = await claim();
+            const duplicate = await claim(lifecycleId);
             if (duplicate.job) throw new Error('Sequential duplicate claim returned an already-running Task.');
             const heartbeat = await fetch(`${base}/internal/runner/heartbeat`, { method: 'POST', headers: runnerHeaders, body: JSON.stringify({ id: lifecycleId, leaseToken: firstClaim.leaseToken }) });
             if (!heartbeat.ok) throw new Error(`Valid heartbeat failed: HTTP ${heartbeat.status}`);
@@ -89,16 +89,16 @@ jobs:
             core.info('PASS: claim, duplicate claim guard, heartbeat and completion.');
 
             const retryId = await create(`Retry/backoff probe ${context.runId}`);
-            const retryFirst = await claim();
+            const retryFirst = await claim(retryId);
             if (retryFirst.job?.id !== retryId) throw new Error('Retry probe was not claimed.');
             const failed = await complete(retryId, retryFirst.leaseToken, 'failed', { error: 'Intentional staging retry probe.', errorCode: 'TEST_RETRY' });
             if (!failed.ok) throw new Error(`Failure completion failed: HTTP ${failed.status}`);
             const failedBody = await failed.json();
             if (failedBody.status !== 'queued' || !failedBody.next_retry_at) throw new Error('Failure did not schedule a delayed retry.');
-            const tooSoon = await claim();
+            const tooSoon = await claim(retryId);
             if (tooSoon.job) throw new Error('Backoff was bypassed; retry was claimable too early.');
             await new Promise(resolve => setTimeout(resolve, 6000));
-            const retrySecond = await claim();
+            const retrySecond = await claim(retryId);
             if (retrySecond.job?.id !== retryId || retrySecond.job.attempt_count !== 2) throw new Error('Task did not become claimable after backoff.');
             const staleCompletion = await complete(retryId, retryFirst.leaseToken, 'succeeded', { output: 'stale runner must be rejected' });
             if (staleCompletion.status !== 409) throw new Error(`Stale lease expected 409, got ${staleCompletion.status}`);
@@ -107,13 +107,13 @@ jobs:
             core.info('PASS: bounded retry, backoff and stale-token fencing.');
 
             const timeoutId = await create(`Lease expiry/reaper probe ${context.runId}`);
-            const expiredClaim = await claim();
+            const expiredClaim = await claim(timeoutId);
             if (expiredClaim.job?.id !== timeoutId) throw new Error('Lease expiry probe was not claimed.');
             await new Promise(resolve => setTimeout(resolve, 32000));
-            const sweepClaim = await claim();
+            const sweepClaim = await claim(timeoutId);
             if (sweepClaim.job) throw new Error('Expired Task should be scheduled for backoff before reclaim.');
             await new Promise(resolve => setTimeout(resolve, 6000));
-            const reclaimed = await claim();
+            const reclaimed = await claim(timeoutId);
             if (reclaimed.job?.id !== timeoutId || reclaimed.job.attempt_count !== 2) throw new Error('Reaper did not requeue expired lease for retry.');
             const expiredToken = await complete(timeoutId, expiredClaim.leaseToken, 'succeeded', { output: 'expired runner must be rejected' });
             if (expiredToken.status !== 409) throw new Error(`Expired lease completion expected 409, got ${expiredToken.status}`);

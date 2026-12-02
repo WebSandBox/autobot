@@ -56,7 +56,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 </main>
 <script>
 (()=> {
- const API='https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev';
+ const API='';
  const $=id=>document.getElementById(id);let mode='login',busy=false;
  const message=(text,ok=false)=>{$('message').textContent=text;$('message').className='msg'+(ok?' ok':'')};
  function setMode(next){mode=next;$('loginTab').setAttribute('aria-selected',String(mode==='login'));$('registerTab').setAttribute('aria-selected',String(mode==='register'));$('heading').textContent=mode==='register'?'Create your AutoBot account':'Log in to AutoBot';$('subtitle').textContent=mode==='register'?'Register with your Gmail address and create an AutoBot password.':'Your developer workspace, secured by your AutoBot account.';$('password').autocomplete=mode==='register'?'new-password':'current-password';$('confirmWrap').hidden=mode!=='register';$('forgotRow').hidden=mode!=='login';$('submit').textContent=mode==='register'?'CREATE ACCOUNT':'LOG IN WITH EMAIL';message('')}

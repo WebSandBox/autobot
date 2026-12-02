@@ -141,3 +141,14 @@ test("service bearer token retains its configured workspace scope",async()=>{
  assert.equal(r.status,200);
  assert.deepEqual(observed,["test-workspace"]);
 });
+
+
+test("browser-authenticated OAuth mutations require the session CSRF token",async()=>{
+ const db={prepare(){return {bind(){return {
+  first:async()=>({id:"session-1",user_id:"user-123",csrf_token:"csrf-valid",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null})
+ };}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/oauth/github/start",{method:"POST",headers:{cookie:"autobot_session=browser-token"}}),configured);
+ assert.equal(r.status,403);
+ assert.match((await r.json()).error,/CSRF/);
+});

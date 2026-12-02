@@ -12,6 +12,7 @@ const rand = n => crypto.getRandomValues(new Uint8Array(n));
 const digest = async x => b64(await crypto.subtle.digest("SHA-256",enc(x)));
 const stamp = () => new Date().toISOString();
 const RUNTIME_CONFIG_KEYS = new Set(["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","DASHBOARD_ORIGIN","WORKER_ORIGIN"]);
+const DEFAULT_DASHBOARD_ORIGIN="https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
 async function runtimeVaultKey(env) {
   if(!env.AUTOBOT_API_TOKEN)throw Error("Runtime vault root key is unavailable");
   const material=await crypto.subtle.importKey("raw",enc(env.AUTOBOT_API_TOKEN),"HKDF",false,["deriveKey"]);
@@ -50,9 +51,9 @@ async function saveRuntimeValues(env,values) {
   }
   return saved;
 }
-function validAdminOrigin(req) {
+function validAdminOrigin(req,env) {
   const origin=req.headers.get("origin");
-  return !origin||origin==="https://ask.autobot.ai"||/^https:\/\/[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin);
+  return !origin||origin===(env.DASHBOARD_ORIGIN||DEFAULT_DASHBOARD_ORIGIN)||origin==="https://ask.autobot.ai";
 }
 
 const ADMIN_SESSION_COOKIE="autobot_admin_session";
@@ -76,7 +77,7 @@ async function getAdminSession(req,env) {
   return {id:row.id,token,expires};
 }
 async function adminAuthorized(req,env) {
-  if(!validAdminOrigin(req))return {ok:false};
+  if(!validAdminOrigin(req,env))return {ok:false};
   if(authorized(req,env))return {ok:true};
   const session=await getAdminSession(req,env);
   return session?{ok:true,session}:{ok:false};
@@ -145,7 +146,7 @@ async function finishOAuth(req,env,p) {
     ON CONFLICT(workspace_id,provider,provider_user_id) DO UPDATE SET provider_username=excluded.provider_username,scopes=excluded.scopes,access_token_ciphertext=excluded.access_token_ciphertext,access_token_iv=excluded.access_token_iv,refresh_token_ciphertext=excluded.refresh_token_ciphertext,refresh_token_iv=excluded.refresh_token_iv,token_expires_at=excluded.token_expires_at,updated_at=excluded.updated_at,revoked_at=NULL`)
     .bind(id,s.workspace_id,p,providerId,username,td.scope||"",access.ciphertext,access.iv,refresh?.ciphertext||null,refresh?.iv||null,expires,stamp(),stamp()).run();
   const saved=await env.DB.prepare("SELECT id FROM provider_connections WHERE workspace_id=? AND provider=? AND provider_user_id=?").bind(s.workspace_id,p,providerId).first();
-  return Response.redirect(`${env.DASHBOARD_ORIGIN||"https://e2ad2273.autobot-staging-preview.pages.dev"}/#repositories?connected=${encodeURIComponent(saved.id)}`,302);
+  return Response.redirect(`${(await getRuntimeValue(env,"DASHBOARD_ORIGIN"))||DEFAULT_DASHBOARD_ORIGIN}/#repositories?connected=${encodeURIComponent(saved.id)}`,302);
 }
 async function conn(env,id,workspaceId) {
   return env.DB.prepare("SELECT * FROM provider_connections WHERE id=? AND workspace_id=? AND revoked_at IS NULL").bind(id,workspaceId).first();
@@ -159,14 +160,13 @@ const sessionCookie = (value,maxAge=604800,shareDomain=false) => `autobot_sessio
 const sharesAutoBotCookie = req => ["oauth.autobot.ai","ask.autobot.ai"].includes((req.headers.get("x-forwarded-host")||new URL(req.url).hostname).split(":")[0]);
 async function authStart(req,env,p) {
   if(!P[p])return err("Unsupported provider",404);
-  const configuredDashboard=await getRuntimeValue(env,"DASHBOARD_ORIGIN");
-  const returnOrigin=new URL(req.url).searchParams.get("return_to")||configuredDashboard||"";
+  const configuredDashboard=(await getRuntimeValue(env,"DASHBOARD_ORIGIN"))||DEFAULT_DASHBOARD_ORIGIN;
+  const returnOrigin=new URL(req.url).searchParams.get("return_to")||configuredDashboard;
   let safeOrigin="";
   try {
     const candidate=new URL(returnOrigin);
-    const configuredHost=new URL(configuredDashboard||"https://invalid.example").hostname;
-    const allowedHost=candidate.hostname===configuredHost || candidate.hostname==="ask.autobot.ai" || /^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(candidate.hostname);
-    if(candidate.protocol==="https:" && allowedHost)safeOrigin=candidate.origin;
+    const allowedOrigin=candidate.origin===new URL(configuredDashboard).origin || candidate.origin==="https://ask.autobot.ai";
+    if(candidate.protocol==="https:" && allowedOrigin)safeOrigin=candidate.origin;
   } catch {}
   if(!safeOrigin)return err("A valid AutoBot staging return origin is required",400);
   const client=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID");
@@ -241,10 +241,10 @@ async function getSession(req,env) {
 async function authenticated(req,env) { return Boolean(await getSession(req,env)); }
 
 async function authReturnOrigin(req,env) {
-  const fallback=(await getRuntimeValue(env,"DASHBOARD_ORIGIN"))||"https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
+  const fallback=(await getRuntimeValue(env,"DASHBOARD_ORIGIN"))||DEFAULT_DASHBOARD_ORIGIN;
   try {
     const origin=new URL(req.headers.get("origin")||fallback);
-    const allowed=origin.protocol==="https:"&&(origin.hostname===new URL(fallback).hostname||origin.hostname==="ask.autobot.ai"||/^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin.hostname));
+    const allowed=origin.protocol==="https:"&&(origin.origin===new URL(fallback).origin||origin.origin==="https://ask.autobot.ai");
     return allowed?origin.origin:new URL(fallback).origin;
   } catch { return new URL(fallback).origin; }
 }
@@ -328,7 +328,7 @@ async function route(req,env) {
     return new Response(JSON.stringify({loggedOut:true}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":sessionCookie("",0,sharesAutoBotCookie(req))}});
   }
   if(path==="/api/v1/admin/runtime-secrets/session"&&method==="POST") {
-    if(!validAdminOrigin(req)||!authorized(req,env))return err("Unauthorized",401);
+    if(!validAdminOrigin(req,env)||!authorized(req,env))return err("Unauthorized",401);
     if(!env.DB)return err("Runtime configuration database unavailable",503);
     try {
       const token=await createAdminSession(env);
@@ -336,7 +336,7 @@ async function route(req,env) {
     } catch { return err("Unable to create administrator session",503); }
   }
   if(path==="/api/v1/admin/runtime-secrets/logout"&&method==="POST") {
-    if(!validAdminOrigin(req))return err("Unauthorized",401);
+    if(!validAdminOrigin(req,env))return err("Unauthorized",401);
     const token=cookieValue(req,ADMIN_SESSION_COOKIE);
     if(token&&env.DB)await env.DB.prepare("DELETE FROM autobot_admin_sessions WHERE token_hash=?").bind(await digest(token)).run();
     return new Response(JSON.stringify({loggedOut:true}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":adminSessionCookie("",0)}});
@@ -432,7 +432,7 @@ async function route(req,env) {
   return err("Not found",404);
 }
 export default { async fetch(req,env) {
-  const origin=req.headers.get("origin")||"", allowed=origin===(env.DASHBOARD_ORIGIN||"https://e2ad2273.autobot-staging-preview.pages.dev")||/^https:\/\/[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin);
+  const origin=req.headers.get("origin")||"", allowed=origin===(env.DASHBOARD_ORIGIN||DEFAULT_DASHBOARD_ORIGIN)||origin==="https://ask.autobot.ai";
   const headers=new Headers();
   if(allowed){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-methods","GET,POST,DELETE,OPTIONS");headers.set("access-control-allow-headers","authorization,content-type,x-csrf-token");headers.set("access-control-allow-credentials","true");headers.set("vary","Origin");}
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers});

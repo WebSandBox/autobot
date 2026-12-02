@@ -66,7 +66,7 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
  $('loginTab').addEventListener('click',()=>setMode('login'));$('registerTab').addEventListener('click',()=>setMode('register'));
  document.querySelectorAll('[data-provider]').forEach(button=>button.addEventListener('click',()=>{const provider=button.dataset.provider;button.disabled=true;message('Connecting securely to '+(provider==='github'?'GitHub':'GitLab')+'…');location.assign(API+'/auth/'+provider+'/start?mode='+mode+'&return_to='+encodeURIComponent(location.origin))}));
  fetch(API+'/api/v1/auth/session',{credentials:'include',cache:'no-store'}).then(r=>{if(r.ok)location.replace('../')}).catch(()=>{});
- const params=new URLSearchParams(location.search);if(params.has('error'))message('Sign-in could not be completed. Please try again.');
+ const params=new URLSearchParams(location.search);if(params.has('error')){const code=params.get('error');const messages={github_not_configured:'GitHub Login chưa được cấu hình trên staging. Cần thêm GitHub OAuth Client ID, Client Secret và TOKEN_ENCRYPTION_KEY trong Cloudflare.',gitlab_not_configured:'GitLab Login chưa được cấu hình trên staging. Cần thêm GitLab OAuth Client ID, Client Secret và TOKEN_ENCRYPTION_KEY trong Cloudflare.',auth_database_unavailable:'Dịch vụ xác thực staging đang tạm thời không khả dụng.'};message(messages[code]||'Đăng nhập chưa hoàn tất. Vui lòng thử lại.');}
 })();
 </script>
 </body>

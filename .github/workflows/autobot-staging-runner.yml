@@ -1,0 +1,100 @@
+name: AutoBot Staging Runner
+
+on:
+  push:
+    branches:
+      - feat/autobot-staging-dashboard
+    paths:
+      - index.html
+      - .github/workflows/autobot-staging-runner.yml
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: autobot-staging-runner
+  cancel-in-progress: false
+
+jobs:
+  validate-and-claim:
+    name: Validate dashboard and claim staging task
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout staging branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check inline JavaScript syntax
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const os = require('node:os');
+          const path = require('node:path');
+          const { spawnSync } = require('node:child_process');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)]
+            .map(match => match[1])
+            .filter(source => source.trim());
+          if (!scripts.length) throw new Error('No inline JavaScript found in index.html');
+          for (let i = 0; i < scripts.length; i++) {
+            const file = path.join(os.tmpdir(), `autobot-inline-${i + 1}.js`);
+            fs.writeFileSync(file, scripts[i]);
+            const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
+            if (result.status !== 0) {
+              process.stderr.write(result.stderr || result.stdout);
+              process.exit(result.status || 1);
+            }
+          }
+          console.log(`JavaScript syntax OK: ${scripts.length} inline script(s)`);
+          NODE
+
+      - name: Authenticate with GitHub OIDC and claim one staging task
+        uses: actions/github-script@v7
+        env:
+          AUTOBOT_STAGING_URL: https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev
+        with:
+          script: |
+            const base = process.env.AUTOBOT_STAGING_URL;
+            const token = await core.getIDToken('websandbox-autobot-staging');
+            const headers = {
+              authorization: `Bearer ${token}`,
+              'content-type': 'application/json',
+              'x-runner-id': `github-actions-${context.runId}`
+            };
+            const claimResponse = await fetch(`${base}/internal/runner/claim`, {
+              method: 'POST',
+              headers,
+              body: '{}'
+            });
+            const claimText = await claimResponse.text();
+            if (!claimResponse.ok) {
+              throw new Error(`Staging OIDC claim failed: HTTP ${claimResponse.status} ${claimText}`);
+            }
+            const claim = JSON.parse(claimText);
+            if (!claim.job) {
+              core.setOutput('claimed', 'false');
+              core.info('OIDC accepted; staging queue is empty.');
+              return;
+            }
+            const completion = await fetch(`${base}/internal/runner/complete`, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                id: claim.job.id,
+                status: 'succeeded',
+                output: 'Staging validation runner completed the fixed repository checks. Prompt content was not executed.'
+              })
+            });
+            const completionText = await completion.text();
+            if (!completion.ok) {
+              throw new Error(`Staging task completion failed: HTTP ${completion.status} ${completionText}`);
+            }
+            core.setOutput('claimed', 'true');
+            core.info(`Completed staging validation task ${claim.job.id}`);

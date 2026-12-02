@@ -52,7 +52,7 @@ async function saveRuntimeValues(env,values) {
 }
 function validAdminOrigin(req) {
   const origin=req.headers.get("origin");
-  return !origin||/^https:\/\/[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin);
+  return !origin||origin==="https://ask.autobot.ai"||/^https:\/\/[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin);
 }
 
 const ADMIN_SESSION_COOKIE="autobot_admin_session";
@@ -244,7 +244,7 @@ async function authReturnOrigin(req,env) {
   const fallback=(await getRuntimeValue(env,"DASHBOARD_ORIGIN"))||"https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
   try {
     const origin=new URL(req.headers.get("origin")||fallback);
-    const allowed=origin.protocol==="https:"&&(origin.hostname===new URL(fallback).hostname||/^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin.hostname));
+    const allowed=origin.protocol==="https:"&&(origin.hostname===new URL(fallback).hostname||origin.hostname==="ask.autobot.ai"||/^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin.hostname));
     return allowed?origin.origin:new URL(fallback).origin;
   } catch { return new URL(fallback).origin; }
 }

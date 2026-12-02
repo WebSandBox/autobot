@@ -61,12 +61,14 @@ jobs:
             body: JSON.stringify({ email: 'missing-user@example.invalid', password: 'Wrong-Preview-Password-123' })
           });
           await expectStatus('POST invalid login credentials', login, 401);
-          const registrationEmail = 'autobot-cpu-probe-' + process.env.GITHUB_RUN_ID + '@example.invalid';
+          // Reuse one isolated Preview-only account so repeated smoke runs do not
+          // create an unbounded number of synthetic users in D1.
+          const registrationEmail = 'autobot-preview-smoke@example.invalid';
           const registrationPassword = 'Preview-Regression-Password-2026!';
           const probe = await request('/api/v1/auth/register', { method: 'POST', headers, body: JSON.stringify({ email: registrationEmail, password: registrationPassword }) });
           const probeBody = await probe.json();
-          console.log('VALID_REGISTRATION_PROBE', JSON.stringify({ status: probe.status, body: probeBody }));
-          assert.equal(probe.status, 201, JSON.stringify(probeBody));
+          assert.ok([201, 409].includes(probe.status), JSON.stringify(probeBody));
+          console.log('PASS Preview smoke account is ready:', probe.status);
           const authenticatedLogin = await request('/api/v1/auth/login', { method: 'POST', headers, body: JSON.stringify({ email: registrationEmail, password: registrationPassword }) });
           await expectStatus('POST correct password without email verification', authenticatedLogin, 200);
 

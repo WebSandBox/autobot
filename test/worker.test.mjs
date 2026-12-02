@@ -101,3 +101,41 @@ test("password registration and login work without an email provider",async()=>{
  assert.equal(sessionBody.authenticated,true);
  assert.equal(sessionBody.user.email,email);
 });
+
+
+test("browser sessions are scoped to the authenticated user's workspace",async()=>{
+ const token="browser-session-token";
+ const observed=[];
+ const db={prepare(sql){return {bind(...args){return {
+  first:async()=>({id:"session-1",user_id:"user-123",csrf_token:"csrf",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null}),
+  all:async()=>{observed.push({sql,args});return {results:[]};}
+ };}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/connections",{headers:{cookie:"autobot_session="+token}}),configured);
+ assert.equal(r.status,200);
+ assert.equal(observed.length,1);
+ assert.equal(observed[0].args[0],"user:user-123");
+});
+
+test("different browser users cannot share a repository workspace",async()=>{
+ const observed=[];
+ const db={prepare(sql){return {bind(...args){return {
+  first:async()=>({id:"session-1",user_id:args[0]==="user-a-hash"?"user-a":"user-b",csrf_token:"csrf",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null}),
+  all:async()=>{observed.push(args[0]);return {results:[]};}
+ };}}}};
+ const configured={...env,DB:db};
+ for(const user of ["user-a","user-b"]){
+  const r=await worker.fetch(new Request("https://worker.test/api/v1/connections",{headers:{cookie:"autobot_session="+user}}),configured);
+  assert.equal(r.status,200);
+ }
+ assert.deepEqual(observed,["user:user-a","user:user-b"]);
+});
+
+test("service bearer token retains its configured workspace scope",async()=>{
+ const observed=[];
+ const db={prepare(){return {bind(...args){return {all:async()=>{observed.push(args[0]);return {results:[]};}};}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/connections",{headers:{authorization:"Bearer test-token"}}),configured);
+ assert.equal(r.status,200);
+ assert.deepEqual(observed,["test-workspace"]);
+});

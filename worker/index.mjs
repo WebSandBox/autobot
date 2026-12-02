@@ -11,11 +11,53 @@ const un64 = x => Uint8Array.from(atob(x.replace(/-/g,"+").replace(/_/g,"/")+"==
 const rand = n => crypto.getRandomValues(new Uint8Array(n));
 const digest = async x => b64(await crypto.subtle.digest("SHA-256",enc(x)));
 const stamp = () => new Date().toISOString();
+const RUNTIME_CONFIG_KEYS = new Set(["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","RESEND_API_KEY","AUTH_EMAIL_FROM","DASHBOARD_ORIGIN","WORKER_ORIGIN"]);
+async function runtimeVaultKey(env) {
+  if(!env.AUTOBOT_API_TOKEN)throw Error("Runtime vault root key is unavailable");
+  const material=await crypto.subtle.importKey("raw",enc(env.AUTOBOT_API_TOKEN),"HKDF",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:enc("autobot-runtime-vault-v1"),info:enc("autobot-runtime-config-aes-gcm")},material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function encryptRuntimeValue(env,value) {
+  const iv=rand(12),ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv},await runtimeVaultKey(env),enc(value));
+  return {iv:b64(iv),ciphertext:b64(ciphertext)};
+}
+async function decryptRuntimeValue(env,row) {
+  const plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv:un64(row.iv)},await runtimeVaultKey(env),un64(row.ciphertext));
+  return dec(plaintext);
+}
+async function getRuntimeValue(env,name) {
+  if(!RUNTIME_CONFIG_KEYS.has(name))return env[name]||"";
+  if(env.DB) {
+    try {
+      const row=await env.DB.prepare("SELECT ciphertext,iv FROM autobot_runtime_secrets WHERE name=?").bind(name).first();
+      if(row)return await decryptRuntimeValue(env,row);
+    } catch {}
+  }
+  return env[name]||"";
+}
+async function saveRuntimeValues(env,values) {
+  if(!env.DB)throw Error("Runtime configuration database unavailable");
+  const saved=[];
+  for(const [name,value] of Object.entries(values)) {
+    if(!RUNTIME_CONFIG_KEYS.has(name)||typeof value!=="string"||!value.trim()||value.length>8192)throw Error("Invalid runtime configuration field");
+    const encrypted=await encryptRuntimeValue(env,value.trim());
+    await env.DB.prepare("INSERT INTO autobot_runtime_secrets (name,ciphertext,iv,updated_at) VALUES (?,?,?,?) ON CONFLICT(name) DO UPDATE SET ciphertext=excluded.ciphertext,iv=excluded.iv,updated_at=excluded.updated_at")
+      .bind(name,encrypted.ciphertext,encrypted.iv,stamp()).run();
+    saved.push(name);
+  }
+  return saved;
+}
+function validAdminOrigin(req) {
+  const origin=req.headers.get("origin");
+  return !origin||/^https:\/\/[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin);
+}
+
 const ws = env => env.AUTOBOT_WORKSPACE_ID || "staging-default";
 const callback = (p,env) => `${env.WORKER_ORIGIN || "https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev"}/oauth/${p}/callback`;
 async function aesKey(env) {
-  if (!env.TOKEN_ENCRYPTION_KEY) throw Error("Encryption key missing");
-  const raw = Uint8Array.from(atob(env.TOKEN_ENCRYPTION_KEY),c=>c.charCodeAt(0));
+  const configured=await getRuntimeValue(env,"TOKEN_ENCRYPTION_KEY");
+  if(!configured)throw Error("Encryption key missing");
+  const raw = Uint8Array.from(atob(configured),c=>c.charCodeAt(0));
   if(raw.length!==32) throw Error("Encryption key must be 32 bytes");
   return crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"]);
 }
@@ -90,8 +132,10 @@ async function authStart(req,env,p) {
   let safeOrigin="";
   try{const candidate=new URL(returnOrigin);if(candidate.protocol==="https:"&&(candidate.hostname===new URL(env.DASHBOARD_ORIGIN||"https://invalid.example").hostname||/^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(candidate.hostname)))safeOrigin=candidate.origin;}catch{}
   if(!safeOrigin)return err("A valid AutoBot staging return origin is required",400);
-  const client=env[p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID"];
-  if(!client||!env[p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET"]||!env.TOKEN_ENCRYPTION_KEY)
+  const client=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID");
+  const clientSecret=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET");
+  const encryptionKey=await getRuntimeValue(env,"TOKEN_ENCRYPTION_KEY");
+  if(!client||!clientSecret||!encryptionKey)
     return Response.redirect(safeOrigin+"/login/?error="+p+"_not_configured",302);
   if(!env.DB)return Response.redirect(safeOrigin+"/login/?error=auth_database_unavailable",302);
   const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
@@ -113,7 +157,8 @@ async function authCallback(req,env,p) {
   if(!row||row.expires_at<=stamp())return new Response("Invalid or expired OAuth state.",{status:400});
   const consumed=await env.DB.prepare("UPDATE auth_oauth_states SET consumed_at=? WHERE id=? AND consumed_at IS NULL").bind(stamp(),row.id).run();
   if(!consumed.meta?.changes)return new Response("OAuth state has already been used.",{status:409});
-  const clientId=env[p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID"],secret=env[p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET"];
+  const clientId=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID");
+  const secret=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET");
   if(!clientId||!secret)return new Response("OAuth credentials are not configured.",{status:503});
   const verifier=await decrypt(row.verifier_ciphertext,row.verifier_iv,env);
   const form=new URLSearchParams({client_id:clientId,client_secret:secret,code,redirect_uri:row.redirect_uri,code_verifier:verifier,grant_type:"authorization_code"});
@@ -172,8 +217,9 @@ const passwordHash = async (password,salt) => {
 const passwordRecord = async password => {const salt=b64(rand(16));return {salt,hash:await passwordHash(password,salt)};};
 const safeEqual = (a,b) => {if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;};
 async function sendAuthEmail(env,to,subject,html) {
-  if(!env.RESEND_API_KEY||!env.AUTH_EMAIL_FROM)throw Error("Email delivery is not configured");
-  const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from:env.AUTH_EMAIL_FROM,to:[to],subject,html})});
+  const apiKey=await getRuntimeValue(env,"RESEND_API_KEY"),from=await getRuntimeValue(env,"AUTH_EMAIL_FROM");
+  if(!apiKey||!from)throw Error("Email delivery is not configured");
+  const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+apiKey,"content-type":"application/json"},body:JSON.stringify({from,to:[to],subject,html})});
   if(!response.ok)throw Error("Email delivery failed");
 }
 async function issueEmailToken(env,userId,email,type,returnOrigin) {
@@ -286,6 +332,25 @@ async function route(req,env) {
     if(req.headers.get("x-csrf-token")!==s.csrf_token)return err("CSRF validation failed",403);
     await env.DB.prepare("UPDATE auth_user_sessions SET revoked_at=? WHERE id=?").bind(stamp(),s.id).run();
     return new Response(JSON.stringify({loggedOut:true}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":sessionCookie("",0)}});
+  }
+  if(path==="/api/v1/admin/runtime-secrets/status"&&method==="GET") {
+    if(!authorized(req,env)||!validAdminOrigin(req))return err("Unauthorized",401);
+    if(!env.DB)return err("Runtime configuration database unavailable",503);
+    try {
+      const rows=await env.DB.prepare("SELECT name,updated_at FROM autobot_runtime_secrets ORDER BY name").all();
+      return json({configured:(rows.results||[]).map(row=>({name:row.name,updatedAt:row.updated_at}))});
+    } catch { return err("Runtime configuration storage is not initialized",503); }
+  }
+  if(path==="/api/v1/admin/runtime-secrets/save"&&method==="POST") {
+    if(!authorized(req,env)||!validAdminOrigin(req))return err("Unauthorized",401);
+    try {
+      const body=await req.json(),values=body?.values;
+      if(!values||typeof values!=="object"||Array.isArray(values)||!Object.keys(values).length)return err("Provide at least one configuration value");
+      const saved=await saveRuntimeValues(env,values);
+      return json({saved:true,configured:(await env.DB.prepare("SELECT name,updated_at FROM autobot_runtime_secrets ORDER BY name").all()).results||[],savedNames:saved});
+    } catch(error) {
+      return err(error.message==="Runtime configuration database unavailable"?error.message:"Unable to save runtime configuration",503);
+    }
   }
   if(!authorized(req,env)&&!(await authenticated(req,env)))return err("Unauthorized",401);
   const start=path.match(/^\/api\/v1\/oauth\/(github|gitlab)\/start$/);

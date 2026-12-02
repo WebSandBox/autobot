@@ -97,7 +97,7 @@ jobs:
             if (failedBody.status !== 'queued' || !failedBody.next_retry_at) throw new Error('Failure did not schedule a delayed retry.');
             const tooSoon = await claim(retryId);
             if (tooSoon.job) throw new Error('Backoff was bypassed; retry was claimable too early.');
-            await new Promise(resolve => setTimeout(resolve, 6000));
+            await new Promise(resolve => setTimeout(resolve, 7000));
             const retrySecond = await claim(retryId);
             if (retrySecond.job?.id !== retryId || retrySecond.job.attempt_count !== 2) throw new Error('Task did not become claimable after backoff.');
             const staleCompletion = await complete(retryId, retryFirst.leaseToken, 'succeeded', { output: 'stale runner must be rejected' });
@@ -106,13 +106,23 @@ jobs:
             if (!retryDone.ok) throw new Error('Second attempt completion failed.');
             core.info('PASS: bounded retry, backoff and stale-token fencing.');
 
+            const permanentId = await create(`Permanent failure probe ${context.runId}`);
+            const permanentClaim = await claim(permanentId);
+            if (permanentClaim.job?.id !== permanentId) throw new Error('Permanent failure probe was not claimed.');
+            const permanentFail = await complete(permanentId, permanentClaim.leaseToken, 'failed', { error: 'Invalid credential probe.', errorCode: 'AUTH_INVALID' });
+            if (!permanentFail.ok) throw new Error(`Permanent failure completion failed: HTTP ${permanentFail.status}`);
+            const permanentBody = await permanentFail.json();
+            if (permanentBody.status !== 'failed' || permanentBody.next_retry_at !== null) throw new Error('Permanent error class should not be retried.');
+            if ((await claim(permanentId)).job) throw new Error('Non-retryable Task became claimable again.');
+            core.info('PASS: permanent auth/configuration failures bypass retry.');
+
             const timeoutId = await create(`Lease expiry/reaper probe ${context.runId}`);
             const expiredClaim = await claim(timeoutId);
             if (expiredClaim.job?.id !== timeoutId) throw new Error('Lease expiry probe was not claimed.');
             await new Promise(resolve => setTimeout(resolve, 32000));
             const sweepClaim = await claim(timeoutId);
             if (sweepClaim.job) throw new Error('Expired Task should be scheduled for backoff before reclaim.');
-            await new Promise(resolve => setTimeout(resolve, 6000));
+            await new Promise(resolve => setTimeout(resolve, 7000));
             const reclaimed = await claim(timeoutId);
             if (reclaimed.job?.id !== timeoutId || reclaimed.job.attempt_count !== 2) throw new Error('Reaper did not requeue expired lease for retry.');
             const expiredToken = await complete(timeoutId, expiredClaim.leaseToken, 'succeeded', { output: 'expired runner must be rejected' });
@@ -121,7 +131,7 @@ jobs:
             if (!final.ok) throw new Error('Reclaimed Task completion failed.');
             core.info('PASS: lease expiry, reaper reclamation and expired-token fencing.');
 
-            for (const id of [lifecycleId, retryId, timeoutId]) {
+            for (const id of [lifecycleId, retryId, permanentId, timeoutId]) {
               const r = await fetch(`${base}/api/v1/tasks/${id}`, { headers: apiHeaders });
               const body = await r.json();
               if (!r.ok || body.task?.status !== 'succeeded') throw new Error(`Task ${id} final state was not succeeded.`);

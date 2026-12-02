@@ -31,3 +31,15 @@ test("email login requires the D1 auth database",async()=>{
  const r=await worker.fetch(new Request("https://worker.test/api/v1/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"dev@gmail.com",password:"correct horse battery"})}),env);
  assert.equal(r.status,503);
 });
+
+test("GitHub identity OAuth callback stays on the Pages origin for first-party cookies",async()=>{
+ const db={prepare(){return {bind(){return {run:async()=>({meta:{changes:1}})}}}}};
+ const key=btoa("12345678901234567890123456789012");
+ const configured={...env,DB:db,GITHUB_AUTH_CLIENT_ID:"test-client-id",GITHUB_AUTH_CLIENT_SECRET:"test-client-secret",TOKEN_ENCRYPTION_KEY:key};
+ const origin="https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
+ const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to="+encodeURIComponent(origin),{headers:{origin}}),configured);
+ assert.equal(r.status,302);
+ const target=new URL(r.headers.get("location"));
+ assert.equal(target.searchParams.get("redirect_uri"),origin+"/auth/github/callback");
+ assert.match(r.headers.get("set-cookie"),/Path=\\/auth\\/github\\/callback/);
+});

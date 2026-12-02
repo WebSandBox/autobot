@@ -1,9 +1,14 @@
 {
-  "name": "demo-repo",
-  "version": "0.2.0",
-  "description": "A sample package.json",
-  "dependencies": {
-    "@primer/css": "17.0.1"
+  "name": "websandbox-autobot",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check worker/index.mjs && node --test"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "license": "MIT"
 }

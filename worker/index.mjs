@@ -297,13 +297,14 @@ async function authRegister(req,env) {
   if(password.length<12||password.length>128)return err("Password must be 12–128 characters");
   const existing=await env.DB.prepare("SELECT id,email_verified_at FROM auth_users WHERE email=?").bind(email).first();
   if(existing?.email_verified_at)return err("An account already exists for this email",409);
-  const record=await passwordRecord(password,env),now=stamp(),userId=existing?.id||crypto.randomUUID();
   if(existing) {
-    await env.DB.prepare("UPDATE auth_users SET password_hash=?,password_salt=?,updated_at=? WHERE id=?").bind(record.hash,record.salt,now,userId).run();
-  } else {
-    await env.DB.prepare("INSERT INTO auth_users (id,email,display_name,avatar_url,password_hash,password_salt,email_verified_at,created_at,updated_at) VALUES (?,?,?,NULL,?,?,NULL,?,?)")
-      .bind(userId,email,email.split("@")[0],record.hash,record.salt,now,now).run();
+    try { await issueEmailToken(env,existing.id,email,"verify",await authReturnOrigin(req,env)); }
+    catch(_) { return err("Account is pending verification but email delivery failed. Configure email delivery and request a new verification link.",503); }
+    return json({registered:false,verificationRequired:true,message:"This account is awaiting email verification. A new link has been sent."},202);
   }
+  const record=await passwordRecord(password,env),now=stamp(),userId=crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO auth_users (id,email,display_name,avatar_url,password_hash,password_salt,email_verified_at,created_at,updated_at) VALUES (?,?,?,NULL,?,?,NULL,?,?)")
+    .bind(userId,email,email.split("@")[0],record.hash,record.salt,now,now).run();
   try { await issueEmailToken(env,userId,email,"verify",await authReturnOrigin(req,env)); }
   catch(_) { return err("Account saved but verification email could not be sent. Configure email delivery and request a new verification link.",503); }
   return json({registered:true,verificationRequired:true,message:"Check your email for the verification link."},201);

@@ -58,6 +58,8 @@ jobs:
             if (healthBody.reliability !== 'lease-heartbeat-retry-v2') throw new Error('Staging Worker is not running reliability v2.');
 
             const oidc = await core.getIDToken('websandbox-autobot-staging');
+            const oidcClaims = JSON.parse(Buffer.from(oidc.split('.')[1], 'base64url').toString('utf8'));
+            core.info('OIDC claim diagnostics: ' + JSON.stringify({ iss: oidcClaims.iss, aud: oidcClaims.aud, repository: oidcClaims.repository, ref: oidcClaims.ref, workflow_ref: oidcClaims.workflow_ref, event_name: oidcClaims.event_name, exp: oidcClaims.exp, nbf: oidcClaims.nbf }));
             const runnerId = `github-actions-${context.runId}`;
             const runnerHeaders = { authorization: `Bearer ${oidc}`, 'content-type': 'application/json', 'x-runner-id': runnerId };
             const create = async title => {

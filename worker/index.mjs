@@ -91,9 +91,13 @@ async function authStart(req,env,p) {
   if(!env.DB)return err("D1 database is not configured",503);
   const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
   const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=`${env.WORKER_ORIGIN||new URL(req.url).origin}/auth/${p}/callback`;
+  const returnOrigin=new URL(req.url).searchParams.get("return_to")||env.DASHBOARD_ORIGIN||"";
+  let safeOrigin="";
+  try{const candidate=new URL(returnOrigin);if(candidate.protocol==="https:"&&(candidate.hostname===new URL(env.DASHBOARD_ORIGIN||"https://invalid.example").hostname||/^[a-z0-9-]+\\.autobot-staging-preview\\.pages\\.dev$/.test(candidate.hostname)))safeOrigin=candidate.origin;}catch{}
+  if(!safeOrigin)return err("A valid AutoBot staging return origin is required",400);
   const expires=new Date(Date.now()+600000).toISOString();
-  await env.DB.prepare("INSERT INTO auth_oauth_states (id,provider,state_hash,verifier_ciphertext,verifier_iv,redirect_uri,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?)")
-    .bind(id,p,await digest(state),v.ciphertext,v.iv,redirect,stamp(),expires).run();
+  await env.DB.prepare("INSERT INTO auth_oauth_states (id,provider,state_hash,verifier_ciphertext,verifier_iv,redirect_uri,return_origin,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
+    .bind(id,p,await digest(state),v.ciphertext,v.iv,redirect,safeOrigin,stamp(),expires).run();
   const u=new URL(P[p].authorize);
   const scopes=p==="github"?"read:user user:email":"read_user";
   Object.entries({client_id:client,redirect_uri:redirect,response_type:"code",scope:scopes,state,code_challenge:challenge,code_challenge_method:"S256"}).forEach(([k,val])=>u.searchParams.set(k,val));
@@ -134,8 +138,8 @@ async function authCallback(req,env,p) {
   const session=b64(rand(32)),csrf=b64(rand(24)),sessionHash=await digest(session),expires=new Date(Date.now()+7*86400000).toISOString();
   await env.DB.prepare("INSERT INTO auth_user_sessions (id,user_id,session_hash,csrf_token,created_at,expires_at,last_seen_at) VALUES (?,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(),userId,sessionHash,csrf,stamp(),expires,stamp()).run();
-  const dashboard=env.DASHBOARD_ORIGIN||"https://e2ad2273.autobot-staging-preview.pages.dev";
-  return new Response(null,{status:302,headers:{location:dashboard+"/autobot/","set-cookie":sessionCookie(session),"cache-control":"no-store","referrer-policy":"no-referrer"}});
+  const dashboard=row.return_origin||env.DASHBOARD_ORIGIN;
+  return new Response(null,{status:302,headers:{location:dashboard+"/","set-cookie":sessionCookie(session),"cache-control":"no-store","referrer-policy":"no-referrer"}});
 }
 async function getSession(req,env) {
   const raw=cookieValue(req,"autobot_session");if(!raw||!env.DB)return null;

@@ -114,6 +114,16 @@ textarea{background:#09111a;color:#d5e1ec;padding:15px;font-size:10px;line-heigh
 .settings-note{border-left:2px solid var(--cyan);padding:10px 12px;background:#0b1721;color:#9db3c8;font-size:10px;line-height:1.7}
 @media(max-width:650px){.settings-grid{grid-template-columns:1fr}.settings-card{padding:15px}}
 
+.repo-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.repo-form input,.repo-form select{width:100%;min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:10px;font:10px var(--mono);min-height:40px}
+.repo-connected-list{display:grid;gap:8px;margin-top:14px}
+.repo-connected{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);background:#0a121b}
+.repo-connected b{display:block;font:10px var(--mono);color:var(--cyan);overflow-wrap:anywhere}
+.repo-connected small,.repo-empty{font:10px var(--mono);color:var(--muted)}
+.repo-empty{padding:12px;border:1px dashed var(--line)}
+@media(max-width:650px){.repo-form{grid-template-columns:1fr}.repo-connected{align-items:flex-start;flex-direction:column}}
+
+
 </style>
 <!-- preview-build: premium-dashboard-2026-12-02 -->
 </head>
@@ -348,6 +358,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
  const agents=document.createElement('section');agents.className='route-page';agents.dataset.route='agents';
  const policy=document.createElement('section');policy.className='route-page';policy.dataset.route='policy';
  const settings=document.createElement('section');settings.className='route-page';settings.dataset.route='settings';
+ const repositories=document.createElement('section');repositories.className='route-page';repositories.dataset.route='repositories';
  const title=(name,desc)=>{const el=document.createElement('div');el.className='route-title';el.innerHTML='<div><div class="eyebrow">AUTOBOT / WORKSPACE</div><h1>'+name+'</h1></div><p>'+desc+'</p>';return el;};
  [by('.head'),by('.notice'),by('body > #none'),by('#approval-panel'),by('.stats')].filter(Boolean).forEach(el=>overview.append(el));
  const directPanels=direct.filter(el=>el.matches('section.panel'));
@@ -367,16 +378,21 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
  settings.append(title('System settings','Ngôn ngữ giao diện và lưu tùy chọn trên thiết bị.'));
  const settingsLayout=document.createElement('div');settingsLayout.className='settings-grid';
  settingsLayout.innerHTML='<section class="settings-card"><h2 id="settings-language-heading">LANGUAGE / NGÔN NGỮ</h2><p id="settings-language-description">Chọn ngôn ngữ hiển thị cho Dashboard. Bạn có thể đổi lại bất cứ lúc nào.</p><div class="setting-field"><label id="settings-language-label" for="ui-language">DISPLAY LANGUAGE</label><select id="ui-language"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option><option value="pt">Português</option><option value="hi">हिन्दी</option><option value="id">Bahasa Indonesia</option><option value="th">ไทย</option><option value="ru">Русский</option><option value="ar">العربية</option></select></div><div class="settings-actions"><button class="btn primary" id="save-settings">SAVE SETTINGS / LƯU CÀI ĐẶT</button><span class="settings-status" id="settings-save-status" aria-live="polite"></span></div></section><aside class="settings-card"><h2 id="settings-storage-heading">PREFERENCES STORAGE</h2><p id="settings-storage-description">Cài đặt được lưu cục bộ trong trình duyệt trên thiết bị này. Không gửi ngôn ngữ hoặc tùy chọn giao diện lên Worker.</p><div class="settings-note" id="settings-storage-note">Lưu ý: xóa dữ liệu trang web hoặc dùng trình duyệt khác có thể làm mất cài đặt đã lưu.</div></aside>';
- settings.append(settingsLayout);
 
- [overview,tasks,activity,agents,policy,settings].forEach(p=>root.append(p));
+ settings.append(settingsLayout);
+ const repoPanel=document.createElement('section');repoPanel.className='panel';repoPanel.style.cssText='margin-top:14px;padding:16px';
+ repoPanel.innerHTML='<div class="panelhead"><b>SOURCE CONTROL / REPOSITORIES</b><small>READ-ONLY CONNECTION</small></div><p class="hint" style="padding:10px 0 14px">Connect public repositories or use a short-lived personal access token for private repository metadata. Credentials stay in tab memory only and are never saved.</p><div class="repo-form"><div class="field"><label for="repo-provider" id="repo-provider-label">PROVIDER</label><select id="repo-provider"><option value="github">GitHub</option><option value="gitlab">GitLab</option></select></div><div class="field"><label for="repo-url" id="repo-url-label">REPOSITORY URL</label><input id="repo-url" type="url" placeholder="https://github.com/owner/repository" autocomplete="url"></div><div class="field"><label for="repo-branch" id="repo-branch-label">BRANCH (OPTIONAL)</label><input id="repo-branch" type="text" placeholder="default branch"></div><div class="field"><label for="repo-token" id="repo-token-label">ACCESS TOKEN (PRIVATE REPOS ONLY)</label><input id="repo-token" type="password" autocomplete="off" placeholder="Optional · memory only"></div></div><div class="settings-actions"><button class="btn primary" id="repo-connect">TEST & CONNECT REPOSITORY</button><span class="settings-status" id="repo-status" aria-live="polite">No repository connected.</span></div><div id="repo-connected-list" class="repo-connected-list"><div class="repo-empty">No connected repositories yet.</div></div><div class="settings-note" id="repo-scope" style="margin-top:14px">Current scope: repository identity, visibility, default branch and branch existence checks. No clone, push, commit, file write or merge action is enabled. OAuth and server-side token vault are required before write access.</div>';
+ settings.append(repoPanel);
+
+ repositories.append(title('Source control','Connect GitHub and GitLab repositories to this workspace.'));
+ [overview,tasks,activity,agents,policy,settings,repositories].forEach(p=>root.append(p));
  if(featureHeading&&features){const extra=document.createElement('section');extra.className='route-page';extra.dataset.route='capabilities';extra.append(title('Capabilities','Các nhóm chức năng của Agent Autorun.'),featureHeading,features);root.append(extra);}
  if(footer)root.append(footer);
  const nav=side.querySelector('.nav');
  const entries=[
-  ['overview','Overview'],['tasks','Markdown tasks'],['activity','Run logs'],['agents','Agents'],['policy','Execution policy'],['capabilities','Capabilities'],['settings','System settings']
+  ['overview','Overview'],['tasks','Markdown tasks'],['activity','Run logs'],['agents','Agents'],['policy','Execution policy'],['capabilities','Capabilities'],['settings','System settings'],['repositories','Repositories']
  ];
- nav.innerHTML=entries.map(([key,label],i)=>'<a href="#'+key+'" data-page="'+key+'" '+(i===0?'class="active"':'')+'><span class="navicon">'+(['◫','▤','≋','◇','⊞','✧','⚙'][i])+'</span>'+label+'</a>').join('');
+ nav.innerHTML=entries.map(([key,label],i)=>'<a href="#'+key+'" data-page="'+key+'" '+(i===0?'class="active"':'')+'><span class="navicon">'+(['◫','▤','≋','◇','⊞','✧','⚙','⌘'][i])+'</span>'+label+'</a>').join('');
 
  const languageNames={vi:'Tiếng Việt',en:'English','ja':'日本語','ko':'한국어','zh-CN':'简体中文','zh-TW':'繁體中文',fr:'Français',de:'Deutsch',es:'Español',pt:'Português',hi:'हिन्दी',id:'Bahasa Indonesia',th:'ไทย',ru:'Русский',ar:'العربية'};
  const translations={
@@ -401,14 +417,23 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
   activeLang=translations[lang]?lang:'en';const t=translations[activeLang];
   document.documentElement.lang=activeLang;
   nav.querySelectorAll('a[data-page]').forEach(a=>{const key=a.dataset.page;a.lastChild.textContent=t[key]||key;});
-  const routeTitles={overview:t.pageOverview,tasks:t.pageTasks,activity:t.pageActivity,agents:t.pageAgents,policy:t.pagePolicy,capabilities:t.pageCapabilities,settings:t.pageSettings};
+  const routeTitles={overview:t.pageOverview,tasks:t.pageTasks,activity:t.pageActivity,agents:t.pageAgents,policy:t.pagePolicy,capabilities:t.pageCapabilities,settings:t.pageSettings,repositories:activeLang==='vi'?'Kho mã nguồn':'Repositories'};
   root.querySelectorAll('.route-title h1').forEach(h=>{const route=h.closest('[data-route]')?.dataset.route;if(route&&routeTitles[route])h.textContent=routeTitles[route];});
   const crumb=document.getElementById('current-page-name');const current=location.hash.slice(1)||'overview';if(crumb)crumb.textContent=t[current]||t.overview;
   const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
   set('settings-language-heading',activeLang==='vi'?'NGÔN NGỮ / LANGUAGE':'LANGUAGE / NGÔN NGỮ');
   set('settings-language-description',t.languageDesc);set('settings-language-label',t.language);
   set('settings-storage-heading',t.storage);set('settings-storage-description',t.storageDesc);set('settings-storage-note',t.storageNote);
+
   set('save-settings',t.save);
+  const repoLabels=activeLang==='vi'?{repositories:'Kho mã nguồn',repoTitle:'Kết nối GitHub và GitLab',repoDesc:'Kết nối repository GitHub hoặc GitLab vào workspace.',repoProvider:'NHÀ CUNG CẤP',repoUrl:'URL REPOSITORY',repoBranch:'NHÁNH (TÙY CHỌN)',repoToken:'ACCESS TOKEN (CHỈ DÙNG CHO REPO RIÊNG TƯ)',repoConnect:'KIỂM TRA & KẾT NỐI REPOSITORY',repoScope:'Phạm vi hiện tại: chỉ đọc thông tin repository, quyền riêng tư, nhánh mặc định và kiểm tra nhánh. Chưa bật clone, push, commit, ghi file hoặc merge.'}:{repositories:'Repositories',repoTitle:'Connect GitHub and GitLab',repoDesc:'Connect GitHub or GitLab repositories to this workspace.',repoProvider:'PROVIDER',repoUrl:'REPOSITORY URL',repoBranch:'BRANCH (OPTIONAL)',repoToken:'ACCESS TOKEN (PRIVATE REPOS ONLY)',repoConnect:'TEST & CONNECT REPOSITORY',repoScope:'Current scope: read-only repository metadata, visibility, default branch and branch checks. Clone, push, commit, file writes and merge are disabled.'};
+  const rset=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  rset('repo-provider-label',repoLabels.repoProvider);rset('repo-url-label',repoLabels.repoUrl);rset('repo-branch-label',repoLabels.repoBranch);rset('repo-token-label',repoLabels.repoToken);rset('repo-connect',repoLabels.repoConnect);rset('repo-scope',repoLabels.repoScope);
+  const repoNav=nav.querySelector('a[data-page="repositories"]');if(repoNav)repoNav.lastChild.textContent=repoLabels.repositories;
+  const repoHeading=root.querySelector('[data-route="repositories"] .route-title h1');if(repoHeading)repoHeading.textContent=repoLabels.repositories;
+  const repoDesc=root.querySelector('[data-route="repositories"] .route-title p');if(repoDesc)repoDesc.textContent=repoLabels.repoDesc;
+  const repoPanelHeading=root.querySelector('[data-route="settings"] .panelhead b');if(repoPanelHeading)repoPanelHeading.textContent='SOURCE CONTROL / '+repoLabels.repositories.toUpperCase();
+ 
  }
  const savedLanguage=(()=>{try{return localStorage.getItem('autobot.settings.v1')?JSON.parse(localStorage.getItem('autobot.settings.v1')).language:null;}catch{return null;}})();
  const languageSelect=document.getElementById('ui-language');
@@ -427,6 +452,62 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
    return false;
   }
  }
+
+ const repoTokenMemory=new Map();
+ const repoStorageKey='autobot.repositories.v1';
+ function readConnectedRepos(){try{return JSON.parse(localStorage.getItem(repoStorageKey)||'[]').filter(x=>x&&x.url&&x.provider);}catch{return [];}}
+ function renderConnectedRepos(){
+  const host=document.getElementById('repo-connected-list');if(!host)return;
+  const items=readConnectedRepos();host.replaceChildren();
+  if(!items.length){const empty=document.createElement('div');empty.className='repo-empty';empty.textContent=activeLang==='vi'?'Chưa có repository nào được kết nối.':'No connected repositories yet.';host.append(empty);return;}
+  items.forEach(item=>{const card=document.createElement('div');card.className='repo-connected';const info=document.createElement('div');const name=document.createElement('b');name.textContent=item.fullName;const meta=document.createElement('small');meta.textContent=item.provider.toUpperCase()+' · '+(item.visibility||'repository')+' · '+(item.branch||'default branch');info.append(name,meta);const actions=document.createElement('div');actions.style.cssText='display:flex;gap:7px;flex-wrap:wrap';const open=document.createElement('a');open.className='btn';open.href=item.url;open.target='_blank';open.rel='noopener noreferrer';open.textContent='OPEN';const remove=document.createElement('button');remove.className='btn';remove.textContent=activeLang==='vi'?'NGẮT KẾT NỐI':'DISCONNECT';remove.onclick=()=>{localStorage.setItem(repoStorageKey,JSON.stringify(readConnectedRepos().filter(x=>x.url!==item.url)));repoTokenMemory.delete(item.url);renderConnectedRepos();};actions.append(open,remove);card.append(info,actions);host.append(card);});
+ }
+ async function connectRepository(){
+  const provider=document.getElementById('repo-provider').value;
+  const raw=document.getElementById('repo-url').value.trim();
+  const branch=document.getElementById('repo-branch').value.trim();
+  const accessToken=document.getElementById('repo-token').value.trim();
+  const statusEl=document.getElementById('repo-status');
+  const say=msg=>{if(statusEl)statusEl.textContent=msg;};
+  let url;try{url=new URL(raw);}catch{say('Enter a valid GitHub or GitLab repository URL.');return;}
+  if(url.protocol!=='https:'){say('HTTPS repository URLs only.');return;}
+  let api,headers={Accept:'application/vnd.github+json'};
+  let fullName='';
+  if(provider==='github'){
+   if(url.hostname.toLowerCase()!=='github.com'){say('Use a github.com repository URL for GitHub.');return;}
+   const parts=url.pathname.split('/').filter(Boolean);if(parts.length<2){say('Repository URL must include owner and repository.');return;}
+   fullName=parts.slice(0,2).join('/').replace(/\.git$/,'');
+   api='https://api.github.com/repos/'+fullName.split('/').map(encodeURIComponent).join('/');
+   if(accessToken)headers.Authorization='Bearer '+accessToken;
+  }else{
+   if(!url.hostname.toLowerCase().endsWith('gitlab.com')){say('GitLab.com URLs only in this first version.');return;}
+   const parts=url.pathname.split('/').filter(Boolean);if(parts.length<2){say('Repository URL must include namespace and project.');return;}
+   fullName=parts.join('/').replace(/\.git$/,'');
+   api='https://gitlab.com/api/v4/projects/'+encodeURIComponent(fullName);
+   if(accessToken){headers['PRIVATE-TOKEN']=accessToken;}
+  }
+  say('Checking provider API…');
+  try{
+   const response=await fetch(api,{headers});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.message||data.error||('HTTP '+response.status));
+   const defaultBranch=data.default_branch||data.defaultBranch||'';
+   const selectedBranch=branch||defaultBranch;
+   if(branch){
+    const branchUrl=provider==='github'?api+'/branches/'+encodeURIComponent(branch):api+'/repository/branches/'+encodeURIComponent(branch);
+    const br=await fetch(branchUrl,{headers});if(!br.ok)throw new Error('Repository found, but branch "'+branch+'" was not found or is inaccessible.');
+   }
+   const item={provider,url:url.origin+'/'+url.pathname.split('/').filter(Boolean).slice(0,provider==='github'?2:99).join('/'),fullName,visibility:data.private?'private':(data.visibility||'public'),branch:selectedBranch,defaultBranch,connectedAt:new Date().toISOString()};
+   const list=readConnectedRepos().filter(x=>x.url!==item.url);list.unshift(item);localStorage.setItem(repoStorageKey,JSON.stringify(list));
+   if(accessToken)repoTokenMemory.set(item.url,accessToken);
+   document.getElementById('repo-token').value='';
+   say((activeLang==='vi'?'Đã xác minh repository: ':'Repository verified: ')+fullName+' · '+(selectedBranch||'default branch'));
+   renderConnectedRepos();
+  }catch(error){say('Connection failed: '+error.message);}
+ }
+ document.getElementById('repo-connect')?.addEventListener('click',connectRepository);
+ renderConnectedRepos();
+
  document.getElementById('save-settings')?.addEventListener('click',()=>saveLanguagePreference(languageSelect?.value||'en'));
  languageSelect?.addEventListener('change',()=>saveLanguagePreference(languageSelect.value));
  if(savedLanguage&&translations[savedLanguage]){

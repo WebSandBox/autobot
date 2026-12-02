@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { onRequest } from "../functions/_lib/worker-proxy.js";
+
+test("Pages proxy keeps auth requests on the Pages origin and forwards session cookies", async()=>{
+ const originalFetch=globalThis.fetch;
+ let forwarded;
+ globalThis.fetch=async request=>{forwarded=request;return new Response("ok",{status:200});};
+ try{
+  const request=new Request("https://preview.autobot-staging-preview.pages.dev/api/v1/auth/session",{headers:{cookie:"autobot_session=opaque",origin:"https://preview.autobot-staging-preview.pages.dev"}});
+  const response=await onRequest({request});
+  assert.equal(response.status,200);
+  assert.equal(new URL(forwarded.url).origin,"https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev");
+  assert.equal(new URL(forwarded.url).pathname,"/api/v1/auth/session");
+  assert.equal(forwarded.headers.get("cookie"),"autobot_session=opaque");
+  assert.equal(forwarded.redirect,"manual");
+ }finally{globalThis.fetch=originalFetch;}
+});

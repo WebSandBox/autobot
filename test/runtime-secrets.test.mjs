@@ -39,7 +39,7 @@ test("runtime secrets are encrypted at rest and never returned to the client",as
  const status=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/status",{headers:adminHeaders}),env);
  assert.equal(status.status,200);
  const statusBody=await status.json();
- assert.deepEqual(statusBody.configured.map(x=>x.name).sort(),["AUTH_EMAIL_FROM","GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","RESEND_API_KEY","TOKEN_ENCRYPTION_KEY"]);
+ assert.deepEqual(statusBody.configured.map(x=>x.name).sort(),["DASHBOARD_ORIGIN","GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","WORKER_ORIGIN"]);
  assert.doesNotMatch(JSON.stringify(statusBody),/re_test_sensitive_value_123/);
  const origin="https://preview.autobot-staging-preview.pages.dev";
  const oauth=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to="+encodeURIComponent(origin),{headers:{origin}}),env);

@@ -570,7 +570,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
    api='https://api.github.com/repos/'+fullName.split('/').map(encodeURIComponent).join('/');
    if(accessToken)headers.Authorization='Bearer '+accessToken;
   }else{
-   if(!url.hostname.toLowerCase().endsWith('gitlab.com')){say('GitLab.com URLs only in this first version.');return;}
+   if(url.hostname.toLowerCase()!=='gitlab.com'){say('GitLab.com URLs only in this first version.');return;}
    const parts=url.pathname.split('/').filter(Boolean);if(parts.length<2){say('Repository URL must include namespace and project.');return;}
    fullName=parts.join('/').replace(/\.git$/,'');
    api='https://gitlab.com/api/v4/projects/'+encodeURIComponent(fullName);

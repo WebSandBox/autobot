@@ -16,3 +16,16 @@ test("Pages proxy keeps auth requests on the Pages origin and forwards session c
   assert.equal(forwarded.redirect,"manual");
  }finally{globalThis.fetch=originalFetch;}
 });
+
+test("Pages proxy forwards POST JSON bodies and preserves manual redirects",async()=>{
+ const originalFetch=globalThis.fetch;let forwarded;
+ globalThis.fetch=async request=>{forwarded=request;return new Response(null,{status:204});};
+ try{
+  const request=new Request("https://preview.autobot-staging-preview.pages.dev/api/v1/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"a@gmail.com",password:"example-password"})});
+  const response=await onRequest({request});
+  assert.equal(response.status,204);
+  assert.equal(forwarded.method,"POST");
+  assert.deepEqual(await forwarded.json(),{email:"a@gmail.com",password:"example-password"});
+  assert.equal(forwarded.redirect,"manual");
+ }finally{globalThis.fetch=originalFetch;}
+});

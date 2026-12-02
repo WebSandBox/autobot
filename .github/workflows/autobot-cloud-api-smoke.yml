@@ -1,0 +1,80 @@
+name: AutoBot Cloud API Preview Smoke
+
+on:
+  push:
+    branches: [feat/autobot-cloud-api]
+    paths:
+      - .github/workflows/autobot-cloud-api-smoke.yml
+      - worker/index.mjs
+      - test/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  http-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      API_ORIGIN: https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev
+      DASHBOARD_ORIGIN: https://feat-autobot-login-register.autobot-staging-preview.pages.dev
+    steps:
+      - name: Run real HTTP smoke tests
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+
+          const base = process.env.API_ORIGIN;
+          const headers = { 'content-type': 'application/json' };
+          async function request(path, init = {}) {
+            return fetch(base + path, { ...init, signal: AbortSignal.timeout(15000) });
+          }
+          async function expectStatus(label, response, expected) {
+            assert.equal(response.status, expected, `${label}: expected HTTP ${expected}, got ${response.status}`);
+            console.log(`PASS ${label}: HTTP ${response.status}`);
+          }
+
+          const health = await request('/api/health');
+          await expectStatus('GET /api/health', health, 200);
+          const healthBody = await health.json();
+          assert.equal(healthBody.ok, true);
+          assert.equal(healthBody.service, 'autobot-staging-worker');
+
+          const legacyHealth = await request('/health');
+          await expectStatus('GET /health', legacyHealth, 200);
+
+          const session = await request('/api/v1/auth/session');
+          await expectStatus('GET unauthenticated session', session, 401);
+          assert.equal((await session.json()).authenticated, false);
+
+          const register = await request('/api/v1/auth/register', {
+            method: 'POST', headers,
+            body: JSON.stringify({ email: 'invalid-email', password: 'Valid-Preview-Password-123' })
+          });
+          await expectStatus('POST invalid registration payload', register, 400);
+
+          const login = await request('/api/v1/auth/login', {
+            method: 'POST', headers,
+            body: JSON.stringify({ email: 'missing-user@example.invalid', password: 'Wrong-Preview-Password-123' })
+          });
+          await expectStatus('POST invalid login credentials', login, 401);
+
+          const noToken = await request('/api/v1/connections');
+          await expectStatus('GET protected API without token', noToken, 401);
+
+          const badToken = await request('/api/v1/connections', {
+            headers: { authorization: 'Bearer deliberately-invalid-preview-token' }
+          });
+          await expectStatus('GET protected API with invalid token', badToken, 401);
+
+          const preflight = await request('/api/v1/auth/login', {
+            method: 'OPTIONS',
+            headers: { origin: process.env.DASHBOARD_ORIGIN, 'access-control-request-method': 'POST' }
+          });
+          await expectStatus('CORS preflight from Dashboard Preview', preflight, 204);
+          assert.equal(preflight.headers.get('access-control-allow-origin'), process.env.DASHBOARD_ORIGIN);
+
+          console.log('PASS: Cloud API Preview HTTP smoke suite completed.');
+          NODE

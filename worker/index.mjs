@@ -353,7 +353,7 @@ async function route(req,env) {
   if(cb&&method==="GET")return finishOAuth(req,env,cb[1]);
   const browserCb=path.match(/^\/oauth\/callback\/(github|gitlab)$/);
   if(browserCb&&method==="GET")return authCallback(req,env,browserCb[1]);
-  if((path==="/health"||path==="/api/health")&&method==="GET")return json({ok:true,service:"autobot-staging-worker"});
+  if((path==="/health"||path==="/api/health")&&method==="GET")return json({ok:true,service:"autobot-cloud-api-preview"});
   const authStartMatch=path.match(/^\/auth\/(github)\/start$/);
   const authCallbackMatch=path.match(/^\/auth\/(github)\/callback$/);
   if(authStartMatch&&method==="GET")return authStart(req,env,authStartMatch[1]);

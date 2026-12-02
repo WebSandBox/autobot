@@ -40,8 +40,6 @@
 <div class="field"><label for="GITHUB_AUTH_CLIENT_ID">GITHUB_AUTH_CLIENT_ID · VARIABLE</label><input id="GITHUB_AUTH_CLIENT_ID" autocomplete="off" spellcheck="false" placeholder="GitHub OAuth Client ID"></div>
 <div class="field"><label for="GITHUB_AUTH_CLIENT_SECRET">GITHUB_AUTH_CLIENT_SECRET · SECRET</label><input id="GITHUB_AUTH_CLIENT_SECRET" type="password" autocomplete="new-password" spellcheck="false" placeholder="GitHub OAuth Client Secret"></div>
 <div class="field"><label for="TOKEN_ENCRYPTION_KEY">TOKEN_ENCRYPTION_KEY · SECRET (BASE64, 32 BYTES)</label><input id="TOKEN_ENCRYPTION_KEY" type="password" autocomplete="new-password" spellcheck="false" placeholder="32-byte base64 encryption key"></div>
-<div class="field"><label for="RESEND_API_KEY">RESEND_API_KEY · SECRET</label><input id="RESEND_API_KEY" type="password" autocomplete="new-password" spellcheck="false" placeholder="Resend API key"></div>
-<div class="field"><label for="AUTH_EMAIL_FROM">AUTH_EMAIL_FROM · VARIABLE</label><input id="AUTH_EMAIL_FROM" autocomplete="off" spellcheck="false" placeholder="AutoBot &lt;auth@verified-domain.com&gt;"></div>
 <div class="field"><label for="DASHBOARD_ORIGIN">DASHBOARD_ORIGIN · VARIABLE</label><input id="DASHBOARD_ORIGIN" type="url" autocomplete="url" spellcheck="false" placeholder="https://your-preview.pages.dev"></div>
 <div class="field"><label for="WORKER_ORIGIN">WORKER_ORIGIN · VARIABLE</label><input id="WORKER_ORIGIN" type="url" autocomplete="url" spellcheck="false" placeholder="https://your-worker.workers.dev"></div>
 </div>
@@ -54,7 +52,7 @@
 (()=>{
  const $=id=>document.getElementById(id);
  let adminToken="",known=[],openAfterUnlock=false;
- const names=["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","RESEND_API_KEY","AUTH_EMAIL_FROM","DASHBOARD_ORIGIN","WORKER_ORIGIN"];
+ const names=["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","DASHBOARD_ORIGIN","WORKER_ORIGIN"];
  const headers=()=>({"content-type":"application/json"});
  const show=(id,on)=>$(id).classList.toggle("hidden",!on);
  function clearFields(){for(const name of names)$(name).value="";}

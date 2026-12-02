@@ -18,6 +18,63 @@
 @media(max-width:1000px){.app{grid-template-columns:185px 1fr}.workspace{grid-template-columns:1fr}.lower{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:650px){.app{display:block}.side{position:relative;height:auto;padding:10px;border:0;border-bottom:1px solid var(--line)}.brand{padding:0 4px 9px;border:0}.navlabel,.sidefoot{display:none}.nav{display:flex;overflow:auto;padding-top:8px}.nav a{white-space:nowrap;font-size:10px;padding:7px 9px}.nav a span{display:none}.top{height:45px;padding:0 13px}.content{padding:17px 12px}.head{display:block}.head h1{font-size:23px}.actions{margin-top:12px}.editorgrid{grid-template-columns:1fr}.pane+.pane{border-left:0;border-top:1px solid var(--line)}textarea,.preview{height:220px}.features{grid-template-columns:1fr 1fr}.footer{flex-direction:column}.log{grid-template-columns:48px 46px minmax(0,1fr);gap:5px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* Premium control-room visual system */
+:root{--bg:#070a0f;--panel:#0c121b;--panel2:#111b27;--line:#263548;--text:#edf4fb;--muted:#9aacc0;--dim:#6d8198;--cyan:#71e2f2;--green:#8ee6b0;--amber:#f0c779;--red:#ff8e98;--glow:rgba(83,207,235,.16)}
+body{background:radial-gradient(900px 480px at 78% -12%,rgba(26,102,137,.2),transparent 65%),radial-gradient(650px 420px at 5% 35%,rgba(29,69,105,.12),transparent 70%),var(--bg);letter-spacing:.005em}
+.app{grid-template-columns:248px minmax(0,1fr)}
+.side{background:linear-gradient(180deg,#0b111a 0%,#080c12 100%);border-right-color:#263647;padding:20px 14px;box-shadow:12px 0 40px rgba(0,0,0,.16)}
+.brand{padding:4px 8px 22px}.mark{width:34px;height:34px;background:linear-gradient(145deg,#9af2ff,#45b9d2);box-shadow:0 0 24px rgba(85,212,236,.24);font-size:16px}
+.brand b{font-size:11px;letter-spacing:.12em}.brand small{font-size:9px;letter-spacing:.12em}
+.navlabel{padding:25px 10px 9px;color:#61788f;font-size:9px;letter-spacing:.19em}
+.nav{gap:5px}.nav a{display:flex;align-items:center;gap:11px;padding:10px 11px;border:1px solid transparent;color:#a8b8ca;font-size:12px;transition:background .18s,border-color .18s,color .18s,transform .18s}
+.nav a span{width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;color:#8298ae;flex:none}
+.nav a span svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.nav a.active,.nav a:hover{background:linear-gradient(100deg,rgba(40,130,158,.2),rgba(17,32,46,.82));border-color:#31566a;color:#a4f1fb;box-shadow:inset 2px 0 #69dff0,0 6px 18px rgba(0,0,0,.14);transform:translateX(2px)}
+.nav a.active span,.nav a:hover span{color:var(--cyan)}
+.sidefoot{border-top-color:#263548;padding:16px 8px 0;line-height:1.8;color:#8ca1b7}
+.sidefoot i{width:7px;height:7px;border-radius:50%;box-shadow:0 0 12px currentColor;background:#d9a84f}
+.top{height:62px;position:sticky;top:0;z-index:5;background:rgba(8,13,20,.84);backdrop-filter:blur(18px);border-bottom-color:#263548;padding:0 32px}
+.crumb{font-size:10px;letter-spacing:.04em}.crumb:before{content:"";display:inline-block;width:6px;height:6px;margin:0 10px 1px 0;background:var(--cyan);box-shadow:0 0 12px var(--cyan);border-radius:50%}
+.env{padding:6px 10px;border-color:#65502b;background:rgba(108,78,26,.13);letter-spacing:.1em}
+.content{max-width:1600px;padding:30px 32px 36px}
+.head{align-items:center;margin-bottom:22px}.eyebrow{font-size:9px;letter-spacing:.2em}.head h1{font-size:32px;letter-spacing:-.055em;margin:8px 0 5px;font-weight:720}.head p{font-size:12px;color:#9eafc2}
+.btn{position:relative;border:1px solid #34495e;background:linear-gradient(180deg,#131e2a,#0d151f);color:#d4e0eb;padding:9px 14px;font-size:9px;letter-spacing:.08em;transition:all .18s;box-shadow:0 3px 12px rgba(0,0,0,.12)}
+.btn:hover{border-color:#65d8ea;color:#a6f2fa;box-shadow:0 0 0 3px rgba(91,211,232,.08),0 8px 22px rgba(0,0,0,.22);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,#9af1fb,#4fc2d8);border-color:#7be5f3;color:#06141a;box-shadow:0 5px 20px rgba(73,194,218,.17);font-weight:850}
+.btn.primary:hover{background:linear-gradient(135deg,#b5f7ff,#70d9e9);color:#06141a;box-shadow:0 0 0 3px rgba(91,211,232,.12),0 9px 26px rgba(49,174,202,.2)}
+.notice{border:1px solid rgba(194,151,72,.36);background:linear-gradient(100deg,rgba(88,62,23,.24),rgba(27,24,19,.74));padding:12px 15px;box-shadow:inset 3px 0 rgba(229,185,102,.6);line-height:1.65}
+.panel{background:linear-gradient(155deg,rgba(16,25,37,.98),rgba(10,16,24,.98));border-color:#29394c;box-shadow:0 10px 30px rgba(0,0,0,.16);transition:border-color .2s,box-shadow .2s}
+.panel:hover{border-color:#344b62;box-shadow:0 14px 34px rgba(0,0,0,.2)}
+#approval-panel{background:linear-gradient(145deg,#101a27,#0b111a)}
+#overview>section.panel:first-of-type{background:linear-gradient(115deg,rgba(19,39,53,.98),rgba(12,19,29,.98));border-color:#31566a;box-shadow:0 10px 32px rgba(0,0,0,.2),inset 0 1px rgba(173,239,250,.035)}
+#api-url,#api-token{border-color:#34495e!important;background:#080e16!important;min-height:39px}
+#api-url:focus,#api-token:focus,.field select:focus,textarea:focus{border-color:#70ddec!important;box-shadow:0 0 0 3px rgba(89,210,231,.09);outline:0}
+.stats{gap:1px;background:#2a3a4c;border-color:#2a3a4c;box-shadow:0 12px 28px rgba(0,0,0,.18)}
+.stat{position:relative;overflow:hidden;background:linear-gradient(145deg,#111b28,#0b121b);padding:16px 18px;min-height:106px}
+.stat:after{content:"";position:absolute;width:95px;height:95px;right:-34px;top:-43px;border:1px solid rgba(111,218,238,.12);transform:rotate(45deg);box-shadow:0 0 0 12px rgba(111,218,238,.018),0 0 0 24px rgba(111,218,238,.012)}
+.stat label{color:#91a8bd;font-size:9px;letter-spacing:.14em}.stat strong{font-size:29px;letter-spacing:-.05em;color:#f1f7fc}.stat small{color:#71869b}
+.section{margin:28px 0 11px}.section h2{font-size:10px;letter-spacing:.13em;color:#d5e2ed}.section span{letter-spacing:.05em}
+.workspace{gap:16px}.panelhead{padding:13px 15px;background:rgba(255,255,255,.012);border-bottom-color:#29394b}.panelhead b{font-size:9px;letter-spacing:.12em;color:#dbe7f1}.panelhead small{letter-spacing:.08em}
+.tabs{background:#09111a}.tab{padding:11px 15px;letter-spacing:.1em}.tab.active{background:#101a26;box-shadow:inset 0 -2px var(--cyan)}
+.tabtools button,.filter{border-color:#304358;background:#0c1520;transition:all .16s}.tabtools button:hover,.filter:hover{border-color:#65d8ea;color:#a9f1f8}
+.panetitle{background:#0b121b;color:#8399af;letter-spacing:.12em;padding:9px 12px}
+textarea{background:#09111a;color:#d5e1ec;padding:15px;font-size:10px;line-height:1.9}
+.preview{background:linear-gradient(180deg,#0d1621,#0a1119);padding:16px;color:#c6d4e1;line-height:1.75}
+.editorfoot{background:#0a1119;border-top-color:#29394b;padding:9px 12px}
+.controls{padding:16px;gap:14px}.field label{font-size:9px;letter-spacing:.1em;color:#91a8bd}.field select{padding:11px;border-color:#34495e;background:#09111a;min-height:40px}
+.policy{background:linear-gradient(145deg,#0a121b,#0b1018);border-color:#2a3a4d;padding:13px}.policyrow{padding:7px 0;border-bottom:1px solid rgba(54,73,94,.35)}.policyrow:last-child{border:0}
+.runbuttons{gap:9px}.runbuttons .btn{min-height:39px}
+.lower{gap:16px}.logs{max-height:300px}.log{padding:11px 13px;border-bottom-color:#1d2a39}.log:hover{background:rgba(105,210,232,.035)}
+.agent{padding:13px 2px}.agenticon{width:34px;height:34px;border-color:#345a6d;background:linear-gradient(145deg,#172c3a,#101d29);box-shadow:inset 0 1px rgba(255,255,255,.04);font-weight:800}
+.features{gap:1px;background:#29394b;border-color:#29394b}.feature{position:relative;background:linear-gradient(145deg,#111c29,#0c131d);padding:17px;min-height:116px;transition:background .2s,transform .2s}.feature:hover{background:linear-gradient(145deg,#17283a,#101a27);transform:translateY(-2px)}
+.feature b{font-size:9px;letter-spacing:.13em}.feature h3{font-size:13px;letter-spacing:-.01em;margin:10px 0 5px}.feature p{line-height:1.65;color:#8fa2b6}
+.footer{border-top-color:#29394b;color:#748aa0;letter-spacing:.06em}
+.toast{background:#102432;border-color:#3c7a8b;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+@media(max-width:1000px){.app{grid-template-columns:210px minmax(0,1fr)}.content{padding:24px 20px}}
+@media(max-width:650px){.app{display:block}.side{position:relative;height:auto;padding:12px 12px 10px}.brand{padding:0 4px 10px}.nav{gap:4px}.nav a{padding:8px 10px}.nav a.active{transform:none}.top{height:52px;padding:0 14px}.content{padding:19px 12px 28px}.head h1{font-size:26px}.head p{max-width:38ch;line-height:1.7}.actions{margin-top:14px}.actions .btn{flex:1}.stats{gap:1px}.stat{padding:13px;min-height:94px}.stat strong{font-size:25px}.workspace,.lower{gap:12px}.panelhead{padding:11px 12px}#overview>section.panel:first-of-type{padding:12px!important}#overview>section.panel:first-of-type>div[style*="grid-template-columns"]{grid-template-columns:1fr!important}#api-url,#api-token{width:100%;min-height:42px}.features{grid-template-columns:1fr 1fr}.feature{padding:13px;min-height:120px}.footer{line-height:1.8}.env{font-size:8px;padding:5px 7px}}
+@media(max-width:380px){.nav a{font-size:9px;padding:7px 8px}.features{grid-template-columns:1fr}.stat label{font-size:8px}}
+
 </style>
 </head>
 <body>
@@ -25,15 +82,15 @@
 <aside class="side">
 <a class="brand" href="#overview"><span class="mark">A</span><span><b>AGENT AUTORUN</b><small>WEBSANDBOX / WORKSPACE</small></span></a>
 <div class="navlabel">WORKSPACE</div>
-<nav class="nav"><a class="active" href="#overview"><span>◫</span>Overview</a><a href="#markdown"><span>⌘</span>Markdown tasks</a><a href="#runs"><span>≋</span>Run logs</a><a href="#agents"><span>◇</span>Agents</a><a href="#policy"><span>⊞</span>Execution policy</a></nav>
+<nav class="nav"><a class="active" href="#overview"><span class="navicon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></svg></span>Overview</a><a href="#markdown"><span class="navicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v8H8z"/><path d="M8 3a2.5 2.5 0 1 0 0 5h8a2.5 2.5 0 1 0 0-5M8 16a2.5 2.5 0 1 0 0 5h8a2.5 2.5 0 1 0 0-5M3 8a2.5 2.5 0 1 0 5 0V8m8 0a2.5 2.5 0 1 0 5 0"/></svg></span>Markdown tasks</a><a href="#runs"><span class="navicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h16"/><circle cx="18" cy="12" r="2"/></svg></span>Run logs</a><a href="#agents"><span class="navicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 10-9 10L3 12 12 2Z"/><circle cx="12" cy="12" r="2"/></svg></span>Agents</a><a href="#policy"><span class="navicon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 7v10M7 12h10"/></svg></span>Execution policy</a></nav>
 <div class="sidefoot" id="backend-indicator"><i></i>API DISCONNECTED<br><br>SAFE SANDBOX · TOKEN AUTH</div>
 </aside>
 <main class="main">
 <header class="top"><div class="crumb">WebSandBox / <b>Agent Autorun</b></div><span class="env" id="runtime-badge">PREVIEW · API DISCONNECTED</span></header>
 <div class="content" id="overview">
-<div class="head"><div><div class="eyebrow">Markdown-first autonomous workflow</div><h1>Agent control center</h1><p>Viết yêu cầu bằng Markdown, chọn agent, kiểm tra quyền và theo dõi từng bước thực thi.</p></div><div class="actions"><button class="btn" id="reset">RESET DEMO</button><button class="btn primary" id="queue">＋ QUEUE TASK</button></div></div>
+<div class="head"><div><div class="eyebrow">Markdown-first autonomous workflow</div><h1>Agent control center</h1><p>Viết yêu cầu bằng Markdown, chọn agent, kiểm tra quyền và theo dõi từng bước thực thi.</p></div><div class="actions"><button class="btn" id="reset"><span aria-hidden="true">↺</span> RESET DEMO</button><button class="btn primary" id="queue"><span aria-hidden="true">＋</span> QUEUE TASK</button></div></div>
 <div class="notice" id="runtime-notice"><b>STATIC PREVIEW</b> Dashboard tĩnh được host riêng. Kết nối Cloudflare Worker staging để lưu task, lập kế hoạch validation và theo dõi audit events. GitHub Actions runner chỉ chạy bộ kiểm tra cố định; không thực thi prompt như shell. Không nhập token vào URL hoặc chia sẻ token.</div>
-<section class="panel" style="margin-bottom:18px;padding:13px">
+<section class="panel connection-panel" style="margin-bottom:18px;padding:13px">
 <div class="eyebrow">BACKEND CONNECTION</div>
 <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:9px">
 <input id="api-url" aria-label="Worker API URL" value="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev" placeholder="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">

@@ -1,64 +1,55 @@
-# Staging OAuth provider setup
+# AutoBot browser OAuth — staging setup
 
-## AutoBot Login / Register (browser identity)
+## Supported browser identity
 
-Browser sign-in exposes only GitHub. Email/password accounts are handled separately by the AutoBot auth API.
+- GitHub OAuth is the only external browser identity provider currently enabled.
+- Email/password registration and login are separate AutoBot auth flows.
+- Repository-provider OAuth and browser identity OAuth remain separate flows.
 
-- GitHub sign-in callback (GitHub OAuth App → Authorization callback URL): `https://feat-autobot-login-register.autobot-staging-preview.pages.dev/auth/github/callback`
-- Required Worker secrets: `GITHUB_AUTH_CLIENT_ID`, `GITHUB_AUTH_CLIENT_SECRET`, and `TOKEN_ENCRYPTION_KEY`.
+## Callback URLs
 
-The Pages Functions at `/api/*` and `/auth/*` proxy requests to the staging Worker on the same origin. This keeps browser sessions first-party on iOS Safari. The browser flow uses Authorization Code + PKCE (S256), one-time hashed state, encrypted PKCE verifier, and a random opaque server-side session. Session cookies are `HttpOnly; Secure; SameSite=Lax`; provider access tokens are never returned to the browser.
+The callback is selected from the hostname where sign-in starts:
 
-The Pages Preview alias above is the stable callback for this feature branch. Update the GitHub OAuth application's callback if the staging alias changes. Do not configure GitLab as a browser identity provider.
+| Sign-in origin | Exact GitHub OAuth callback |
+| --- | --- |
+| Feature Preview | `https://feat-autobot-login-register.autobot-staging-preview.pages.dev/auth/github/callback` |
+| Custom Ask domain | `https://oauth.autobot.ai/oauth/callback/github` |
 
-This setup is required before enabling private repository OAuth. Do not paste credentials into chat or commit them to Git.
+For the Preview origin, Pages `/auth/*` proxies the callback to the staging Worker. For `ask.autobot.ai`, the login page starts OAuth directly on `oauth.autobot.ai`; the Worker callback sets a secure session cookie scoped to `.autobot.ai` and redirects back to Ask.
 
-## Browser identity callback URL
+**GitHub OAuth Apps accept one Authorization callback URL per app.** Set the callback to the exact URL for the environment being tested. To keep Preview and the custom domain working concurrently, create separate GitHub OAuth Apps and configure separate credentials; the current Worker configuration uses one `GITHUB_AUTH_CLIENT_ID` / `GITHUB_AUTH_CLIENT_SECRET` pair.
 
-The browser identity flow uses the Pages Preview alias and its same-origin proxy so the callback response can set the first-party `autobot_session` cookie on the browser's Pages host. Configure the GitHub OAuth App → **Authorization callback URL** to this exact value:
+Do not use the bare domain, the `workers.dev` origin, or the repository-provider `/oauth/github/callback` route for browser identity.
 
-`https://feat-autobot-login-register.autobot-staging-preview.pages.dev/auth/github/callback`
+## Required Worker configuration
 
-Do **not** set the callback to the bare domain (`https://feat-autobot-login-register.autobot-staging-preview.pages.dev/`) or the Worker `workers.dev` origin. Those are different callback URLs and will not match the `redirect_uri` sent by `/auth/github/start`. The `/oauth/github/callback` Worker route is for repository-provider connections and is not the browser identity callback.
+Configure these as encrypted Worker secrets or the existing encrypted runtime-secrets vault:
 
-Keep the Pages Preview alias stable. If the alias or hostname changes, update the GitHub OAuth App callback URL and the `DASHBOARD_ORIGIN` runtime setting together.
+- `GITHUB_AUTH_CLIENT_ID`
+- `GITHUB_AUTH_CLIENT_SECRET`
+- `TOKEN_ENCRYPTION_KEY` — base64 encoding of exactly 32 cryptographically random bytes
+- `AUTOBOT_API_TOKEN` — Worker secret used as the runtime vault root key
 
-## GitHub
+Never paste secret values into chat or commit them to Git.
 
-Create a GitHub App from **GitHub → Settings → Developer settings → GitHub Apps → New GitHub App**.
+## Current staging topology
 
-Configure the callback URL above and enable user authorization. Prefer installation-based, repository-scoped access rather than a broad classic PAT. Start with Metadata: read, Contents: read, Pull requests: read. Enable Contents: write and Pull requests: write only when the user intends to create a branch/commit/open a PR and the approval gate is active.
+- Ask Pages project: `autobot-staging-preview`
+- Ask custom hostname: `ask.autobot.ai` (attached; awaiting DNS verification)
+- OAuth Worker: `websandbox-autobot-staging`
+- OAuth custom hostname: `oauth.autobot.ai` (attached to the staging Worker)
+- D1: `websandbox-autobot-staging`
 
-Store the App ID, Client ID, Client Secret and private key as Cloudflare Worker secrets. Do not expose the private key to the browser.
+The Cloudflare Zone remains Pending while Namecheap delegates the domain to `marge.ns.cloudflare.com` and `yoxall.ns.cloudflare.com`. Until that delegation is complete, the custom hostnames cannot be treated as publicly reachable.
 
-## GitLab
+## Security properties
 
-Create an OAuth application from **GitLab → Preferences → Applications** (or the corresponding group application settings). Add the exact redirect URI above. Select only scopes needed for the enabled features: user identity and repository read access initially; add repository write / API permissions only when branch and Merge Request operations are ready.
+The browser flow uses Authorization Code + PKCE (S256), one-time hashed state, an encrypted PKCE verifier, and a random opaque server-side session. Cookies are HttpOnly, Secure and SameSite=Lax. On the custom domain, the session cookie uses `Domain=.autobot.ai` so the Ask subdomain can read the session cookie; the OAuth state cookie remains scoped to the callback path.
 
-Store the Application ID and Secret as Cloudflare Worker secrets.
+Provider access tokens are never returned to the browser. Do not enable repository writes without the existing Approval Gate.
 
-## Cloudflare Worker secrets
+## Verification
 
-Open **Cloudflare Dashboard → Workers & Pages → websandbox-autobot-staging → Settings → Variables and Secrets**. Add these as encrypted secrets, not plain text variables:
+GitHub Actions on the current feature branch passed Worker Tests and Proof HTML. The custom-domain callback, callback route, admin-origin allowlist, and email verification return-origin behavior are covered by tests.
 
-- `GITHUB_APP_ID`
-- `GITHUB_CLIENT_ID`
-- `GITHUB_CLIENT_SECRET`
-- `GITHUB_PRIVATE_KEY`
-- `GITLAB_CLIENT_ID`
-- `GITLAB_CLIENT_SECRET`
-- `TOKEN_ENCRYPTION_KEY` — 32 cryptographically random bytes, base64 encoded
-- `OAUTH_STATE_HMAC_KEY` — independent cryptographically random secret
-
-Use a password manager or a local secure generator to create the two independent cryptographic keys. Never reuse the same key for encryption and state signing. Do not send any secret value in this conversation.
-
-## Release gate
-
-The OAuth implementation is not enabled until:
-1. Dedicated sign-in OAuth apps and callback URLs are configured, separately from repository OAuth apps.
-2. All required Worker secrets are set.
-3. The D1 migration is reviewed and applied to the staging database.
-4. OAuth state replay, expiry, PKCE, token encryption/decryption, session expiry/revocation, CSRF and scope tests pass.
-5. A private repository can be read without exposing tokens in browser storage, URLs, responses or logs.
-
-The browser identity and email/password migrations are committed to the feature branch and the email/password schema is applied to staging D1. GitHub OAuth and transactional email credentials still require staging configuration.
+End-to-end GitHub authorization still requires the GitHub OAuth App callback to match the selected environment and the custom domain's DNS delegation to become active.

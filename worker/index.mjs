@@ -156,7 +156,7 @@ async function repository(env,id) {
 
 const cookieValue = (req,name) => (req.headers.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(name+"="))?.slice(name.length+1) || "";
 const sessionCookie = (value,maxAge=604800,shareDomain=false) => `autobot_session=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}${shareDomain?"; Domain=.autobot.ai":""}`;
-const sharesAutoBotCookie = req => ["oauth.autobot.ai","ask.autobot.ai"].includes(new URL(req.url).hostname);
+const sharesAutoBotCookie = req => ["oauth.autobot.ai","ask.autobot.ai"].includes((req.headers.get("x-forwarded-host")||new URL(req.url).hostname).split(":")[0]);
 async function authStart(req,env,p) {
   if(!P[p])return err("Unsupported provider",404);
   const configuredDashboard=await getRuntimeValue(env,"DASHBOARD_ORIGIN");
@@ -351,7 +351,7 @@ async function route(req,env) {
   const u=new URL(req.url), path=u.pathname, method=req.method;
   const cb=path.match(/^\/oauth\/(github|gitlab)\/callback$/);
   if(cb&&method==="GET")return finishOAuth(req,env,cb[1]);
-  const browserCb=path.match(/^\\/oauth\\/callback\\/(github|gitlab)$/);
+  const browserCb=path.match(/^\/oauth\/callback\/(github|gitlab)$/);
   if(browserCb&&method==="GET")return authCallback(req,env,browserCb[1]);
   if(path==="/health"&&method==="GET")return json({ok:true,service:"autobot-staging-worker"});
   const authStartMatch=path.match(/^\/auth\/(github)\/start$/);

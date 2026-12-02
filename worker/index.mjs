@@ -110,7 +110,7 @@ async function api(p,path,token,init={}) {
   if(!r.ok)throw Error(`Provider API HTTP ${r.status}`);
   return r.status===204?null:r.json();
 }
-async function startOAuth(p,env) {
+async function startOAuth(p,env,workspaceId) {
   if(!P[p])return err("Unsupported provider",404);
   const client=env[p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID"];
   if(!client)return err("OAuth client is not configured",503);
@@ -118,7 +118,7 @@ async function startOAuth(p,env) {
   const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=`${safeOrigin}/auth/${p}/callback`;
   const expires=new Date(Date.now()+600000).toISOString();
   await env.DB.prepare("INSERT INTO oauth_sessions (id,provider,workspace_id,state_hash,pkce_verifier_ciphertext,pkce_verifier_iv,redirect_uri,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
-    .bind(id,p,ws(env),await digest(state),v.ciphertext,v.iv,redirect,stamp(),expires).run();
+    .bind(id,p,workspaceId,await digest(state),v.ciphertext,v.iv,redirect,stamp(),expires).run();
   const u=new URL(P[p].authorize);
   Object.entries({client_id:client,redirect_uri:redirect,response_type:"code",scope:P[p].scopes,state,code_challenge:challenge,code_challenge_method:"S256"}).forEach(([k,v])=>u.searchParams.set(k,v));
   return json({authorization_url:u.toString(),expires_at:expires});
@@ -147,11 +147,11 @@ async function finishOAuth(req,env,p) {
   const saved=await env.DB.prepare("SELECT id FROM provider_connections WHERE workspace_id=? AND provider=? AND provider_user_id=?").bind(s.workspace_id,p,providerId).first();
   return Response.redirect(`${env.DASHBOARD_ORIGIN||"https://e2ad2273.autobot-staging-preview.pages.dev"}/#repositories?connected=${encodeURIComponent(saved.id)}`,302);
 }
-async function conn(env,id) {
-  return env.DB.prepare("SELECT * FROM provider_connections WHERE id=? AND workspace_id=? AND revoked_at IS NULL").bind(id,ws(env)).first();
+async function conn(env,id,workspaceId) {
+  return env.DB.prepare("SELECT * FROM provider_connections WHERE id=? AND workspace_id=? AND revoked_at IS NULL").bind(id,workspaceId).first();
 }
-async function repository(env,id) {
-  return env.DB.prepare("SELECT r.*,c.access_token_ciphertext,c.access_token_iv FROM connected_repositories r JOIN provider_connections c ON c.id=r.connection_id WHERE r.id=? AND c.workspace_id=? AND c.revoked_at IS NULL").bind(id,ws(env)).first();
+async function repository(env,id,workspaceId) {
+  return env.DB.prepare("SELECT r.*,c.access_token_ciphertext,c.access_token_iv FROM connected_repositories r JOIN provider_connections c ON c.id=r.connection_id WHERE r.id=? AND c.workspace_id=? AND c.revoked_at IS NULL").bind(id,workspaceId).first();
 }
 
 const cookieValue = (req,name) => (req.headers.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(name+"="))?.slice(name.length+1) || "";
@@ -364,22 +364,25 @@ async function route(req,env) {
       return err(error.message==="Runtime configuration database unavailable"?error.message:"Unable to save runtime configuration",503);
     }
   }
-  if(!authorized(req,env)&&!(await authenticated(req,env)))return err("Unauthorized",401);
+  const apiAuthorized=authorized(req,env);
+  const userSession=apiAuthorized?null:await getSession(req,env);
+  if(!apiAuthorized&&!userSession)return err("Unauthorized",401);
+  const workspaceId=userSession?`user:${userSession.user_id}`:ws(env);
   const start=path.match(/^\/api\/v1\/oauth\/(github|gitlab)\/start$/);
-  if(start&&method==="POST")return startOAuth(start[1],env);
+  if(start&&method==="POST")return startOAuth(start[1],env,workspaceId);
   if(path==="/api/v1/connections"&&method==="GET"){
-    const r=await env.DB.prepare("SELECT id,provider,provider_username,scopes,created_at,token_expires_at FROM provider_connections WHERE workspace_id=? AND revoked_at IS NULL ORDER BY created_at DESC").bind(ws(env)).all();
+    const r=await env.DB.prepare("SELECT id,provider,provider_username,scopes,created_at,token_expires_at FROM provider_connections WHERE workspace_id=? AND revoked_at IS NULL ORDER BY created_at DESC").bind(workspaceId).all();
     return json({connections:r.results||[]});
   }
   const disconnect=path.match(/^\/api\/v1\/connections\/([^/]+)$/);
   if(disconnect&&method==="DELETE"){
-    const c=await conn(env,disconnect[1]);if(!c)return err("Connection not found",404);
+    const c=await conn(env,disconnect[1],workspaceId);if(!c)return err("Connection not found",404);
     await env.DB.prepare("UPDATE provider_connections SET revoked_at=?,access_token_ciphertext='',access_token_iv='',refresh_token_ciphertext=NULL,refresh_token_iv=NULL,updated_at=? WHERE id=?").bind(stamp(),stamp(),c.id).run();
     return json({disconnected:true});
   }
   const repos=path.match(/^\/api\/v1\/connections\/([^/]+)\/repositories$/);
   if(repos&&method==="GET"){
-    const c=await conn(env,repos[1]);if(!c)return err("Connection not found",404);
+    const c=await conn(env,repos[1],workspaceId);if(!c)return err("Connection not found",404);
     const token=await decrypt(c.access_token_ciphertext,c.access_token_iv,env);
     const list=c.provider==="github"?await api(c.provider,"/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member",token):await api(c.provider,"/projects?membership=true&per_page=100&order_by=last_activity_at",token);
     for(const x of list){
@@ -393,7 +396,7 @@ async function route(req,env) {
   }
   const tree=path.match(/^\/api\/v1\/repositories\/([^/]+)\/tree$/);
   if(tree&&method==="GET"){
-    const r=await repository(env,tree[1]);if(!r)return err("Repository not found",404);
+    const r=await repository(env,tree[1],workspaceId);if(!r)return err("Repository not found",404);
     const token=await decrypt(r.access_token_ciphertext,r.access_token_iv,env), ref=u.searchParams.get("ref")||r.default_branch, sub=u.searchParams.get("path")||"";
     const data=r.provider==="github"?await api(r.provider,`/repos/${r.full_name}/git/trees/${encodeURIComponent(ref)}?recursive=1`,token):await api(r.provider,`/projects/${encodeURIComponent(r.full_name)}/repository/tree?ref=${encodeURIComponent(ref)}&path=${encodeURIComponent(sub)}&recursive=true&per_page=100`,token);
     const items=r.provider==="github"?(data.tree||[]).filter(x=>!sub||x.path.startsWith(sub)):data;
@@ -401,7 +404,7 @@ async function route(req,env) {
   }
   const file=path.match(/^\/api\/v1\/repositories\/([^/]+)\/file$/);
   if(file&&method==="GET"){
-    const r=await repository(env,file[1]);if(!r)return err("Repository not found",404);
+    const r=await repository(env,file[1],workspaceId);if(!r)return err("Repository not found",404);
     const p=u.searchParams.get("path"), ref=u.searchParams.get("ref")||r.default_branch;
     if(!p||p.startsWith("/")||p.split("/").includes(".."))return err("Safe relative file path required");
     const token=await decrypt(r.access_token_ciphertext,r.access_token_iv,env);

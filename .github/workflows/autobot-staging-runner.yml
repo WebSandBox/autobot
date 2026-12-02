@@ -131,9 +131,10 @@ jobs:
             if (!final.ok) throw new Error('Reclaimed Task completion failed.');
             core.info('PASS: lease expiry, reaper reclamation and expired-token fencing.');
 
-            for (const id of [lifecycleId, retryId, permanentId, timeoutId]) {
+            const expectedFinalStates = [[lifecycleId, 'succeeded'], [retryId, 'succeeded'], [permanentId, 'failed'], [timeoutId, 'succeeded']];
+            for (const [id, expectedStatus] of expectedFinalStates) {
               const r = await fetch(`${base}/api/v1/tasks/${id}`, { headers: apiHeaders });
               const body = await r.json();
-              if (!r.ok || body.task?.status !== 'succeeded') throw new Error(`Task ${id} final state was not succeeded.`);
+              if (!r.ok || body.task?.status !== expectedStatus) throw new Error(`Task ${id} final state expected ${expectedStatus}, got ${body.task?.status}.`);
             }
             core.info('PASS: all three staging Task probes completed and read back successfully.');

@@ -145,7 +145,7 @@ textarea{background:#09111a;color:#d5e1ec;padding:15px;font-size:10px;line-heigh
 <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:9px">
 <input id="api-url" aria-label="Worker API URL" value="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev" placeholder="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
 <input id="api-token" aria-label="API Token" type="password" autocomplete="off" placeholder="Bearer token (not stored)" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
-<button class="btn" id="connect-api">CONNECT API</button><button class="btn" id="orchestrate">RUN 3 AGENTS</button>
+<button class="btn" id="connect-api">CONNECT API</button><button class="btn" id="api-smoke-test">RUN API SMOKE TEST</button><button class="btn" id="orchestrate">RUN 3 AGENTS</button>
 </div>
 <p class="hint" id="api-status" style="margin-top:8px">Disconnected · Token chỉ lưu trong bộ nhớ tab hiện tại. Worker giữ secret AUTOBOT_API_TOKEN phía server; không gửi token qua chat.</p>
 </section>
@@ -342,6 +342,34 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
  $("queue").onclick=()=>$("run").click();
  $("plan").onclick=async()=>{try{await generatePlan();}catch(error){status(error.message);}};
  $("orchestrate").onclick=async()=>{try{await generatePlan();status("Multi-agent orchestration is not enabled in this staging phase. A fixed validation plan was saved.",true);}catch(error){status(error.message);}};
+
+ $("api-smoke-test").onclick=async()=>{
+  if(!connected||!token){status("Connect the staging API first.");return;}
+  const button=$("api-smoke-test");button.disabled=true;button.textContent="TESTING API…";
+  const checks=[];
+  try{
+   const healthResponse=await fetch(base+"/health");const health=await healthResponse.json();
+   if(!healthResponse.ok||!health.ok)throw new Error("Public health endpoint failed");
+   checks.push("GET /health ✓");
+   const unauthorized=await fetch(base+"/api/v1/tasks");if(unauthorized.status!==401)throw new Error("Expected unauthenticated API request to return HTTP 401; got "+unauthorized.status);
+   checks.push("Auth gate /api/v1/tasks → 401 ✓");
+   const list=await request("/api/v1/tasks");if(!Array.isArray(list.tasks))throw new Error("Task list response shape invalid");
+   checks.push("GET /api/v1/tasks ✓");
+   const created=await request("/api/v1/tasks",{method:"POST",body:JSON.stringify({title:"Dashboard API smoke test",prompt:"Read-only API integration smoke test. Validate task creation, plan generation, detail retrieval and event history. Do not execute commands."})});
+   const id=created.id||created.task?.id;if(!id)throw new Error("Task creation did not return a task ID");
+   checks.push("POST /api/v1/tasks ✓");
+   const detail=await request("/api/v1/tasks/"+id);if(!detail.task||detail.task.id!==id)throw new Error("Task detail verification failed");
+   checks.push("GET /api/v1/tasks/:id ✓");
+   const plan=await request("/api/v1/tasks/"+id+"/plan",{method:"POST",body:"{}"});if(!plan.plan)throw new Error("Plan endpoint returned no plan");
+   checks.push("POST /api/v1/tasks/:id/plan ✓");
+   const events=await request("/api/v1/tasks/"+id+"/events");if(!Array.isArray(events.events))throw new Error("Task events response shape invalid");
+   checks.push("GET /api/v1/tasks/:id/events ✓");
+   status("API smoke test passed · "+checks.length+" checks · test task "+id+" · execution was not started",true);
+   $("diff-preview").textContent="API SMOKE TEST PASSED\n"+checks.join("\n")+"\nTask ID: "+id+"\nNo runner command was executed.";
+  }catch(error){status("API smoke test failed · "+error.message+" · passed: "+checks.join(", "));}
+  finally{button.disabled=false;button.textContent=activeLang==="vi"?"CHẠY KIỂM THỬ API":"RUN API SMOKE TEST";}
+ };
+
  $("connect-api").addEventListener("keydown",e=>{if(e.key==="Enter")$("connect-api").click();});
 })();
 </script>
@@ -435,7 +463,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
   const copy=activeLang==='vi'?{
    eyebrow:'QUY TRÌNH TỰ ĐỘNG DỰA TRÊN MARKDOWN',hero:'Trung tâm điều khiển Agent',heroDesc:'Viết yêu cầu bằng Markdown, chọn agent, kiểm tra quyền và theo dõi từng bước thực thi.',
    reset:'↺ ĐẶT LẠI DEMO',queue:'＋ ĐƯA TÁC VỤ VÀO HÀNG ĐỢI',notice:'<b>BẢN XEM TRƯỚC TĨNH</b> Dashboard được host riêng. Kết nối Cloudflare Worker staging để lưu tác vụ, tạo kế hoạch kiểm tra và theo dõi audit events. GitHub Actions runner chỉ chạy bộ kiểm tra cố định; không thực thi prompt như shell. Không nhập token vào URL hoặc chia sẻ token.',
-   backend:'KẾT NỐI BACKEND',connectApi:'KẾT NỐI API',orchestrate:'CHẠY 3 AGENT',apiHint:'Đã ngắt kết nối · Token chỉ lưu trong bộ nhớ tab hiện tại. Worker giữ secret AUTOBOT_API_TOKEN phía server; không gửi token qua chat.',
+   backend:'KẾT NỐI BACKEND',connectApi:'KẾT NỐI API',apiSmoke:'CHẠY KIỂM THỬ API',orchestrate:'CHẠY 3 AGENT',apiHint:'Đã ngắt kết nối · Token chỉ lưu trong bộ nhớ tab hiện tại. Worker giữ secret AUTOBOT_API_TOKEN phía server; không gửi token qua chat.',
    approval:'CỔNG PHÊ DUYỆT',noTask:'CHƯA CÓ TÁC VỤ ĐANG CHẠY',diff:'BẢN DIFF ĐỀ XUẤT',noDiff:'Chưa có bản diff.',stats:['TÁC VỤ HÔM NAY','LẦN CHẠY THÀNH CÔNG','AGENT ĐÃ ĐĂNG KÝ','CỔNG PHÊ DUYỆT'],statsSub:['Hàng đợi tác vụ Markdown','Planner · Coder · Reviewer','Quyền ghi · triển khai'],
    sections:['01 / KHÔNG GIAN TÁC VỤ MARKDOWN','02 / LUỒNG THỰC THI','03 / MARKDOWN + NĂNG LỰC AGENT'],sectionMeta:['task.md · mã nguồn + xem trước trực tiếp','THEO DÕI SỰ KIỆN','SOẠN · ĐIỀU PHỐI · THỰC THI · KIỂM TRA'],
    editor:'SOẠN THẢO',preview:'XEM TRƯỚC',copy:'SAO CHÉP',format:'ĐỊNH DẠNG',spec:'TÁC VỤ MỚI / ĐẶC TẢ',source:'TASK.MD / MÃ NGUỒN',rendered:'MARKDOWN ĐÃ KẾT XUẤT / TRỰC TIẾP',
@@ -450,7 +478,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
   }:{
    eyebrow:'MARKDOWN-FIRST AUTONOMOUS WORKFLOW',hero:'Agent control center',heroDesc:'Write requests in Markdown, choose an agent, review permissions and track each execution step.',
    reset:'↺ RESET DEMO',queue:'＋ QUEUE TASK',notice:'<b>STATIC PREVIEW</b> Dashboard is hosted separately. Connect the Cloudflare staging Worker to persist tasks, create validation plans and track audit events. The GitHub Actions runner only runs a fixed validation suite; it does not execute prompts as shell commands. Never put tokens in URLs or share them.',
-   backend:'BACKEND CONNECTION',connectApi:'CONNECT API',orchestrate:'RUN 3 AGENTS',apiHint:'Disconnected · Token stays in this tab memory only. Worker stores AUTOBOT_API_TOKEN server-side; never send the token in chat.',
+   backend:'BACKEND CONNECTION',connectApi:'CONNECT API',apiSmoke:'RUN API SMOKE TEST',orchestrate:'RUN 3 AGENTS',apiHint:'Disconnected · Token stays in this tab memory only. Worker stores AUTOBOT_API_TOKEN server-side; never send the token in chat.',
    approval:'APPROVAL GATE',noTask:'NO ACTIVE TASK',diff:'PROPOSED UNIFIED DIFF',noDiff:'No diff artifact available.',stats:['TASKS TODAY','SUCCESSFUL RUNS','REGISTERED AGENTS','APPROVAL GATES'],statsSub:['Markdown task queue','Planner · Coder · Reviewer','Write access · deploy'],
    sections:['01 / MARKDOWN TASK WORKSPACE','02 / EXECUTION STREAM','03 / MARKDOWN + AGENT CAPABILITIES'],sectionMeta:['task.md · source + live preview','EVENT MONITOR','AUTHOR · ORCHESTRATE · EXECUTE · INSPECT'],
    editor:'EDITOR',preview:'PREVIEW',copy:'COPY',format:'FORMAT',spec:'NEW TASK / SPECIFICATION',source:'TASK.MD / SOURCE',rendered:'RENDERED MARKDOWN / LIVE',
@@ -467,7 +495,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
   text('.head .eyebrow',copy.eyebrow);text('.head h1',copy.hero);text('.head p',copy.heroDesc);
   text('#reset',copy.reset);text('#queue',copy.queue);
   const notice=document.getElementById('runtime-notice');if(notice)notice.innerHTML=copy.notice;
-  text('.connection-panel .eyebrow',copy.backend);text('#connect-api',copy.connectApi);text('#orchestrate',copy.orchestrate);
+  text('.connection-panel .eyebrow',copy.backend);text('#connect-api',copy.connectApi);text('#api-smoke-test',copy.apiSmoke);text('#orchestrate',copy.orchestrate);
   if(!document.getElementById('api-status')?.dataset.message)text('#api-status',copy.apiHint);
   const runtimeNotice=document.getElementById('runtime-notice');if(runtimeNotice?.dataset.runtimeMessage)runtimeNotice.textContent=(runtimeNotice.dataset.runtimeMessage.toLowerCase().includes('healthy')?(activeLang==='vi'?'ĐÃ KẾT NỐI · ':'CONNECTED · '):(activeLang==='vi'?'TRẠNG THÁI · ':'RUNTIME STATUS · '))+runtimeNotice.dataset.runtimeMessage;
   text('#approval-panel .panelhead b',copy.approval);text('#approval-count',copy.noTask);text('#diff-preview',copy.noDiff);

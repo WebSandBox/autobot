@@ -75,19 +75,44 @@ textarea{background:#09111a;color:#d5e1ec;padding:15px;font-size:10px;line-heigh
 @media(max-width:650px){.app{display:block}.side{position:relative;height:auto;padding:12px 12px 10px}.brand{padding:0 4px 10px}.nav{gap:4px}.nav a{padding:8px 10px}.nav a.active{transform:none}.top{height:52px;padding:0 14px}.content{padding:19px 12px 28px}.head h1{font-size:26px}.head p{max-width:38ch;line-height:1.7}.actions{margin-top:14px}.actions .btn{flex:1}.stats{gap:1px}.stat{padding:13px;min-height:94px}.stat strong{font-size:25px}.workspace,.lower{gap:12px}.panelhead{padding:11px 12px}#overview>section.panel:first-of-type{padding:12px!important}#overview>section.panel:first-of-type>div[style*="grid-template-columns"]{grid-template-columns:1fr!important}#api-url,#api-token{width:100%;min-height:42px}.features{grid-template-columns:1fr 1fr}.feature{padding:13px;min-height:120px}.footer{line-height:1.8}.env{font-size:8px;padding:5px 7px}}
 @media(max-width:380px){.nav a{font-size:9px;padding:7px 8px}.features{grid-template-columns:1fr}.stat label{font-size:8px}}
 
+
+/* Page navigation + compact hamburger */
+.menu-toggle{display:inline-flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;width:40px;height:38px;border:1px solid #34495e;background:#0d1722;color:var(--cyan);cursor:pointer}
+.menu-toggle span{display:block;width:17px;height:1.5px;background:currentColor;transition:transform .18s,opacity .18s}
+.menu-toggle[aria-expanded="true"] span:first-child{transform:translateY(6.5px) rotate(45deg)}
+.menu-toggle[aria-expanded="true"] span:nth-child(2){opacity:0}
+.menu-toggle[aria-expanded="true"] span:last-child{transform:translateY(-6.5px) rotate(-45deg)}
+.menu-scrim{position:fixed;inset:0;z-index:19;background:rgba(0,0,0,.72);backdrop-filter:blur(5px);display:none}
+.menu-scrim.open{display:block}
+.side{position:fixed!important;z-index:20;left:0;top:0;width:min(310px,86vw);height:100dvh!important;transform:translateX(-105%);transition:transform .24s ease;border-right:1px solid #385064!important;box-shadow:24px 0 70px rgba(0,0,0,.55)}
+.side.menu-open{transform:translateX(0)}
+.app{display:block!important}
+.main{min-height:100vh}
+.top{justify-content:flex-start;gap:16px}
+.top .env{margin-left:auto}
+.route-page{display:none;animation:page-in .18s ease}
+.route-page.active{display:block}
+.route-title{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:2px 0 22px;padding-bottom:16px;border-bottom:1px solid #29394b}
+.route-title h1{font-size:26px;letter-spacing:-.045em;margin:5px 0 0}
+.route-title p{margin:0;color:var(--muted);font-size:11px}
+.nav a{cursor:pointer}
+.nav a.active{transform:none}
+@keyframes page-in{from{opacity:.65;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(max-width:650px){.side{padding:17px 14px!important}.brand{padding:4px 8px 20px!important;border-bottom:1px solid var(--line)!important}.navlabel{display:block!important}.sidefoot{display:block!important}.nav{display:grid!important;overflow:visible!important;padding-top:14px}.nav a{white-space:normal!important;font-size:12px!important;padding:12px!important}.nav a span{display:inline-flex!important}.top{height:56px;padding:0 13px}.crumb{font-size:9px}.route-title{display:block}.route-title p{margin-top:5px}}
+
 </style>
 <!-- preview-build: premium-dashboard-2026-12-02 -->
 </head>
 <body>
 <div class="app">
-<aside class="side">
+<div class="menu-scrim" id="menu-scrim"></div><aside class="side" id="side-menu">
 <a class="brand" href="#overview"><span class="mark">A</span><span><b>AGENT AUTORUN</b><small>WEBSANDBOX / WORKSPACE</small></span></a>
 <div class="navlabel">WORKSPACE</div>
 <nav class="nav"><a class="active" href="#overview"><span class="navicon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></svg></span>Overview</a><a href="#markdown"><span class="navicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v8H8z"/><path d="M8 3a2.5 2.5 0 1 0 0 5h8a2.5 2.5 0 1 0 0-5M8 16a2.5 2.5 0 1 0 0 5h8a2.5 2.5 0 1 0 0-5M3 8a2.5 2.5 0 1 0 5 0V8m8 0a2.5 2.5 0 1 0 5 0"/></svg></span>Markdown tasks</a><a href="#runs"><span class="navicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h16"/><circle cx="18" cy="12" r="2"/></svg></span>Run logs</a><a href="#agents"><span class="navicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 10-9 10L3 12 12 2Z"/><circle cx="12" cy="12" r="2"/></svg></span>Agents</a><a href="#policy"><span class="navicon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 7v10M7 12h10"/></svg></span>Execution policy</a></nav>
 <div class="sidefoot" id="backend-indicator"><i></i>API DISCONNECTED<br><br>SAFE SANDBOX · TOKEN AUTH</div>
 </aside>
 <main class="main">
-<header class="top"><div class="crumb">WebSandBox / <b>Agent Autorun</b></div><span class="env" id="runtime-badge">PREVIEW · API DISCONNECTED</span></header>
+<header class="top"><button class="menu-toggle" id="menu-toggle" aria-label="Mở menu điều hướng" aria-expanded="false" aria-controls="side-menu"><span></span><span></span><span></span></button><div class="crumb">WebSandBox / <b id="current-page-name">Overview</b></div><span class="env" id="runtime-badge">PREVIEW · API DISCONNECTED</span></header>
 <div class="content" id="overview">
 <div class="head"><div><div class="eyebrow">Markdown-first autonomous workflow</div><h1>Agent control center</h1><p>Viết yêu cầu bằng Markdown, chọn agent, kiểm tra quyền và theo dõi từng bước thực thi.</p></div><div class="actions"><button class="btn" id="reset"><span aria-hidden="true">↺</span> RESET DEMO</button><button class="btn primary" id="queue"><span aria-hidden="true">＋</span> QUEUE TASK</button></div></div>
 <div class="notice" id="runtime-notice"><b>STATIC PREVIEW</b> Dashboard tĩnh được host riêng. Kết nối Cloudflare Worker staging để lưu task, lập kế hoạch validation và theo dõi audit events. GitHub Actions runner chỉ chạy bộ kiểm tra cố định; không thực thi prompt như shell. Không nhập token vào URL hoặc chia sẻ token.</div>
@@ -293,4 +318,59 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
  $("connect-api").addEventListener("keydown",e=>{if(e.key==="Enter")$("connect-api").click();});
 })();
 </script>
+
+<script>
+(()=> {
+ const root=document.querySelector('#overview');
+ const side=document.querySelector('#side-menu');
+ const toggle=document.querySelector('#menu-toggle');
+ const scrim=document.querySelector('#menu-scrim');
+ if(!root||!side||!toggle||!scrim)return;
+ const direct=[...root.children];
+ const by=(sel)=>direct.find(el=>el.matches(sel));
+ const overview=document.createElement('section');overview.className='route-page active';overview.dataset.route='overview';
+ const tasks=document.createElement('section');tasks.className='route-page';tasks.dataset.route='tasks';
+ const activity=document.createElement('section');activity.className='route-page';activity.dataset.route='activity';
+ const agents=document.createElement('section');agents.className='route-page';agents.dataset.route='agents';
+ const policy=document.createElement('section');policy.className='route-page';policy.dataset.route='policy';
+ const title=(name,desc)=>{const el=document.createElement('div');el.className='route-title';el.innerHTML='<div><div class="eyebrow">AUTOBOT / WORKSPACE</div><h1>'+name+'</h1></div><p>'+desc+'</p>';return el;};
+ [by('.head'),by('.notice'),by('body > #none'),by('#approval-panel'),by('.stats')].filter(Boolean).forEach(el=>overview.append(el));
+ const directPanels=direct.filter(el=>el.matches('section.panel'));
+ if(directPanels[0])overview.append(directPanels[0]);
+ const approval=by('#approval-panel');if(approval&&approval.parentElement!==overview)overview.append(approval);
+ const stats=by('.stats');if(stats&&stats.parentElement!==overview)overview.append(stats);
+ const mdSection=by('#markdown'),workspace=by('.workspace'),runSection=by('#runs'),lower=by('.lower'),featureHeading=direct.find(el=>el.classList.contains('section')&&!el.id),features=by('.features'),footer=by('.footer');
+ if(mdSection)tasks.append(title('Task workspace','Tạo, xem trước và gửi tác vụ Markdown độc lập.'),mdSection);
+ if(workspace)tasks.append(workspace);
+ if(runSection)activity.append(title('Execution stream','Theo dõi sự kiện và trạng thái chạy theo thời gian.'),runSection);
+ if(lower){const logPanel=lower.querySelector(':scope > section.panel:first-child');if(logPanel)activity.append(lower);const agentPanel=lower.querySelector('#agents');if(agentPanel){agents.append(title('Agent pool','Các tác nhân và vai trò trong workspace.'),agentPanel);}}
+ const policySource=root.querySelector('#policy');
+ policy.append(title('Execution policy','Các giới hạn bảo vệ áp dụng cho mọi tác vụ.'));
+ if(policySource){const clone=policySource.cloneNode(true);clone.style.marginTop='0';policy.append(clone);}
+ const policyInfo=document.createElement('section');policyInfo.className='panel';policyInfo.style.cssText='margin-top:14px;padding:16px';policyInfo.innerHTML='<div class="panelhead"><b>POLICY BOUNDARIES</b><small>STAGING ONLY</small></div><p class="hint" style="padding:12px 0 0">Đọc repository, chạy kiểm thử và build theo allowlist. Ghi/xóa file cần approval. Secrets, Production, deploy và thay đổi DNS bị chặn trong phạm vi Preview hiện tại.</p>';policy.append(policyInfo);
+ [overview,tasks,activity,agents,policy].forEach(p=>root.append(p));
+ if(featureHeading&&features){const extra=document.createElement('section');extra.className='route-page';extra.dataset.route='capabilities';extra.append(title('Capabilities','Các nhóm chức năng của Agent Autorun.'),featureHeading,features);root.append(extra);}
+ if(footer)root.append(footer);
+ const nav=side.querySelector('.nav');
+ const entries=[
+  ['overview','Overview'],['tasks','Markdown tasks'],['activity','Run logs'],['agents','Agents'],['policy','Execution policy'],['capabilities','Capabilities']
+ ];
+ nav.innerHTML=entries.map(([key,label],i)=>'<a href="#'+key+'" data-page="'+key+'" '+(i===0?'class="active"':'')+'><span class="navicon">'+(['◫','▤','≋','◇','⊞','✧'][i])+'</span>'+label+'</a>').join('');
+ function closeMenu(){side.classList.remove('menu-open');scrim.classList.remove('open');toggle.setAttribute('aria-expanded','false');}
+ function go(key){
+  const page=root.querySelector('[data-route="'+key+'"]');if(!page)return;
+  root.querySelectorAll('.route-page').forEach(x=>x.classList.toggle('active',x===page));
+  nav.querySelectorAll('a').forEach(a=>a.classList.toggle('active',a.dataset.page===key));
+  const label=entries.find(x=>x[0]===key)?.[1]||'Overview';
+  document.getElementById('current-page-name').textContent=label;
+  history.replaceState(null,'','#'+key);closeMenu();window.scrollTo({top:0,behavior:'smooth'});
+ }
+ toggle.addEventListener('click',()=>{const open=!side.classList.contains('menu-open');side.classList.toggle('menu-open',open);scrim.classList.toggle('open',open);toggle.setAttribute('aria-expanded',String(open));});
+ scrim.addEventListener('click',closeMenu);
+ nav.addEventListener('click',e=>{const a=e.target.closest('a[data-page]');if(!a)return;e.preventDefault();go(a.dataset.page);});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu();});
+ const initial=location.hash.slice(1);if(entries.some(x=>x[0]===initial))go(initial);
+})();
+</script>
+
 </body></html>

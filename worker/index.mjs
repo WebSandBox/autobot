@@ -251,22 +251,28 @@ async function authReturnOrigin(req,env) {
 const normalizeEmail = value => String(value||"").trim().toLowerCase();
 const validEmail = value => value.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const PASSWORD_HASH_ITERATIONS=100000;
-async function passwordPepperKey(env) {
-  if(typeof env.AUTOBOT_API_TOKEN!=="string"||env.AUTOBOT_API_TOKEN.length<32)
-    throw Error("Password pepper root secret is unavailable");
-  const material=await crypto.subtle.importKey("raw",enc(env.AUTOBOT_API_TOKEN),"HKDF",false,["deriveKey"]);
+async function passwordPepperKey(env,version="v2") {
+  const source=version==="v1"?env.AUTOBOT_API_TOKEN:env.AUTH_PEPPER;
+  if(typeof source!=="string"||source.length<32)
+    throw Error(version==="v1"?"Legacy password pepper root secret is unavailable":"AUTH_PEPPER secret is unavailable");
+  const material=await crypto.subtle.importKey("raw",enc(source),"HKDF",false,["deriveKey"]);
   return crypto.subtle.deriveKey(
-    {name:"HKDF",hash:"SHA-256",salt:enc("autobot-auth-pepper-v1"),info:enc("password-hash-hmac-sha256-v1")},
+    {name:"HKDF",hash:"SHA-256",salt:enc("autobot-auth-pepper-"+version),info:enc("password-hash-hmac-sha256-"+version)},
     material,{name:"HMAC",hash:"SHA-256",length:256},false,["sign"]
   );
 }
-const passwordHash = async (password,salt,env) => {
+const passwordHash = async (password,salt,env,version="v2") => {
   const key=await crypto.subtle.importKey("raw",enc(password),"PBKDF2",false,["deriveBits"]);
   const derived=await crypto.subtle.deriveBits({name:"PBKDF2",salt:un64(salt),iterations:PASSWORD_HASH_ITERATIONS,hash:"SHA-256"},key,256);
-  const peppered=await crypto.subtle.sign("HMAC",await passwordPepperKey(env),derived);
-  return "v1$pbkdf2-sha256$100000$"+b64(peppered);
+  const peppered=await crypto.subtle.sign("HMAC",await passwordPepperKey(env,version),derived);
+  return version+"$pbkdf2-sha256$100000$"+b64(peppered);
 };
-const passwordRecord = async (password,env) => {const salt=b64(rand(16));return {salt,hash:await passwordHash(password,salt,env)};};
+async function verifyPassword(password,salt,storedHash,env) {
+  const version=String(storedHash||"").split("$")[0];
+  if(version!=="v1"&&version!=="v2")return false;
+  return safeEqual(await passwordHash(password,salt,env,version),storedHash);
+}
+const passwordRecord = async (password,env) => {const salt=b64(rand(16));return {salt,hash:await passwordHash(password,salt,env,"v2")};};
 const safeEqual = (a,b) => {if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;};
 async function sendAuthEmail(env,to,subject,html) {
   const apiKey=await getRuntimeValue(env,"RESEND_API_KEY"),from=await getRuntimeValue(env,"AUTH_EMAIL_FROM");
@@ -314,8 +320,8 @@ async function authLogin(req,env) {
   const body=await req.json(),email=normalizeEmail(body.email),password=String(body.password||"");
   if(!validEmail(email)||password.length>128)return err("Invalid email or password",401);
   const user=await env.DB.prepare("SELECT id,password_hash,password_salt,email_verified_at FROM auth_users WHERE email=?").bind(email).first();
-  const candidate=user?.password_salt?await passwordHash(password,user.password_salt,env):"";
-  if(!user||!user.password_hash||!safeEqual(candidate,user.password_hash))return err("Invalid email or password",401);
+  const matches=user?.password_hash&&user?.password_salt?await verifyPassword(password,user.password_salt,user.password_hash,env):false;
+  if(!user||!matches)return err("Invalid email or password",401);
   if(!user.email_verified_at)return err("Verify your email before signing in",403);
   const s=await createBrowserSession(user.id);
   await env.DB.prepare("INSERT INTO auth_user_sessions (id,user_id,session_hash,csrf_token,created_at,expires_at,last_seen_at) VALUES (?,?,?,?,?,?,?)")

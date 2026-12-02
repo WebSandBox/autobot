@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS auth_oauth_states (
   verifier_ciphertext TEXT NOT NULL,
   verifier_iv TEXT NOT NULL,
   redirect_uri TEXT NOT NULL,
+  return_origin TEXT NOT NULL,
   created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   consumed_at TEXT

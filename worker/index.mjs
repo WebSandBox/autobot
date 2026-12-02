@@ -57,11 +57,6 @@ function validAdminOrigin(req) {
 
 const ADMIN_SESSION_COOKIE="autobot_admin_session";
 const ADMIN_SESSION_TTL=30*60;
-function cookieValue(req,name) {
-  const raw=req.headers.get("cookie")||"";
-  for(const part of raw.split(";")){const [key,...rest]=part.trim().split("=");if(key===name)return rest.join("=");}
-  return "";
-}
 function adminSessionCookie(value,maxAge=ADMIN_SESSION_TTL) {
   return `${ADMIN_SESSION_COOKIE}=${value}; Path=/api/v1/admin/runtime-secrets; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 }

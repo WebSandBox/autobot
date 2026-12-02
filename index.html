@@ -1,67 +1,238 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#08090b">
-<meta name="description" content="WebSandBox AutoBot — developer automation dashboard preview">
-<title>WebSandBox / AutoBot</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080a0d">
+<meta name="description" content="WebSandBox AutoBot — Markdown-first agent workspace, controlled command execution and live logs.">
+<title>WebSandBox AutoBot — Staging Dashboard</title>
 <style>
-:root{color-scheme:dark;--bg:#08090b;--panel:#0d0f12;--line:#292d33;--muted:#858d98;--fg:#edf0f4;--accent:#8ce6cf;--warn:#f3c879;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
-*{box-sizing:border-box}html{min-width:320px;background:var(--bg)}body{margin:0;background:var(--bg);color:var(--fg);min-height:100vh}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}button,textarea{font:inherit;border-radius:0}button{border:1px solid var(--line);background:#15191e;color:var(--fg);padding:12px 14px;cursor:pointer;min-height:44px}button:hover{border-color:var(--accent)}.shell{max-width:1120px;margin:auto;padding:env(safe-area-inset-top) 22px env(safe-area-inset-bottom)}header{min-height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:800;letter-spacing:.08em}.brand i{color:var(--accent);font-style:normal}.tag{font-size:10px;color:var(--muted);border:1px solid var(--line);padding:6px 8px;white-space:nowrap}main{padding:48px 0 64px}.eyebrow{font-size:11px;color:var(--accent);letter-spacing:.16em}h1{font-size:clamp(30px,6vw,54px);line-height:1.08;letter-spacing:-.06em;margin:13px 0}p{color:var(--muted)}.intro{max-width:720px;margin-bottom:30px}.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:12px}.panel{border:1px solid var(--line);background:var(--panel);padding:20px;min-width:0}.panel h2{font-size:12px;letter-spacing:.1em;margin:0 0 18px}.status{display:flex;align-items:center;gap:9px;color:var(--accent);font-size:11px}.dot{width:7px;height:7px;background:var(--accent);display:inline-block}.metric{font-size:24px;margin:15px 0 3px}.small{font-size:11px;color:var(--muted)}textarea{display:block;width:100%;min-height:220px;resize:vertical;background:#080a0d;border:1px solid var(--line);color:var(--fg);padding:14px;outline:none}textarea:focus{border-color:var(--accent)}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.primary{background:var(--accent);color:#07110e;border-color:var(--accent);font-weight:800}.list{display:grid;gap:0;margin-top:22px}.item{padding:13px 0;border-top:1px solid var(--line)}.item b{display:block;font-size:12px}.item span{font-size:11px;color:var(--muted)}.notice{border-left:2px solid var(--warn);padding:10px 12px;background:#17140e;color:#d9c69f;font-size:11px;margin-top:16px}footer{border-top:1px solid var(--line);padding:16px 0;color:var(--muted);font-size:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.links{display:flex;gap:16px;flex-wrap:wrap;margin-top:18px;font-size:11px}@media(max-width:760px){.shell{padding-left:14px;padding-right:14px}.grid{grid-template-columns:1fr}main{padding-top:32px}.panel{padding:16px}header{min-height:58px}.tag{font-size:9px;padding:5px}.actions button{flex:1}}
+:root{color-scheme:dark;--bg:#080a0d;--panel:#0d1117;--panel2:#101720;--line:#252e39;--text:#e8edf4;--muted:#91a0b1;--dim:#637184;--cyan:#65d9e8;--green:#9ce6b0;--amber:#e7c47a;--red:#f18b8b;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:13px/1.55 var(--sans)}button,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}button:focus-visible,a:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.app{min-height:100vh;display:grid;grid-template-columns:220px 1fr}.side{height:100vh;position:sticky;top:0;background:#090c10;border-right:1px solid var(--line);padding:17px 12px;display:flex;flex-direction:column}.brand{display:flex;gap:10px;align-items:center;padding:3px 7px 20px;border-bottom:1px solid var(--line)}.mark{width:29px;height:29px;display:grid;place-items:center;background:var(--cyan);color:#071014;font:900 14px var(--mono)}.brand b{font:700 11px var(--mono);letter-spacing:.08em}.brand small{display:block;color:var(--dim);font:9px var(--mono);margin-top:3px}.navlabel{padding:20px 8px 7px;color:var(--dim);font:9px var(--mono);letter-spacing:.13em}.nav{display:grid;gap:3px}.nav a{padding:9px 10px;color:#aab6c4;border:1px solid transparent;font-size:12px}.nav a.active,.nav a:hover{background:#111922;border-color:#293947;color:var(--cyan)}.nav a span{display:inline-block;width:23px;color:#718398;font-family:var(--mono)}.sidefoot{margin-top:auto;border-top:1px solid var(--line);padding:14px 7px 0;color:var(--muted);font:9px var(--mono)}.sidefoot i{display:inline-block;width:7px;height:7px;background:var(--amber);margin-right:7px}
+.main{min-width:0}.top{height:56px;background:#0a0e13;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;padding:0 26px}.crumb{font:10px var(--mono);color:var(--muted)}.crumb b{color:var(--text);font-weight:500}.env{border:1px solid #5d4b2b;color:var(--amber);padding:5px 8px;font:9px var(--mono);letter-spacing:.06em}.content{max-width:1500px;margin:auto;padding:26px}.head{display:flex;justify-content:space-between;gap:18px;margin-bottom:19px}.eyebrow{color:var(--cyan);font:9px var(--mono);letter-spacing:.15em;text-transform:uppercase}.head h1{font-size:27px;letter-spacing:-.05em;margin:7px 0 3px}.head p{color:var(--muted);margin:0;font-size:12px}.actions{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}.btn{border:1px solid #354252;background:#0e141c;color:#cbd5e1;padding:8px 12px;font:10px var(--mono)}.btn:hover{border-color:var(--cyan);color:var(--cyan)}.btn.primary{background:var(--cyan);border-color:var(--cyan);color:#071116;font-weight:800}.notice{border:1px solid #594a2b;background:#17140e;color:#c9b98f;padding:10px 13px;margin-bottom:17px;font-size:11px}.notice b{font:10px var(--mono);color:var(--amber);margin-right:8px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;border:1px solid var(--line);background:var(--line);margin-bottom:21px}.stat{background:var(--panel);padding:13px 16px}.stat label{display:block;color:var(--muted);font:9px var(--mono);letter-spacing:.08em}.stat strong{display:block;font-size:25px;margin:4px 0 0}.stat small{color:var(--dim);font-size:10px}.section{display:flex;justify-content:space-between;align-items:center;margin:23px 0 9px}.section h2{font:10px var(--mono);letter-spacing:.08em;margin:0}.section span{font:9px var(--mono);color:var(--dim)}
+.workspace{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(290px,.75fr);gap:13px}.panel{background:var(--panel);border:1px solid var(--line);min-width:0}.panelhead{padding:11px 13px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.panelhead b{font:10px var(--mono);letter-spacing:.06em}.panelhead small{font:9px var(--mono);color:var(--dim)}.tabs{display:flex;background:#0a0e13;border-bottom:1px solid var(--line)}.tab{padding:9px 13px;border:0;border-right:1px solid var(--line);background:none;color:var(--muted);font:9px var(--mono)}.tab.active{color:var(--cyan);background:var(--panel);box-shadow:inset 0 -1px var(--cyan)}.tabtools{margin-left:auto;padding:5px;display:flex;gap:5px}.tabtools button{border:1px solid var(--line);background:none;color:var(--muted);padding:4px 7px;font:9px var(--mono)}
+.editorgrid{display:grid;grid-template-columns:1fr 1fr;min-height:335px}.pane{min-width:0}.pane+.pane{border-left:1px solid var(--line)}.panetitle{padding:7px 11px;border-bottom:1px solid #1d2630;color:var(--dim);font:9px var(--mono)}textarea{display:block;width:100%;height:300px;resize:vertical;border:0;background:#0b1016;color:#cbd7e4;padding:12px;font:10px/1.8 var(--mono);tab-size:2}.preview{height:300px;overflow:auto;padding:12px 14px;color:#c2ceda;font-size:11px}.preview h1,.preview h2,.preview h3{color:#eff5fa;line-height:1.3}.preview h1{font-size:20px}.preview h2{font-size:15px;border-bottom:1px solid var(--line);padding-bottom:5px}.preview h3{font-size:12px}.preview code{color:var(--cyan);background:#17212b;padding:2px 4px;font:10px var(--mono)}.preview pre{background:#070b10;border:1px solid var(--line);padding:9px;overflow:auto}.preview pre code{background:none}.preview blockquote{border-left:2px solid var(--cyan);margin:8px 0;padding:3px 9px;color:var(--muted)}.preview table{border-collapse:collapse;width:100%}.preview td,.preview th{border:1px solid var(--line);padding:5px;text-align:left}.preview li{margin:4px 0}.editorfoot{padding:7px 11px;border-top:1px solid var(--line);display:flex;justify-content:space-between;color:var(--dim);font:9px var(--mono)}
+.controls{padding:13px;display:grid;gap:12px}.field label{display:block;color:var(--muted);font:9px var(--mono);margin-bottom:5px}.field select{width:100%;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)}.policy{border:1px solid var(--line);background:#0a0f15;padding:10px}.policy .eyebrow{margin-bottom:5px}.policyrow{display:flex;justify-content:space-between;padding:5px 0;color:var(--muted);font-size:10px}.policyrow b{color:var(--green);font:9px var(--mono)}.policyrow .warn{color:var(--amber)}.runbuttons{display:flex;gap:7px}.runbuttons button{flex:1}.hint{font-size:10px;color:var(--dim);margin:0;line-height:1.6}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,.65fr);gap:13px}.filters{display:flex;gap:4px}.filter{border:1px solid var(--line);background:none;color:var(--muted);padding:4px 7px;font:9px var(--mono)}.filter.active{border-color:var(--cyan);color:var(--cyan)}.logs{max-height:260px;overflow:auto}.log{display:grid;grid-template-columns:65px 55px minmax(0,1fr);gap:8px;padding:9px 11px;border-bottom:1px solid #1c2530;font:9px/1.55 var(--mono)}.logtime{color:var(--dim)}.loglevel.info{color:var(--cyan)}.loglevel.ok{color:var(--green)}.loglevel.warn{color:var(--amber)}.loglevel.error{color:var(--red)}.logmsg{color:#b8c5d3;overflow-wrap:anywhere}.agent{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid #1c2530}.agent:last-child{border:0}.agenticon{width:28px;height:28px;display:grid;place-items:center;border:1px solid #28424c;background:#14212a;color:var(--cyan);font:11px var(--mono)}.agentinfo{flex:1}.agentinfo b{display:block;font-size:11px}.agentinfo small{color:var(--dim);font:9px var(--mono)}.ready{color:var(--green);font:9px var(--mono)}
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}.feature{background:var(--panel);padding:14px;min-height:95px}.feature b{color:var(--cyan);font:9px var(--mono)}.feature h3{font-size:12px;margin:9px 0 4px}.feature p{font-size:10px;color:var(--muted);margin:0}.footer{display:flex;justify-content:space-between;gap:10px;margin-top:27px;border-top:1px solid var(--line);padding:15px 0;color:var(--dim);font:9px var(--mono)}.toast{position:fixed;right:16px;bottom:16px;padding:10px 13px;background:#12212a;border:1px solid #35616c;color:#c5f4f7;font:10px var(--mono);opacity:0;transition:.2s}.toast.show{opacity:1}
+@media(max-width:1000px){.app{grid-template-columns:185px 1fr}.workspace{grid-template-columns:1fr}.lower{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:650px){.app{display:block}.side{position:relative;height:auto;padding:10px;border:0;border-bottom:1px solid var(--line)}.brand{padding:0 4px 9px;border:0}.navlabel,.sidefoot{display:none}.nav{display:flex;overflow:auto;padding-top:8px}.nav a{white-space:nowrap;font-size:10px;padding:7px 9px}.nav a span{display:none}.top{height:45px;padding:0 13px}.content{padding:17px 12px}.head{display:block}.head h1{font-size:23px}.actions{margin-top:12px}.editorgrid{grid-template-columns:1fr}.pane+.pane{border-left:0;border-top:1px solid var(--line)}textarea,.preview{height:220px}.features{grid-template-columns:1fr 1fr}.footer{flex-direction:column}.log{grid-template-columns:48px 46px minmax(0,1fr);gap:5px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<div class="shell">
-<header><div class="brand"><i>W</i> / WEBSANDBOX</div><span class="tag">AUTOBOT · DASHBOARD PREVIEW</span></header>
-<main>
-<div class="intro">
-<div class="eyebrow">DEVELOPER AUTOMATION / CONTROL PLANE</div>
-<h1>Plan. Review.<br>Ship with control.</h1>
-<p>AutoBot is the WebSandBox developer-automation workspace. This GitHub Pages site is the static dashboard preview; task execution and persistent runtime services are not connected to this page.</p>
-<div class="links"><a href="https://github.com/WebSandBox/autobot">SOURCE REPOSITORY ↗</a><a href="https://github.com/WebSandBox/autobot/pulls">PULL REQUESTS ↗</a><a href="https://github.com/WebSandBox/autobot/actions">GITHUB ACTIONS ↗</a></div>
+<div class="app">
+<aside class="side">
+<a class="brand" href="#overview"><span class="mark">A</span><span><b>AGENT AUTORUN</b><small>WEBSANDBOX / WORKSPACE</small></span></a>
+<div class="navlabel">WORKSPACE</div>
+<nav class="nav"><a class="active" href="#overview"><span>◫</span>Overview</a><a href="#markdown"><span>⌘</span>Markdown tasks</a><a href="#runs"><span>≋</span>Run logs</a><a href="#agents"><span>◇</span>Agents</a><a href="#policy"><span>⊞</span>Execution policy</a></nav>
+<div class="sidefoot" id="backend-indicator"><i></i>API DISCONNECTED<br><br>SAFE SANDBOX · TOKEN AUTH</div>
+</aside>
+<main class="main">
+<header class="top"><div class="crumb">WebSandBox / <b>Agent Autorun</b></div><span class="env" id="runtime-badge">PREVIEW · API DISCONNECTED</span></header>
+<div class="content" id="overview">
+<div class="head"><div><div class="eyebrow">Markdown-first autonomous workflow</div><h1>Agent control center</h1><p>Viết yêu cầu bằng Markdown, chọn agent, kiểm tra quyền và theo dõi từng bước thực thi.</p></div><div class="actions"><button class="btn" id="reset">RESET DEMO</button><button class="btn primary" id="queue">＋ QUEUE TASK</button></div></div>
+<div class="notice" id="runtime-notice"><b>STATIC PREVIEW</b> Dashboard tĩnh được host riêng. Kết nối Cloudflare Worker staging để lưu task, lập kế hoạch validation và theo dõi audit events. GitHub Actions runner chỉ chạy bộ kiểm tra cố định; không thực thi prompt như shell. Không nhập token vào URL hoặc chia sẻ token.</div>
+<section class="panel" style="margin-bottom:18px;padding:13px">
+<div class="eyebrow">BACKEND CONNECTION</div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:9px">
+<input id="api-url" aria-label="Worker API URL" value="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev" placeholder="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
+<input id="api-token" aria-label="API Token" type="password" autocomplete="off" placeholder="Bearer token (not stored)" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
+<button class="btn" id="connect-api">CONNECT API</button><button class="btn" id="orchestrate">RUN 3 AGENTS</button>
 </div>
-<div class="grid">
-<section class="panel">
-<h2>01 / TASK SPECIFICATION</h2>
-<textarea id="task" spellcheck="false">---
-title: Verify repository
-agent: reviewer
-mode: plan
+<p class="hint" id="api-status" style="margin-top:8px">Disconnected · Token chỉ lưu trong bộ nhớ tab hiện tại. Backend cần cấu hình AGENT_API_TOKEN và AGENT_ALLOWED_ORIGIN.</p>
+</section>
+<section class="panel" id="approval-panel" style="margin-bottom:18px;padding:13px"><div class="panelhead"><b>APPROVAL GATE</b><small id="approval-count">NO ACTIVE TASK</small></div><div id="approval-list" class="hint">Run an orchestration task to review proposed changes. No patch is applied automatically.</div><div class="eyebrow" style="margin-top:12px">PROPOSED UNIFIED DIFF</div><pre id="diff-preview" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#080b10;border:1px solid var(--line);padding:12px;color:var(--muted);font:10px/1.6 var(--mono)">No diff artifact available.</pre></section>
+<div class="stats"><div class="stat"><label>TASKS TODAY</label><strong id="tasks">08</strong><small>Markdown task queue</small></div><div class="stat"><label>SUCCESSFUL RUNS</label><strong>06</strong><small>Demo telemetry</small></div><div class="stat"><label>REGISTERED AGENTS</label><strong>03</strong><small>Planner · Coder · Reviewer</small></div><div class="stat"><label>APPROVAL GATES</label><strong>02</strong><small>Write access · deploy</small></div></div>
+<div class="section" id="markdown"><h2>01 / MARKDOWN TASK WORKSPACE</h2><span>task.md · source + live preview</span></div>
+<div class="workspace">
+<section class="panel"><div class="panelhead"><b>NEW TASK / SPECIFICATION</b><small>MARKDOWN · UTF-8</small></div>
+<div class="tabs"><button class="tab active" id="edit-tab">EDITOR</button><button class="tab" id="preview-tab">PREVIEW</button><div class="tabtools"><button id="copy">COPY</button><button id="format">FORMAT</button></div></div>
+<div class="editorgrid"><div class="pane" id="source-pane"><div class="panetitle">TASK.MD / SOURCE</div><textarea id="md" spellcheck="false">---
+title: "Audit project and run tests"
+agent: coder
+mode: manual
+repository: WebSandBox/autobot
+ref: feat/issue-1-auto-assign
+risk: low
+permissions:
+  - read
+  - test
+  - build
 ---
 
-## Objective
-Review the selected repository change.
+# Objective
 
-## Acceptance
-- [ ] Inspect the proposed diff
-- [ ] Run the repository test suite
-- [ ] Review security and compatibility
-- [ ] Require human approval before merge or deployment</textarea>
-<div class="actions"><button id="copy">COPY TASK</button><button class="primary" id="repo">OPEN REPOSITORY ↗</button></div>
-<p class="small" id="message" aria-live="polite">Task text stays in this browser. This preview does not submit or execute tasks.</p>
-</section>
-<aside class="panel">
-<h2>02 / PLATFORM STATUS</h2>
-<div class="status"><i class="dot"></i><span>STATIC PREVIEW ONLINE</span></div>
-<div class="metric">GitHub Pages</div>
-<div class="small">HOSTING / STATIC SITE</div>
-<div class="list">
-<div class="item"><b>Dashboard</b><span>Available · responsive layout</span></div>
-<div class="item"><b>Task persistence</b><span>Not connected</span></div>
-<div class="item"><b>Execution runner</b><span>Not attached to this page</span></div>
-<div class="item"><b>Production access</b><span>Not configured</span></div>
+Review the repository and validate the current application state.
+
+## Tasks
+
+- [ ] Inspect project structure
+- [ ] Run the existing test suite
+- [ ] Run the production build
+- [ ] Summarize failures and recommended fixes
+
+## Execution rules
+
+- Do not modify production resources.
+- Do not expose secrets or environment variables.
+- Stop and request approval before destructive actions.
+
+## Expected output
+
+Return a Markdown report with:
+- Summary
+- Test and build results
+- Relevant log excerpts
+- Follow-up actions</textarea></div><div class="pane" id="render-pane"><div class="panetitle">RENDERED MARKDOWN / LIVE</div><div class="preview" id="rendered"></div></div></div>
+<div class="editorfoot"><span id="words">0 WORDS · 0 LINES</span><span>FRONTMATTER + GFM SUBSET</span></div></section>
+<section class="panel"><div class="panelhead"><b>RUN CONFIGURATION</b><small>POLICY CONTROL</small></div><div class="controls">
+<div class="field"><label>ASSIGNED AGENT</label><select id="agent"><option value="planner">Planner — task decomposition</option><option value="coder" selected>Coder — code & tests</option><option value="reviewer">Reviewer — audit & report</option></select></div>
+<div class="field"><label>EXECUTION MODE</label><select id="mode"><option value="manual">Manual approval</option><option value="autorun" selected>Autorun — allowed commands</option><option value="plan">Plan only — no execution</option></select></div>
+<div class="field"><label>SAFE COMMAND CATALOG</label><select id="command-id"><option value="node-version">Node.js version · node --version</option><option value="npm-version">npm version · npm --version</option><option value="git-version">Git version · git --version</option><option value="workspace-list">Sandbox file listing</option></select></div>\n<div class="field"><label>WORKSPACE TARGET</label><select id="target"><option>Current repository / feature branch</option><option>Isolated temporary workspace</option><option>Markdown only / no repository</option></select></div>
+<div class="policy" id="policy"><div class="eyebrow">ACTIVE GUARDRAILS</div><div class="policyrow"><span>Read repository files</span><b>ALLOW</b></div><div class="policyrow"><span>Run tests / lint</span><b>ALLOW</b></div><div class="policyrow"><span>Build artifacts</span><b>ALLOW</b></div><div class="policyrow"><span>Write / delete files</span><b class="warn">APPROVAL</b></div><div class="policyrow"><span>Secrets / production / deploy</span><b class="warn">DENY</b></div></div>
+<div class="runbuttons"><button class="btn" id="plan">GENERATE PLAN</button><button class="btn primary" id="run">QUEUE RUN →</button></div>
+<p class="hint">Autorun chỉ chạy command thuộc allowlist phía backend. Ghi/xóa file, truy cập secret, deploy hoặc thay đổi production cần approval gate hoặc bị từ chối.</p>
+</div></section></div>
+<div class="section" id="runs"><h2>02 / EXECUTION STREAM</h2><span id="log-count">4 EVENTS</span></div>
+<div class="lower"><section class="panel"><div class="panelhead"><b>RUN LOGS / EVENT FEED</b><div class="filters"><button class="filter active" data-filter="all">ALL</button><button class="filter" data-filter="info">INFO</button><button class="filter" data-filter="ok">OK</button><button class="filter" data-filter="warn">WARN</button></div></div><div class="logs" id="logs">
+<div class="log" data-level="info"><span class="logtime">03:12:04</span><span class="loglevel info">INFO</span><span class="logmsg">Workspace initialized · preview session</span></div>
+<div class="log" data-level="ok"><span class="logtime">03:12:05</span><span class="loglevel ok">SUCCESS</span><span class="logmsg">Markdown parser ready · task loaded</span></div>
+<div class="log" data-level="warn"><span class="logtime">03:12:06</span><span class="loglevel warn">NOTICE</span><span class="logmsg">Runner not connected · execution simulated</span></div>
+<div class="log" data-level="info"><span class="logtime">03:12:07</span><span class="loglevel info">INFO</span><span class="logmsg">Policy loaded · read, test, build allowed in preview</span></div>
+</div></section>
+<section class="panel" id="agents"><div class="panelhead"><b>AGENT POOL</b><small>3 REGISTERED</small></div><div style="padding:5px 13px">
+<div class="agent"><div class="agenticon">P</div><div class="agentinfo"><b>Planner</b><small>Decompose · prioritize · plan</small></div><span class="ready">READY</span></div>
+<div class="agent"><div class="agenticon">C</div><div class="agentinfo"><b>Coder</b><small>Implement · test · build</small></div><span class="ready">READY</span></div>
+<div class="agent"><div class="agenticon">R</div><div class="agentinfo"><b>Reviewer</b><small>Audit · security · report</small></div><span class="ready">READY</span></div>
+<p class="hint">Agent adapters, model providers and isolated execution workers are not connected in this static preview.</p></div></section></div>
+<div class="section"><h2>03 / MARKDOWN + AGENT CAPABILITIES</h2><span>AUTHOR · RUN · INSPECT · EXPORT</span></div>
+<div class="features">
+<article class="feature"><b>01 / AUTHOR</b><h3>Markdown + Frontmatter</h3><p>Task metadata, headings, checklists, code fences, tables and expected output.</p></article>
+<article class="feature"><b>02 / ORCHESTRATE</b><h3>Multi-agent routing</h3><p>Planner → Coder → Reviewer with ownership and handoff events.</p></article>
+<article class="feature"><b>03 / EXECUTE</b><h3>Allowlisted commands</h3><p>Policy-based runner with timeout, workspace isolation and approval gates.</p></article>
+<article class="feature"><b>04 / OBSERVE</b><h3>Structured run logs</h3><p>Timestamp, severity, agent, command, exit code and expandable output.</p></article>
+<article class="feature"><b>05 / REVIEW</b><h3>Diff & artifacts</h3><p>Inspect file changes, test reports and generated Markdown before accepting.</p></article>
+<article class="feature"><b>06 / CONTROL</b><h3>Audit & permissions</h3><p>Run cancellation, approval history, secret redaction and audit trail.</p></article>
 </div>
-<div class="notice">Preview boundary: the task editor is browser-local only. No backend API, AI provider, repository write, or deployment action is invoked from this page.</div>
-</aside>
-</div>
-</main>
-<footer><span>WEBSANDBOX / AUTOBOT</span><span>STATIC PREVIEW · HUMAN CONTROL</span></footer>
-</div>
+<footer class="footer"><span>WEBSANDBOX / AGENT AUTORUN · AGENT RUNTIME / PREVIEW</span><span>ISOLATED RUNNER REQUIRED · NO PRODUCTION ACCESS</span></footer>
+</div></main></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
-const message=document.querySelector("#message");
-document.querySelector("#copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(document.querySelector("#task").value);message.textContent="Task copied to clipboard.";}catch{message.textContent="Clipboard access is unavailable in this browser.";}});
-document.querySelector("#repo").addEventListener("click",()=>window.open("https://github.com/WebSandBox/autobot","_blank","noopener"));
+(()=>{const $=id=>document.getElementById(id),md=$("md"),rendered=$("rendered"),logs=$("logs");let filter="all",taskCount=8;
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/\*(.+?)\*/g,"<em>$1</em>").replace(/\`([^\`]+)\`/g,"<code>$1</code>");
+function render(source){let lines=source.replace(/^---\s*\n[\s\S]*?\n---\s*\n?/,"").split("\n"),out="",code=false,buf=[],list=false;const close=()=>{if(list){out+="</ul>";list=false;}};for(const line of lines){if(line.trim().startsWith("\`\`\`")){close();if(!code){code=true;buf=[];}else{out+="<pre><code>"+esc(buf.join("\n"))+"</code></pre>";code=false;}continue;}if(code){buf.push(line);continue;}close();if(!line.trim())continue;if(/^#{1,3}\s/.test(line)){let n=line.match(/^#+/)[0].length;out+="<h"+n+">"+inline(line.replace(/^#{1,3}\s/,""))+"</h"+n+">";}else if(/^>\s?/.test(line)){out+="<blockquote>"+inline(line.replace(/^>\s?/,""))+"</blockquote>";}else if(/^\s*[-*+]\s/.test(line)){if(!list){out+="<ul>";list=true;}out+="<li>"+inline(line.replace(/^\s*[-*+]\s/,"").replace(/^\[([ xX])\]\s/,(m,c)=>c.toLowerCase()==="x"?"☑ ":"☐ "))+"</li>";}else{out+="<p>"+inline(line)+"</p>";}}close();if(code)out+="<pre><code>"+esc(buf.join("\n"))+"</code></pre>";return out;}
+function update(){rendered.innerHTML=render(md.value);$("words").textContent=(md.value.trim()?md.value.trim().split(/\s+/).length:0)+" WORDS · "+md.value.split("\n").length+" LINES";}
+function toast(s){let t=$("toast");t.textContent=s;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2100);}
+function log(level,msg){let row=document.createElement("div");row.className="log";row.dataset.level=level;let time=document.createElement("span");time.className="logtime";time.textContent=new Date().toLocaleTimeString("en-GB",{hour12:false});let lv=document.createElement("span");lv.className="loglevel "+level;lv.textContent=level.toUpperCase();let text=document.createElement("span");text.className="logmsg";text.textContent=msg;row.append(time,lv,text);logs.prepend(row);$("log-count").textContent=logs.children.length+" EVENTS";apply();}
+function apply(){[...logs.children].forEach(x=>x.hidden=filter!=="all"&&x.dataset.level!==filter);}
+md.addEventListener("input",update);update();
+$("edit-tab").onclick=()=>{$("source-pane").hidden=false;$("render-pane").hidden=false;$("edit-tab").classList.add("active");$("preview-tab").classList.remove("active");};
+$("preview-tab").onclick=()=>{$("source-pane").hidden=true;$("render-pane").hidden=false;$("preview-tab").classList.add("active");$("edit-tab").classList.remove("active");};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(md.value);toast("Markdown copied");}catch{toast("Clipboard permission unavailable");}};
+$("format").onclick=()=>{md.value=md.value.replace(/\r\n/g,"\n").replace(/[ \t]+$/gm,"").trim()+"\n";update();toast("Whitespace normalized");};
+$("queue").onclick=()=>$("run").click();
+$("plan").onclick=()=>{log("info","Plan generated from Markdown specification (simulation).");log("ok","4 task steps identified · no commands executed.");toast("Plan preview generated");};
+$("run").onclick=()=>{let title=(md.value.match(/^title:\s*["']?(.+?)["']?\s*$/m)||[])[1]||"Markdown task";taskCount++;$("tasks").textContent=String(taskCount).padStart(2,"0");log("info","Queued: "+title+" · agent="+$("agent").value+" · mode="+$("mode").value);log($("mode").value==="plan"?"ok":"warn",$("mode").value==="plan"?"Plan-only mode · execution skipped.":"Simulation only: runner endpoint unavailable; no shell command invoked.");toast("Task added to preview queue");};
+$("reset").onclick=()=>{logs.innerHTML="";taskCount=8;$("tasks").textContent="08";$("log-count").textContent="0 EVENTS";log("info","Preview workspace reset.");toast("Demo reset");};
+document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{document.querySelectorAll(".filter").forEach(x=>x.classList.remove("active"));b.classList.add("active");filter=b.dataset.filter;apply();});
+document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySelectorAll(".nav a").forEach(x=>x.classList.remove("active"));a.classList.add("active");});
+})();
 </script>
-</body>
-</html>
+
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ let base="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev",token="",connected=false,activeTask=null,poll=null,lastEventCount=0;
+ $("api-url").value=base;
+ const request=async(path,options={})=>{
+   const response=await fetch(base+path,{...options,headers:{"content-type":"application/json","authorization":"Bearer "+token,...(options.headers||{})}});
+   const data=await response.json().catch(()=>({error:"Invalid API response"}));
+   if(!response.ok)throw new Error(data.error||("HTTP "+response.status));
+   return data;
+ };
+ const status=(message,ok=false)=>{
+   $("api-status").textContent=message;
+   $("runtime-notice").textContent=(ok?"CONNECTED · ":"RUNTIME STATUS · ")+message;
+   $("runtime-badge").textContent=ok?"STAGING API CONNECTED":"PREVIEW · API DISCONNECTED";
+   $("backend-indicator").innerHTML="<i></i>"+(ok?"STAGING API CONNECTED":"API DISCONNECTED")+"<br><br>SAFE STAGING · TOKEN AUTH";
+ };
+ $("connect-api").onclick=async()=>{
+   base=$("api-url").value.trim().replace(/\/+$/,"");token=$("api-token").value;
+   if(!/^https:\/\//i.test(base)||!token){connected=false;status("Enter the staging API URL and bearer token.");return;}
+   try{
+     const health=await fetch(base+"/health");
+     const data=await health.json();
+     if(!health.ok||!data.ok)throw new Error("Worker health check failed");
+     await request("/api/v1/tasks");
+     connected=true;
+     status("Worker healthy · D1 "+(data.database?"bound":"missing")+" · API authentication passed · "+(data.runnerConfigured?"runner configured":"runner token pending"),true);
+     await loadTasks();
+   }catch(error){connected=false;status(error.message);}
+ };
+ function addEvent(event){
+   const row=document.createElement("div");row.className="log";
+   const level=event.event==="runner.completed"?"ok":event.event==="runner.claimed"?"info":event.event==="task.queued"?"warn":"info";
+   row.dataset.level=level;
+   const values=[
+     ["logtime",new Date(event.created_at).toLocaleTimeString("en-GB",{hour12:false})],
+     ["loglevel "+level,level.toUpperCase()],
+     ["logmsg",event.event+(event.detail?" · "+event.detail:"")]
+   ];
+   for(const [cls,value] of values){const el=document.createElement("span");el.className=cls;el.textContent=value;row.append(el);}
+   $("logs").prepend(row);
+   $("log-count").textContent=$("logs").children.length+" EVENTS";
+ }
+ async function loadTasks(){
+   const data=await request("/api/v1/tasks");
+   $("tasks").textContent=String(data.tasks.length).padStart(2,"0");
+   if(data.tasks.length&&!activeTask)activeTask=data.tasks[0].id;
+ }
+ async function refresh(){
+   if(!activeTask||!connected)return;
+   try{
+     const [taskData,eventData]=await Promise.all([
+       request("/api/v1/tasks/"+activeTask),
+       request("/api/v1/tasks/"+activeTask+"/events")
+     ]);
+     const events=eventData.events||[];
+     for(const event of events.slice(lastEventCount))addEvent(event);
+     lastEventCount=events.length;
+     const task=taskData.task;
+     $("approval-count").textContent=task.status.toUpperCase();
+     $("approval-list").textContent="Task "+task.id+" · "+task.status+" · "+task.title;
+     $("diff-preview").textContent=task.plan||"No plan generated.";
+     if(["succeeded","failed","cancelled"].includes(task.status)){clearInterval(poll);poll=null;}
+   }catch(error){status("Refresh failed: "+error.message);clearInterval(poll);poll=null;}
+ }
+ async function createTask(){
+   if(!connected)throw new Error("Connect the Cloudflare staging API first.");
+   const title=( $("md").value.match(/^title:\s*["']?(.+?)["']?\s*$/m)||[] )[1]||"Markdown task";
+   const data=await request("/api/v1/tasks",{method:"POST",body:JSON.stringify({title,prompt:$("md").value})});
+   activeTask=data.id;lastEventCount=0;
+   clearInterval(poll);poll=setInterval(refresh,3000);
+   await refresh();
+   return activeTask;
+ }
+ async function generatePlan(){
+   const id=await createTask();
+   const result=await request("/api/v1/tasks/"+id+"/plan",{method:"POST",body:"{}"});
+   $("diff-preview").textContent=result.plan;
+   status("Plan created · no code executed · task "+id,true);
+   await refresh();
+ }
+ $("run").onclick=async()=>{
+   try{
+     const id=await createTask();
+     if($("mode").value==="plan"){await request("/api/v1/tasks/"+id+"/plan",{method:"POST",body:"{}"});status("Plan-only task saved · no execution queued · "+id,true);}
+     else{const result=await request("/api/v1/tasks/"+id+"/run",{method:"POST",body:JSON.stringify({commandId:$("command-id").value})});status("Task "+id+" · "+result.status,true);}
+     await refresh();
+   }catch(error){status(error.message);}
+ };
+ $("queue").onclick=()=>$("run").click();
+ $("plan").onclick=async()=>{try{await generatePlan();}catch(error){status(error.message);}};
+ $("orchestrate").onclick=async()=>{try{await generatePlan();status("Multi-agent orchestration is not enabled in this staging phase. A fixed validation plan was saved.",true);}catch(error){status(error.message);}};
+ $("connect-api").addEventListener("keydown",e=>{if(e.key==="Enter")$("connect-api").click();});
+})();
+</script>
+</body></html>

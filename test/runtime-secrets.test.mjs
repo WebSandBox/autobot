@@ -28,17 +28,24 @@ test("runtime secrets endpoint rejects untrusted browser origins",async()=>{
 test("runtime secrets are encrypted at rest and never returned to the client",async()=>{
  const {env,values}=vaultEnv();
  const secret="re_test_sensitive_value_123";
- const save=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/save",{method:"POST",headers:adminHeaders,body:JSON.stringify({values:{RESEND_API_KEY:secret,AUTH_EMAIL_FROM:"AutoBot <auth@example.com>"}})}),env);
+ const encryptionKey=btoa("12345678901234567890123456789012");
+ const values={RESEND_API_KEY:secret,AUTH_EMAIL_FROM:"AutoBot <auth@example.com>",GITHUB_AUTH_CLIENT_ID:"github-client",GITHUB_AUTH_CLIENT_SECRET:"github-secret",TOKEN_ENCRYPTION_KEY:encryptionKey};
+ const save=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/save",{method:"POST",headers:adminHeaders,body:JSON.stringify({values})}),env);
  assert.equal(save.status,200);
  const saved=await save.json();
- assert.deepEqual(saved.savedNames.sort(),["AUTH_EMAIL_FROM","RESEND_API_KEY"]);
+ assert.deepEqual(saved.savedNames.sort(),["AUTH_EMAIL_FROM","GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","RESEND_API_KEY","TOKEN_ENCRYPTION_KEY"]);
  assert.doesNotMatch(JSON.stringify(saved),/re_test_sensitive_value_123/);
  assert.notEqual(values.get("RESEND_API_KEY").ciphertext,secret);
  const status=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/status",{headers:adminHeaders}),env);
  assert.equal(status.status,200);
  const statusBody=await status.json();
- assert.deepEqual(statusBody.configured.map(x=>x.name).sort(),["AUTH_EMAIL_FROM","RESEND_API_KEY"]);
+ assert.deepEqual(statusBody.configured.map(x=>x.name).sort(),["AUTH_EMAIL_FROM","GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","RESEND_API_KEY","TOKEN_ENCRYPTION_KEY"]);
  assert.doesNotMatch(JSON.stringify(statusBody),/re_test_sensitive_value_123/);
+ const origin="https://preview.autobot-staging-preview.pages.dev";
+ const oauth=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to="+encodeURIComponent(origin),{headers:{origin}}),env);
+ assert.equal(oauth.status,302);
+ assert.equal(new URL(oauth.headers.get("location")).searchParams.get("client_id"),"github-client");
+ assert.equal(new URL(oauth.headers.get("location")).searchParams.get("redirect_uri"),origin+"/auth/github/callback");
 });
 
 test("runtime secrets API rejects unsupported keys and empty payloads",async()=>{

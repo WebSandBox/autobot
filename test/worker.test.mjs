@@ -57,5 +57,5 @@ test("custom AutoBot domain uses oauth.autobot.ai callback and allows ask.autobo
 test("dedicated browser OAuth callback route is registered",async()=>{
  const r=await worker.fetch(new Request("https://oauth.autobot.ai/oauth/callback/github"),env);
  assert.equal(r.status,400);
- assert.match(await r.text(),/Missing OAuth code and state/);
+ assert.match(await r.text(),/Missing OAuth code or state/);
 });

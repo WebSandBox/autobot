@@ -27,6 +27,19 @@ Keep existing `DB` and `TOKEN_ENCRYPTION_KEY`. The Pages Functions proxy `/api/*
 
 Resend must have a verified sending domain before arbitrary users can receive verification and reset messages. If mail delivery is not configured, registration fails closed with a clear setup error; it does not create a usable account. The resend-verification endpoint can be used after mail is configured.
 
+## Variables & Secrets administration page
+
+Open the staging-only page manually at `/settings/variables-secrets/`. It is intentionally not linked from the main dashboard navigation.
+
+- Unlock with the existing staging `AUTOBOT_API_TOKEN`; it is held in page memory only and is cleared after saving or locking.
+- Enter one or more values and choose **Confirm & Save**. The form clears and collapses; the overview displays configured names only, never values.
+- **Open Editor** requires the administrator token again. The page never uses localStorage/sessionStorage and never returns secret values from the API.
+- The API accepts only the allowlisted configuration names and requires the bearer token plus a staging Pages origin.
+- Values are encrypted with AES-GCM before being written to D1. The vault key is derived with HKDF from the existing `AUTOBOT_API_TOKEN`, which remains a Cloudflare Worker secret. Rotating that token without re-encrypting the vault makes stored values unreadable.
+- This is AutoBot's encrypted runtime configuration vault, not Cloudflare's native Worker Variables and Secrets panel. The Worker reads the encrypted values at runtime; they are not written into Cloudflare's environment bindings.
+
+Apply `migrations/0005_runtime_secrets_vault.sql` to staging D1 before using the page. Configure the GitHub OAuth client ID/secret, base64 32-byte `TOKEN_ENCRYPTION_KEY`, Resend API key and verified sender, and staging origins. The token encryption key must decode to exactly 32 bytes.
+
 ## Endpoints
 
 - `POST /api/v1/auth/register` — { email, password }; creates a pending account and sends a verification link.

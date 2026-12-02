@@ -260,6 +260,9 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
  };
  const status=(message,ok=false)=>{
    $("api-status").textContent=message;
+   $("api-status").dataset.message="1";
+   $("api-status").dataset.connected=ok?"true":"false";
+   $("runtime-notice").dataset.runtimeMessage=message;
    $("runtime-notice").textContent=(ok?"CONNECTED · ":"RUNTIME STATUS · ")+message;
    $("runtime-badge").textContent=ok?"STAGING API CONNECTED":"PREVIEW · API DISCONNECTED";
    $("backend-indicator").innerHTML="<i></i>"+(ok?"STAGING API CONNECTED":"API DISCONNECTED")+"<br><br>SAFE STAGING · TOKEN AUTH";
@@ -465,7 +468,8 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
   text('#reset',copy.reset);text('#queue',copy.queue);
   const notice=document.getElementById('runtime-notice');if(notice)notice.innerHTML=copy.notice;
   text('.connection-panel .eyebrow',copy.backend);text('#connect-api',copy.connectApi);text('#orchestrate',copy.orchestrate);
-  if(!document.getElementById('api-status')?.dataset.connected)text('#api-status',copy.apiHint);
+  if(!document.getElementById('api-status')?.dataset.message)text('#api-status',copy.apiHint);
+  const runtimeNotice=document.getElementById('runtime-notice');if(runtimeNotice?.dataset.runtimeMessage)runtimeNotice.textContent=(runtimeNotice.dataset.runtimeMessage.toLowerCase().includes('healthy')?(activeLang==='vi'?'ĐÃ KẾT NỐI · ':'CONNECTED · '):(activeLang==='vi'?'TRẠNG THÁI · ':'RUNTIME STATUS · '))+runtimeNotice.dataset.runtimeMessage;
   text('#approval-panel .panelhead b',copy.approval);text('#approval-count',copy.noTask);text('#diff-preview',copy.noDiff);
   document.querySelectorAll('.stat label').forEach((el,i)=>{if(copy.stats[i])el.textContent=copy.stats[i];});
   document.querySelectorAll('.stat small').forEach((el,i)=>{if(copy.statsSub[i])el.textContent=copy.statsSub[i];});

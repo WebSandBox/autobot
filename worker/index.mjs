@@ -113,7 +113,7 @@ async function authCallback(req,env,p) {
   if(!row||row.expires_at<=stamp())return new Response("Invalid or expired OAuth state.",{status:400});
   const consumed=await env.DB.prepare("UPDATE auth_oauth_states SET consumed_at=? WHERE id=? AND consumed_at IS NULL").bind(stamp(),row.id).run();
   if(!consumed.meta?.changes)return new Response("OAuth state has already been used.",{status:409});
-  const clientId=env[p==="github"?"GITHUB_CLIENT_ID":"GITLAB_CLIENT_ID"],secret=env[p==="github"?"GITHUB_CLIENT_SECRET":"GITLAB_CLIENT_SECRET"];
+  const clientId=env[p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID"],secret=env[p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET"];
   if(!clientId||!secret)return new Response("OAuth credentials are not configured.",{status:503});
   const verifier=await decrypt(row.verifier_ciphertext,row.verifier_iv,env);
   const form=new URLSearchParams({client_id:clientId,client_secret:secret,code,redirect_uri:row.redirect_uri,code_verifier:verifier,grant_type:"authorization_code"});

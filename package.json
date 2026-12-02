@@ -1,7 +1,12 @@
 {
-  "name": "demo-repo",
-  "version": "0.2.0",
-  "description": "A sample package.json",
+  "name": "autobot-staging",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check:worker": "node --check worker/worker.js && node --check worker/policy.mjs"
+  },
   "dependencies": {
     "@primer/css": "17.0.1"
   },

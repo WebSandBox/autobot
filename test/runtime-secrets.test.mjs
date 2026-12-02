@@ -4,11 +4,11 @@ import worker from "../worker/index.mjs";
 
 function vaultEnv(){
  const values=new Map();
- const db={prepare(sql){return {bind(...args){return {
+ const db={prepare(sql){const statement={bind(...args){return {
   run:async()=>{if(sql.startsWith("INSERT INTO autobot_runtime_secrets"))values.set(args[0],{name:args[0],ciphertext:args[1],iv:args[2],updated_at:args[3]});return {meta:{changes:1}}},
   all:async()=>({results:[...values.values()].map(({name,updated_at})=>({name,updated_at}))}),
   first:async()=>values.get(args[0])||null
- };}}}};
+ };}};statement.all=async()=>({results:[...values.values()].map(({name,updated_at})=>({name,updated_at}))});statement.first=async()=>null;return statement;}};
  return {env:{AUTOBOT_API_TOKEN:"test-token",DB:db},values};
 }
 const adminHeaders={"authorization":"Bearer test-token","origin":"https://preview.autobot-staging-preview.pages.dev","content-type":"application/json"};

@@ -47,30 +47,30 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 </section>
 <div id="settingsPanel" class="hidden fixed inset-0 z-[60] bg-black/30 items-end sm:items-center justify-center p-3">
  <div class="bg-white w-full max-w-md p-5 shadow-xl"><div class="flex justify-between items-center mb-4"><b class="text-sm">Connection settings</b><button onclick="settings(false)"><i data-lucide="x"></i></button></div>
- <label class="block text-[10px] text-gray-500 mb-1">Worker API URL</label><input id="apiUrl" class="w-full border p-3 text-xs mb-3" value="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev">
- <label class="block text-[10px] text-gray-500 mb-1">Staging API token (session only)</label><input id="apiToken" type="password" autocomplete="off" placeholder="Paste token locally; never share in chat" class="w-full border p-3 text-xs mb-3">
+ <p class="text-xs text-gray-500 mb-4">Authentication is inherited from your AutoBot login session. No API token is required here.</p>
  <label class="block text-[10px] text-gray-500 mb-1">Connected repository (optional)</label><input id="repoId" placeholder="Repository ID returned by API" class="w-full border p-3 text-xs mb-4">
  <div class="flex gap-2"><button onclick="saveSettings()" class="bg-black text-white px-4 py-2 text-xs">Save in this tab</button><button onclick="testConnection()" class="border px-4 py-2 text-xs">Test connection</button></div><p id="settingsStatus" class="text-[10px] text-gray-400 mt-3">Token is kept in memory only and is not sent to analytics.</p></div>
 </div>
 <script>
 lucide.createIcons();
-const state={token:"",api:"https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev",repo:"",busy:false,turns:[]};
+const state={repo:"",busy:false,turns:[]};
 const $=id=>document.getElementById(id);
 function menu(open){$("sidebar").classList.toggle("-translate-x-full",!open);$("scrim").classList.toggle("open",open)}
-function settings(open=true){$("settingsPanel").classList.toggle("hidden",!open);$("settingsPanel").classList.toggle("flex",open);if(open){$("apiUrl").value=state.api;$("repoId").value=state.repo;$("apiToken").value=state.token}}
-function saveSettings(){state.api=$("apiUrl").value.trim().replace(/\/$/,"");state.token=$("apiToken").value.trim();state.repo=$("repoId").value.trim();$("settingsStatus").textContent="Settings stored in this tab memory.";settings(false)}
-async function testConnection(){saveSettings();try{const r=await fetch(state.api+"/health");const d=await r.json();$("settingsStatus").textContent=r.ok?"Worker healthy · "+(d.service||"API"):"Worker returned HTTP "+r.status}catch(e){$("settingsStatus").textContent="Connection failed: "+e.message}settings(true)}
+function settings(open=true){$("settingsPanel").classList.toggle("hidden",!open);$("settingsPanel").classList.toggle("flex",open);if(open){$("repoId").value=state.repo}}
+function saveSettings(){state.repo=$("repoId").value.trim();$("settingsStatus").textContent="Repository preference stored in this tab.";settings(false)}
+async function testConnection(){try{const r=await fetch("/api/v1/auth/session",{credentials:"include",cache:"no-store"});const d=await r.json();$("settingsStatus").textContent=r.ok&&d.authenticated?"AutoBot session active":"Session expired. Sign in again."}catch(e){$("settingsStatus").textContent="Session check failed: "+e.message}settings(true)}
 function addBubble(text,kind){const el=document.createElement("div");el.className="bubble "+(kind==="user"?"user":"assistant");if(kind==="user")el.textContent=text;else{const tag=document.createElement("div");tag.className="text-[10px] uppercase tracking-widest text-blue-600 font-bold mb-2";tag.textContent="AUTOBOT";const body=document.createElement("div");body.className="assistant-card text-sm leading-6";body.textContent=text;el.append(tag,body)}$("messages").append(el);$("messages").scrollTop=$("messages").scrollHeight;return el}
-async function sendPrompt(){if(state.busy)return;const prompt=$("prompt").value.trim();if(!prompt)return;if(!state.token){settings(true);$("settingsStatus").textContent="Configure the staging API token in this tab before sending.";return}
+async function sendPrompt(){if(state.busy)return;const prompt=$("prompt").value.trim();if(!prompt)return;
  state.busy=true;$("send").disabled=true;$("welcome").classList.add("hidden");$("suggestions").classList.add("hidden");$("messages").classList.remove("hidden");$("messages").classList.add("flex");$("prompt").value="";addBubble(prompt,"user");
  const pending=addBubble("Connecting to AutoBot AI runtime…","assistant");
- try{const r=await fetch(state.api+"/api/v1/ai/plan",{method:"POST",headers:{"authorization":"Bearer "+state.token,"content-type":"application/json"},body:JSON.stringify({prompt,repository_id:state.repo||null})});const data=await r.json();if(!r.ok)throw new Error(data.error||("HTTP "+r.status));pending.remove();const answer=typeof data.plan==="string"?data.plan:JSON.stringify(data.plan,null,2);addBubble(answer,"assistant");$("output").textContent=answer;$("workspace").classList.add("open");}
+ try{const r=await fetch("/api/v1/ai/plan",{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify({prompt,repository_id:state.repo||null})});const data=await r.json();if(!r.ok)throw new Error(data.error||("HTTP "+r.status));pending.remove();const answer=typeof data.plan==="string"?data.plan:JSON.stringify(data.plan,null,2);addBubble(answer,"assistant");$("output").textContent=answer;$("workspace").classList.add("open");}
  catch(e){pending.remove();addBubble("Không thể gọi AI runtime: "+e.message+"\n\nKhông có mã giả lập nào được tạo. Kiểm tra API token và Workers AI binding AI trong Worker staging.","assistant")}
  finally{state.busy=false;$("send").disabled=false}
 }
 function tab(which){const code=which==="code";$("codePane").classList.toggle("hidden",!code);$("previewPane").classList.toggle("hidden",code);$("codeTab").classList.toggle("active",code);$("previewTab").classList.toggle("active",!code)}
 function closeWorkspace(){$("workspace").classList.remove("open")}
 function newChat(){$("messages").replaceChildren();$("messages").classList.add("hidden");$("messages").classList.remove("flex");$("welcome").classList.remove("hidden");$("suggestions").classList.remove("hidden");$("output").textContent="";closeWorkspace();menu(false)}
+fetch("/api/v1/auth/session",{credentials:"include",cache:"no-store"}).then(async r=>{if(!r.ok){location.replace("/login/");return}const session=await r.json();if(!session.authenticated)location.replace("/login/")}).catch(()=>location.replace("/login/"));
 document.querySelectorAll(".suggest").forEach(b=>b.addEventListener("click",()=>{$("prompt").value=b.dataset.prompt;$("prompt").focus()}));
 $("prompt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendPrompt()}});
 </script>

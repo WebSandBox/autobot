@@ -164,7 +164,7 @@ function authReturnOrigin(req,env) {
   } catch { return new URL(fallback).origin; }
 }
 const normalizeEmail = value => String(value||"").trim().toLowerCase();
-const validEmail = value => value.length<=254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value);
+const validEmail = value => value.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 const passwordHash = async (password,salt) => {
   const key=await crypto.subtle.importKey("raw",enc(password),"PBKDF2",false,["deriveBits"]);
   return b64(await crypto.subtle.deriveBits({name:"PBKDF2",salt:un64(salt),iterations:310000,hash:"SHA-256"},key,256));
@@ -266,8 +266,8 @@ async function route(req,env) {
   const cb=path.match(/^\/oauth\/(github|gitlab)\/callback$/);
   if(cb&&method==="GET")return finishOAuth(req,env,cb[1]);
   if(path==="/health"&&method==="GET")return json({ok:true,service:"autobot-staging-worker"});
-  const authStartMatch=path.match(/^\/auth\/(github|gitlab)\/start$/);
-  const authCallbackMatch=path.match(/^\/auth\/(github|gitlab)\/callback$/);
+  const authStartMatch=path.match(/^\/auth\/github\/start$/);
+  const authCallbackMatch=path.match(/^\/auth\/github\/callback$/);
   if(authStartMatch&&method==="GET")return authStart(req,env,authStartMatch[1]);
   if(authCallbackMatch&&method==="GET")return authCallback(req,env,authCallbackMatch[1]);
   if(path==="/api/v1/auth/register"&&method==="POST")return authRegister(req,env);

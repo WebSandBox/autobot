@@ -5,7 +5,7 @@ workers_dev = true
 
 [vars]
 WORKER_ORIGIN = "https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev"
-DASHBOARD_ORIGIN = "https://e2ad2273.autobot-staging-preview.pages.dev"
+DASHBOARD_ORIGIN = "https://feat-autobot-login-register.autobot-staging-preview.pages.dev"
 AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 
 [[d1_databases]]

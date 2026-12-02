@@ -11,7 +11,7 @@ const un64 = x => Uint8Array.from(atob(x.replace(/-/g,"+").replace(/_/g,"/")+"==
 const rand = n => crypto.getRandomValues(new Uint8Array(n));
 const digest = async x => b64(await crypto.subtle.digest("SHA-256",enc(x)));
 const stamp = () => new Date().toISOString();
-const RUNTIME_CONFIG_KEYS = new Set(["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","RESEND_API_KEY","AUTH_EMAIL_FROM","DASHBOARD_ORIGIN","WORKER_ORIGIN"]);
+const RUNTIME_CONFIG_KEYS = new Set(["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","DASHBOARD_ORIGIN","WORKER_ORIGIN"]);
 async function runtimeVaultKey(env) {
   if(!env.AUTOBOT_API_TOKEN)throw Error("Runtime vault root key is unavailable");
   const material=await crypto.subtle.importKey("raw",enc(env.AUTOBOT_API_TOKEN),"HKDF",false,["deriveKey"]);
@@ -274,24 +274,6 @@ async function verifyPassword(password,salt,storedHash,env) {
 }
 const passwordRecord = async (password,env) => {const salt=b64(rand(16));return {salt,hash:await passwordHash(password,salt,env,"v2")};};
 const safeEqual = (a,b) => {if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;};
-async function sendAuthEmail(env,to,subject,html) {
-  const apiKey=await getRuntimeValue(env,"RESEND_API_KEY"),from=await getRuntimeValue(env,"AUTH_EMAIL_FROM");
-  if(!apiKey||!from)throw Error("Email delivery is not configured");
-  const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+apiKey,"content-type":"application/json"},body:JSON.stringify({from,to:[to],subject,html})});
-  if(!response.ok)throw Error("Email delivery failed");
-}
-async function issueEmailToken(env,userId,email,type,returnOrigin) {
-  const token=b64(rand(32)),expires=new Date(Date.now()+ (type==="verify"?86400000:3600000)).toISOString();
-  const table=type==="verify"?"auth_email_verifications":"auth_password_resets";
-  await env.DB.prepare("DELETE FROM "+table+" WHERE user_id=?").bind(userId).run();
-  await env.DB.prepare("INSERT INTO "+table+" (id,user_id,token_hash,created_at,expires_at) VALUES (?,?,?,?,?)")
-    .bind(crypto.randomUUID(),userId,await digest(token),stamp(),expires).run();
-  const action=type==="verify"?"verify":"reset";
-  const link=returnOrigin+"/login/?"+action+"="+encodeURIComponent(token);
-  const title=type==="verify"?"Verify your AutoBot email":"Reset your AutoBot password";
-  const copy=type==="verify"?"Confirm your email address to activate your AutoBot account.":"Use this secure link to choose a new AutoBot password.";
-  await sendAuthEmail(env,email,title,`<div style="font-family:Arial,sans-serif;background:#050505;color:#f5f5f5;padding:32px"><h2>AutoBot</h2><p>${copy}</p><p><a style="display:inline-block;background:#d7ff5f;color:#050505;padding:14px 20px;text-decoration:none" href="${link}">${title}</a></p><p>This link expires in ${type==="verify"?"24 hours":"1 hour"}. If you did not request this, ignore this email.</p></div>`);
-}
 async function createBrowserSession(userId) {
   const session=b64(rand(32)),csrf=b64(rand(24)),expires=new Date(Date.now()+7*86400000).toISOString();
   return {session,csrf,expires,hash:await digest(session)};
@@ -301,69 +283,24 @@ async function authRegister(req,env) {
   const body=await req.json(),email=normalizeEmail(body.email),password=String(body.password||"");
   if(!validEmail(email))return err("Enter a valid email address");
   if(password.length<12||password.length>128)return err("Password must be 12–128 characters");
-  const existing=await env.DB.prepare("SELECT id,email_verified_at FROM auth_users WHERE email=?").bind(email).first();
-  if(existing?.email_verified_at)return err("An account already exists for this email",409);
-  if(existing) {
-    try { await issueEmailToken(env,existing.id,email,"verify",await authReturnOrigin(req,env)); }
-    catch(_) { return err("Account is pending verification but email delivery failed. Configure email delivery and request a new verification link.",503); }
-    return json({registered:false,verificationRequired:true,message:"This account is awaiting email verification. A new link has been sent."},202);
-  }
+  const existing=await env.DB.prepare("SELECT id FROM auth_users WHERE email=?").bind(email).first();
+  if(existing)return err("An account already exists for this email",409);
   const record=await passwordRecord(password,env),now=stamp(),userId=crypto.randomUUID();
-  await env.DB.prepare("INSERT INTO auth_users (id,email,display_name,avatar_url,password_hash,password_salt,email_verified_at,created_at,updated_at) VALUES (?,?,?,NULL,?,?,NULL,?,?)")
-    .bind(userId,email,email.split("@")[0],record.hash,record.salt,now,now).run();
-  try { await issueEmailToken(env,userId,email,"verify",await authReturnOrigin(req,env)); }
-  catch(_) { return err("Account saved but verification email could not be sent. Configure email delivery and request a new verification link.",503); }
-  return json({registered:true,verificationRequired:true,message:"Check your email for the verification link."},201);
+  await env.DB.prepare("INSERT INTO auth_users (id,email,display_name,avatar_url,password_hash,password_salt,email_verified_at,created_at,updated_at) VALUES (?,?,?,NULL,?,?,?,?,?)")
+    .bind(userId,email,email.split("@")[0],record.hash,record.salt,now,now,now).run();
+  return json({registered:true,message:"Account created. You can now sign in."},201);
 }
 async function authLogin(req,env) {
   if(!env.DB)return err("Authentication database unavailable",503);
   const body=await req.json(),email=normalizeEmail(body.email),password=String(body.password||"");
   if(!validEmail(email)||password.length>128)return err("Invalid email or password",401);
-  const user=await env.DB.prepare("SELECT id,password_hash,password_salt,email_verified_at FROM auth_users WHERE email=?").bind(email).first();
+  const user=await env.DB.prepare("SELECT id,password_hash,password_salt FROM auth_users WHERE email=?").bind(email).first();
   const matches=user?.password_hash&&user?.password_salt?await verifyPassword(password,user.password_salt,user.password_hash,env):false;
   if(!user||!matches)return err("Invalid email or password",401);
-  if(!user.email_verified_at)return err("Verify your email before signing in",403);
   const s=await createBrowserSession(user.id);
   await env.DB.prepare("INSERT INTO auth_user_sessions (id,user_id,session_hash,csrf_token,created_at,expires_at,last_seen_at) VALUES (?,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(),user.id,s.hash,s.csrf,stamp(),s.expires,stamp()).run();
   return new Response(JSON.stringify({authenticated:true}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":sessionCookie(s.session,604800,sharesAutoBotCookie(req))}});
-}
-async function authVerifyEmail(req,env) {
-  const body=await req.json(),token=String(body.token||"");
-  if(!token||!env.DB)return err("Invalid or expired verification link",400);
-  const row=await env.DB.prepare("SELECT v.id,v.user_id,v.expires_at,u.email FROM auth_email_verifications v JOIN auth_users u ON u.id=v.user_id WHERE v.token_hash=?").bind(await digest(token)).first();
-  if(!row||row.expires_at<=stamp())return err("Invalid or expired verification link",400);
-  await env.DB.prepare("UPDATE auth_users SET email_verified_at=?,updated_at=? WHERE id=?").bind(stamp(),stamp(),row.user_id).run();
-  await env.DB.prepare("DELETE FROM auth_email_verifications WHERE id=?").bind(row.id).run();
-  return json({verified:true});
-}
-async function authResendVerification(req,env) {
-  const body=await req.json(),email=normalizeEmail(body.email);
-  if(validEmail(email)&&env.DB){
-    const user=await env.DB.prepare("SELECT id,email,email_verified_at FROM auth_users WHERE email=?").bind(email).first();
-    if(user&&!user.email_verified_at){try{await issueEmailToken(env,user.id,user.email,"verify",await authReturnOrigin(req,env));}catch{}}
-  }
-  return json({sent:true,message:"If the account needs verification, an email will be sent."});
-}
-async function authRequestReset(req,env) {
-  const body=await req.json(),email=normalizeEmail(body.email);
-  if(validEmail(email)&&env.DB){
-    const user=await env.DB.prepare("SELECT id,email,email_verified_at FROM auth_users WHERE email=?").bind(email).first();
-    if(user?.email_verified_at){try{await issueEmailToken(env,user.id,user.email,"reset",await authReturnOrigin(req,env));}catch{}}
-  }
-  return json({sent:true,message:"If a verified account exists, password reset instructions will be emailed."});
-}
-async function authResetPassword(req,env) {
-  const body=await req.json(),token=String(body.token||""),password=String(body.password||"");
-  if(password.length<12||password.length>128)return err("Password must be 12–128 characters");
-  if(!token||!env.DB)return err("Invalid or expired reset link",400);
-  const row=await env.DB.prepare("SELECT id,user_id,expires_at FROM auth_password_resets WHERE token_hash=?").bind(await digest(token)).first();
-  if(!row||row.expires_at<=stamp())return err("Invalid or expired reset link",400);
-  const record=await passwordRecord(password,env);
-  await env.DB.prepare("UPDATE auth_users SET password_hash=?,password_salt=?,updated_at=? WHERE id=?").bind(record.hash,record.salt,stamp(),row.user_id).run();
-  await env.DB.prepare("DELETE FROM auth_password_resets WHERE user_id=?").bind(row.user_id).run();
-  await env.DB.prepare("UPDATE auth_user_sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL").bind(stamp(),row.user_id).run();
-  return json({reset:true,message:"Password updated. Sign in with your new password."});
 }
 
 async function route(req,env) {
@@ -379,10 +316,6 @@ async function route(req,env) {
   if(authCallbackMatch&&method==="GET")return authCallback(req,env,authCallbackMatch[1]);
   if(path==="/api/v1/auth/register"&&method==="POST")return authRegister(req,env);
   if(path==="/api/v1/auth/login"&&method==="POST")return authLogin(req,env);
-  if(path==="/api/v1/auth/verify-email"&&method==="POST")return authVerifyEmail(req,env);
-  if(path==="/api/v1/auth/resend-verification"&&method==="POST")return authResendVerification(req,env);
-  if(path==="/api/v1/auth/request-password-reset"&&method==="POST")return authRequestReset(req,env);
-  if(path==="/api/v1/auth/reset-password"&&method==="POST")return authResetPassword(req,env);
   if(path==="/auth/gitlab/start"||path==="/auth/gitlab/callback"||path==="/oauth/gitlab/callback")return err("GitLab authentication is disabled",404);
   if(path==="/api/v1/auth/session"&&method==="GET"){
     const s=await getSession(req,env);

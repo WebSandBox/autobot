@@ -172,3 +172,103 @@ jobs:
               throw new Error(`Lifecycle read-back mismatch: status=${taskPayload.task?.status}; events=${events.join(',')}`);
             }
             core.info(`PASS: ${created.id} created → queued → claimed → succeeded; 4 lifecycle events verified.`);
+            
+            const badTokenResponse = await fetch(`${base}/api/v1/tasks`, {
+              headers: { authorization: 'Bearer intentionally-invalid-staging-token' }
+            });
+            if (![401, 403].includes(badTokenResponse.status)) {
+              throw new Error(`Invalid API token should be rejected with 401/403, received HTTP ${badTokenResponse.status}`);
+            }
+            core.info(`PASS: invalid API token rejected with HTTP ${badTokenResponse.status}`);
+
+            const missingTaskResponse = await fetch(`${base}/api/v1/tasks/00000000-0000-4000-8000-000000000000`, {
+              headers: apiHeaders
+            });
+            if (missingTaskResponse.status !== 404) {
+              throw new Error(`Missing Task should return HTTP 404, received ${missingTaskResponse.status}`);
+            }
+            core.info('PASS: unknown Task ID returns HTTP 404');
+
+            const duplicateClaimResponse = await fetch(`${base}/internal/runner/claim`, {
+              method: 'POST',
+              headers: runnerHeaders,
+              body: '{}'
+            });
+            if (!duplicateClaimResponse.ok) {
+              throw new Error(`Second claim request failed: HTTP ${duplicateClaimResponse.status}`);
+            }
+            const duplicateClaim = await duplicateClaimResponse.json();
+            if (duplicateClaim.job) {
+              throw new Error('Duplicate claim unexpectedly returned a job after the only task was already claimed.');
+            }
+            core.info('PASS: second claim did not return the already-claimed task');
+
+            const retryCreateResponse = await fetch(`${base}/api/v1/tasks`, {
+              method: 'POST',
+              headers: apiHeaders,
+              body: JSON.stringify({
+                title: `Staging failed-task retry probe ${context.runId}`,
+                prompt: 'Failure/retry state-machine probe only. Do not execute commands or modify files.'
+              })
+            });
+            const retryCreateText = await retryCreateResponse.text();
+            if (!retryCreateResponse.ok) throw new Error(`Retry probe create failed: HTTP ${retryCreateResponse.status} ${retryCreateText}`);
+            const retryTask = JSON.parse(retryCreateText);
+            if (!retryTask.id || retryTask.status !== 'created') throw new Error('Retry probe Task was not created.');
+
+            const retryQueueResponse = await fetch(`${base}/api/v1/tasks/${retryTask.id}/run`, {
+              method: 'POST', headers: apiHeaders, body: '{}'
+            });
+            if (!retryQueueResponse.ok) throw new Error(`Retry probe initial queue failed: HTTP ${retryQueueResponse.status}`);
+            const retryQueued = await retryQueueResponse.json();
+            if (retryQueued.status !== 'queued') throw new Error('Retry probe did not enter queued state.');
+
+            const retryClaimResponse = await fetch(`${base}/internal/runner/claim`, {
+              method: 'POST', headers: runnerHeaders, body: '{}'
+            });
+            if (!retryClaimResponse.ok) throw new Error(`Retry probe claim failed: HTTP ${retryClaimResponse.status}`);
+            const retryClaim = await retryClaimResponse.json();
+            if (retryClaim.job?.id !== retryTask.id) throw new Error('Runner did not claim the failure/retry probe Task.');
+
+            const failResponse = await fetch(`${base}/internal/runner/complete`, {
+              method: 'POST',
+              headers: runnerHeaders,
+              body: JSON.stringify({ id: retryTask.id, status: 'failed', output: '', error: 'Intentional staging failure probe; no execution performed.' })
+            });
+            if (!failResponse.ok) throw new Error(`Intentional failure completion failed: HTTP ${failResponse.status}`);
+            const failed = await failResponse.json();
+            if (failed.status !== 'failed') throw new Error('Worker did not persist failed status.');
+
+            const retryResponse = await fetch(`${base}/api/v1/tasks/${retryTask.id}/run`, {
+              method: 'POST', headers: apiHeaders, body: '{}'
+            });
+            let retryOutcome = 'rejected';
+            if (retryResponse.ok) {
+              const retryQueuedAgain = await retryResponse.json();
+              if (retryQueuedAgain.status !== 'queued') throw new Error('Retry accepted but Task did not return to queued.');
+              const secondClaimResponse = await fetch(`${base}/internal/runner/claim`, {
+                method: 'POST', headers: runnerHeaders, body: '{}'
+              });
+              if (!secondClaimResponse.ok) throw new Error(`Second attempt claim failed: HTTP ${secondClaimResponse.status}`);
+              const secondClaim = await secondClaimResponse.json();
+              if (secondClaim.job?.id !== retryTask.id) throw new Error('Retry did not produce a second claim for the same Task.');
+              const secondCompleteResponse = await fetch(`${base}/internal/runner/complete`, {
+                method: 'POST',
+                headers: runnerHeaders,
+                body: JSON.stringify({ id: retryTask.id, status: 'succeeded', output: 'Staging retry attempt completed successfully.' })
+              });
+              if (!secondCompleteResponse.ok) throw new Error(`Retry completion failed: HTTP ${secondCompleteResponse.status}`);
+              retryOutcome = 'accepted';
+            } else if (![400, 409, 422].includes(retryResponse.status)) {
+              throw new Error(`Unexpected retry response HTTP ${retryResponse.status}`);
+            }
+            core.info(`Retry after failure: ${retryOutcome} (HTTP ${retryResponse.status}) for Task ${retryTask.id}`);
+
+            const retryReadResponse = await fetch(`${base}/api/v1/tasks/${retryTask.id}`, { headers: apiHeaders });
+            const retryEventsResponse = await fetch(`${base}/api/v1/tasks/${retryTask.id}/events`, { headers: apiHeaders });
+            if (!retryReadResponse.ok || !retryEventsResponse.ok) throw new Error('Could not read back retry probe Task/events.');
+            const retryRead = await retryReadResponse.json();
+            const retryEventPayload = await retryEventsResponse.json();
+            core.info(`Retry probe final status: ${retryRead.task?.status}; events: ${(retryEventPayload.events || []).map(e => e.event).join(',')}`);
+            core.setOutput('retry_supported', retryOutcome === 'accepted' ? 'true' : 'false');
+

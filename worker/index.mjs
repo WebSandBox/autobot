@@ -115,7 +115,7 @@ async function startOAuth(p,env,workspaceId) {
   const client=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID");
   if(!client)return err("OAuth client is not configured",503);
   const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
-  const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=`${safeOrigin}/auth/${p}/callback`;
+  const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=await callback(p,env);
   const expires=new Date(Date.now()+600000).toISOString();
   await env.DB.prepare("INSERT INTO oauth_sessions (id,provider,workspace_id,state_hash,pkce_verifier_ciphertext,pkce_verifier_iv,redirect_uri,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
     .bind(id,p,workspaceId,await digest(state),v.ciphertext,v.iv,redirect,stamp(),expires).run();

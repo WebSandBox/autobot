@@ -40,7 +40,10 @@ async function saveRuntimeValues(env,values) {
   const saved=[];
   for(const [name,value] of Object.entries(values)) {
     if(!RUNTIME_CONFIG_KEYS.has(name)||typeof value!=="string"||!value.trim()||value.length>8192)throw Error("Invalid runtime configuration field");
-    const encrypted=await encryptRuntimeValue(env,value.trim());
+    const normalized=value.trim();
+    if(name==="TOKEN_ENCRYPTION_KEY"){let bytes;try{bytes=Uint8Array.from(atob(normalized),c=>c.charCodeAt(0));}catch{throw Error("TOKEN_ENCRYPTION_KEY must be base64 for exactly 32 bytes");}if(bytes.length!==32)throw Error("TOKEN_ENCRYPTION_KEY must be base64 for exactly 32 bytes");}
+    if(name==="DASHBOARD_ORIGIN"||name==="WORKER_ORIGIN"){let parsed;try{parsed=new URL(normalized);}catch{throw Error("Origins must be valid HTTPS URLs");}if(parsed.protocol!=="https:")throw Error("Origins must be valid HTTPS URLs");}
+    const encrypted=await encryptRuntimeValue(env,normalized);
     await env.DB.prepare("INSERT INTO autobot_runtime_secrets (name,ciphertext,iv,updated_at) VALUES (?,?,?,?) ON CONFLICT(name) DO UPDATE SET ciphertext=excluded.ciphertext,iv=excluded.iv,updated_at=excluded.updated_at")
       .bind(name,encrypted.ciphertext,encrypted.iv,stamp()).run();
     saved.push(name);
@@ -53,7 +56,7 @@ function validAdminOrigin(req) {
 }
 
 const ws = env => env.AUTOBOT_WORKSPACE_ID || "staging-default";
-const callback = (p,env) => `${env.WORKER_ORIGIN || "https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev"}/oauth/${p}/callback`;
+const callback = async (p,env) => `${(await getRuntimeValue(env,"WORKER_ORIGIN")) || "https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev"}/oauth/${p}/callback`;
 async function aesKey(env) {
   const configured=await getRuntimeValue(env,"TOKEN_ENCRYPTION_KEY");
   if(!configured)throw Error("Encryption key missing");
@@ -98,7 +101,7 @@ async function finishOAuth(req,env,p) {
   if(u.searchParams.has("error"))return err("OAuth authorization denied",401);
   if(!code||!state)return err("Missing OAuth code or state");
   const s=await env.DB.prepare("SELECT * FROM oauth_sessions WHERE provider=? AND state_hash=? AND consumed_at IS NULL").bind(p,await digest(state)).first();
-  if(!s||s.expires_at<=stamp()||s.redirect_uri!==callback(p,env))return err("Invalid, expired, or replayed OAuth state",400);
+  if(!s||s.expires_at<=stamp()||s.redirect_uri!==await callback(p,env))return err("Invalid, expired, or replayed OAuth state",400);
   const used=await env.DB.prepare("UPDATE oauth_sessions SET consumed_at=? WHERE id=? AND consumed_at IS NULL").bind(stamp(),s.id).run();
   if(!used.meta?.changes)return err("OAuth state already consumed",409);
   const clientId=env[p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID"], secret=env[p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET"];
@@ -128,9 +131,10 @@ const cookieValue = (req,name) => (req.headers.get("cookie")||"").split(";").map
 const sessionCookie = (value,maxAge=604800) => `autobot_session=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 async function authStart(req,env,p) {
   if(!P[p])return err("Unsupported provider",404);
-  const returnOrigin=new URL(req.url).searchParams.get("return_to")||env.DASHBOARD_ORIGIN||"";
+  const configuredDashboard=await getRuntimeValue(env,"DASHBOARD_ORIGIN");
+  const returnOrigin=new URL(req.url).searchParams.get("return_to")||configuredDashboard||"";
   let safeOrigin="";
-  try{const candidate=new URL(returnOrigin);if(candidate.protocol==="https:"&&(candidate.hostname===new URL(env.DASHBOARD_ORIGIN||"https://invalid.example").hostname||/^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(candidate.hostname)))safeOrigin=candidate.origin;}catch{}
+  try{const candidate=new URL(returnOrigin);if(candidate.protocol==="https:"&&(candidate.hostname===new URL(configuredDashboard||"https://invalid.example").hostname||/^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(candidate.hostname)))safeOrigin=candidate.origin;}catch{}
   if(!safeOrigin)return err("A valid AutoBot staging return origin is required",400);
   const client=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID");
   const clientSecret=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET");
@@ -185,7 +189,7 @@ async function authCallback(req,env,p) {
   const session=b64(rand(32)),csrf=b64(rand(24)),sessionHash=await digest(session),expires=new Date(Date.now()+7*86400000).toISOString();
   await env.DB.prepare("INSERT INTO auth_user_sessions (id,user_id,session_hash,csrf_token,created_at,expires_at,last_seen_at) VALUES (?,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(),userId,sessionHash,csrf,stamp(),expires,stamp()).run();
-  const dashboard=row.return_origin||env.DASHBOARD_ORIGIN;
+  const dashboard=row.return_origin||(await getRuntimeValue(env,"DASHBOARD_ORIGIN"))||"https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
   const responseHeaders=new Headers({location:dashboard+"/","cache-control":"no-store","referrer-policy":"no-referrer"});
   responseHeaders.append("set-cookie",sessionCookie(session));
   responseHeaders.append("set-cookie","autobot_oauth_state=; Path=/auth/"+p+"/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
@@ -200,8 +204,8 @@ async function getSession(req,env) {
 }
 async function authenticated(req,env) { return Boolean(await getSession(req,env)); }
 
-function authReturnOrigin(req,env) {
-  const fallback=env.DASHBOARD_ORIGIN||"https://e2ad2273.autobot-staging-preview.pages.dev";
+async function authReturnOrigin(req,env) {
+  const fallback=(await getRuntimeValue(env,"DASHBOARD_ORIGIN"))||"https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
   try {
     const origin=new URL(req.headers.get("origin")||fallback);
     const allowed=origin.protocol==="https:"&&(origin.hostname===new URL(fallback).hostname||/^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin.hostname));
@@ -252,7 +256,7 @@ async function authRegister(req,env) {
     await env.DB.prepare("INSERT INTO auth_users (id,email,display_name,avatar_url,password_hash,password_salt,email_verified_at,created_at,updated_at) VALUES (?,?,?,NULL,?,?,NULL,?,?)")
       .bind(userId,email,email.split("@")[0],record.hash,record.salt,now,now).run();
   }
-  try { await issueEmailToken(env,userId,email,"verify",authReturnOrigin(req,env)); }
+  try { await issueEmailToken(env,userId,email,"verify",await authReturnOrigin(req,env)); }
   catch(_) { return err("Account saved but verification email could not be sent. Configure email delivery and request a new verification link.",503); }
   return json({registered:true,verificationRequired:true,message:"Check your email for the verification link."},201);
 }
@@ -282,7 +286,7 @@ async function authResendVerification(req,env) {
   const body=await req.json(),email=normalizeEmail(body.email);
   if(validEmail(email)&&env.DB){
     const user=await env.DB.prepare("SELECT id,email,email_verified_at FROM auth_users WHERE email=?").bind(email).first();
-    if(user&&!user.email_verified_at){try{await issueEmailToken(env,user.id,user.email,"verify",new URL(req.headers.get("origin")||env.DASHBOARD_ORIGIN).origin);}catch{}}
+    if(user&&!user.email_verified_at){try{await issueEmailToken(env,user.id,user.email,"verify",await authReturnOrigin(req,env));}catch{}}
   }
   return json({sent:true,message:"If the account needs verification, an email will be sent."});
 }
@@ -290,7 +294,7 @@ async function authRequestReset(req,env) {
   const body=await req.json(),email=normalizeEmail(body.email);
   if(validEmail(email)&&env.DB){
     const user=await env.DB.prepare("SELECT id,email,email_verified_at FROM auth_users WHERE email=?").bind(email).first();
-    if(user?.email_verified_at){try{await issueEmailToken(env,user.id,user.email,"reset",new URL(req.headers.get("origin")||env.DASHBOARD_ORIGIN).origin);}catch{}}
+    if(user?.email_verified_at){try{await issueEmailToken(env,user.id,user.email,"reset",await authReturnOrigin(req,env));}catch{}}
   }
   return json({sent:true,message:"If a verified account exists, password reset instructions will be emailed."});
 }

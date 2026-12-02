@@ -86,7 +86,7 @@ const cookieValue = (req,name) => (req.headers.get("cookie")||"").split(";").map
 const sessionCookie = (value,maxAge=604800) => `autobot_session=${value}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;
 async function authStart(req,env,p) {
   if(!P[p])return err("Unsupported provider",404);
-  const client=env[p==="github"?"GITHUB_CLIENT_ID":"GITLAB_CLIENT_ID"];
+  const client=env[p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID"];
   if(!client||!env.TOKEN_ENCRYPTION_KEY)return err("OAuth provider credentials and TOKEN_ENCRYPTION_KEY must be configured",503);
   if(!env.DB)return err("D1 database is not configured",503);
   const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));

@@ -152,3 +152,20 @@ test("browser-authenticated OAuth mutations require the session CSRF token",asyn
  assert.equal(r.status,403);
  assert.match((await r.json()).error,/CSRF/);
 });
+
+
+test("browser users cannot read another workspace's connection repositories",async()=>{
+ const lookups=[];
+ const db={prepare(sql){return {bind(...args){return {
+  first:async()=>{
+   if(sql.startsWith("SELECT s.id,s.user_id,s.csrf_token"))return {id:"session-1",user_id:"user-123",csrf_token:"csrf",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null};
+   lookups.push({sql,args});
+   return null;
+  }
+ };}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/connections/foreign-connection/repositories",{headers:{cookie:"autobot_session=browser-token"}}),configured);
+ assert.equal(r.status,404);
+ assert.equal(lookups.length,1);
+ assert.deepEqual(lookups[0].args,["foreign-connection","user:user-123"]);
+});

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#000">
+<title>Sign in — AutoBot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--fg:#f5f5f5;--muted:#8a8a8a;--line:#262626;--field:#0a0a0a;--hover:#141414;--accent:#d7ff5f;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*,*::before,*::after{box-sizing:border-box;border-radius:0!important}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:14px}body{display:flex;justify-content:center;min-height:100vh;min-height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{width:100%;max-width:440px;padding:22px 20px 40px}.back{display:inline-flex;gap:8px;color:var(--muted);text-decoration:none;font-size:12px}.back:hover{color:var(--fg)}
+.logo{display:flex;flex-direction:column;align-items:center;margin:35px 0 28px;gap:13px}.mark{width:58px;height:58px;border:1px solid var(--line);display:grid;place-items:center}.brand{font-size:14px;font-weight:700;letter-spacing:.18em}
+h1{text-align:center;font-size:21px;letter-spacing:-.04em;margin:0 0 9px}.sub{text-align:center;color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 24px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin-bottom:20px}.tab{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:inherit;padding:12px;cursor:pointer}.tab[aria-selected=true]{color:var(--fg);border-bottom-color:var(--accent)}
+.oauth{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;height:48px;margin-bottom:12px;background:var(--bg);color:var(--fg);border:1px solid var(--line);font:inherit;font-size:12px;font-weight:500;cursor:pointer}.oauth:hover{background:var(--hover);border-color:#555}.oauth svg{width:18px;height:18px;flex:none}
+.or{display:flex;align-items:center;gap:14px;color:var(--muted);font-size:11px;margin:23px 0}.or:before,.or:after{content:"";height:1px;flex:1;background:var(--line)}
+.info{border:1px solid var(--line);background:#080808;padding:12px 13px;color:var(--muted);font-size:10px;line-height:1.7;margin-top:18px}.info strong{color:var(--fg);font-weight:500}
+.msg{min-height:18px;margin-top:16px;text-align:center;color:#ffb4a9;font-size:11px;line-height:1.6}.msg.ok{color:var(--accent)}
+.legal{text-align:center;color:#666;font-size:10px;line-height:1.8;margin-top:25px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:520px){.wrap{padding-left:18px;padding-right:18px}.logo{margin-top:28px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<a class="back" href="../">← BACK TO AUTOBOT</a>
+<div class="logo">
+ <div class="mark" aria-label="AutoBot logo">
+  <svg width="36" height="36" viewBox="0 0 40 40" role="img" aria-label="AutoBot">
+   <path d="M20 3 37 34H3L20 3Z" fill="none" stroke="#f5f5f5" stroke-width="2"/>
+   <path d="m20 13 10 18H10l10-18Z" fill="#d7ff5f"/>
+   <path d="M16 25h8" stroke="#050505" stroke-width="2"/>
+  </svg>
+ </div>
+ <div class="brand">AUTOBOT</div>
+</div>
+<h1 id="heading">Log in to AutoBot</h1>
+<p class="sub" id="subtitle">Continue to your secure developer workspace.</p>
+<div class="tabs" role="tablist" aria-label="Account access">
+ <button class="tab" id="loginTab" role="tab" aria-selected="true" type="button">LOG IN</button>
+ <button class="tab" id="registerTab" role="tab" aria-selected="false" type="button">REGISTER</button>
+</div>
+<button class="oauth" type="button" data-provider="github">
+ <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.38-3.88-1.38-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+ <span id="githubLabel">Continue with GitHub</span>
+</button>
+<button class="oauth" type="button" data-provider="gitlab">
+ <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 21.2 4.4-13.5H7.6L12 21.2Zm0 0L2.3 14.1l5.3-6.4L12 21.2Zm0 0 9.7-7.1-5.3-6.4L12 21.2ZM2.3 14.1l2.1-6.4c.1-.4.7-.4.8 0l2.4 6.4H2.3Zm19.4 0-2.1-6.4c-.1-.4-.7-.4-.8 0l-2.4 6.4h5.3Z"/></svg>
+ <span id="gitlabLabel">Continue with GitLab</span>
+</button>
+<div class="or">SECURE OAUTH · PKCE S256</div>
+<div class="info"><strong>No password is stored by AutoBot.</strong><br>Authentication is handled by GitHub or GitLab. AutoBot creates a server-side session after the provider verifies your identity. Repository write actions remain behind the Approval Gate.</div>
+<div class="msg" id="message" role="status" aria-live="polite"></div>
+<p class="legal">By continuing, you agree to the AutoBot Terms and Privacy Policy.<br>OAuth tokens are never placed in browser storage or redirect URLs.</p>
+</main>
+<script>
+(()=> {
+ const API='https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev';
+ const $=id=>document.getElementById(id);let mode='login';
+ const message=(text,ok=false)=>{$('message').textContent=text;$('message').className='msg'+(ok?' ok':'')};
+ function setMode(next){mode=next;const reg=mode==='register';$('loginTab').setAttribute('aria-selected',String(!reg));$('registerTab').setAttribute('aria-selected',String(reg));$('heading').textContent=reg?'Create your AutoBot account':'Log in to AutoBot';$('subtitle').textContent=reg?'Register securely with your developer identity provider.':'Continue to your secure developer workspace.';$('githubLabel').textContent=reg?'Register with GitHub':'Continue with GitHub';$('gitlabLabel').textContent=reg?'Register with GitLab':'Continue with GitLab';message('')}
+ $('loginTab').addEventListener('click',()=>setMode('login'));$('registerTab').addEventListener('click',()=>setMode('register'));
+ document.querySelectorAll('[data-provider]').forEach(button=>button.addEventListener('click',()=>{const provider=button.dataset.provider;button.disabled=true;message('Connecting securely to '+(provider==='github'?'GitHub':'GitLab')+'…');location.assign(API+'/auth/'+provider+'/start?mode='+mode)}));
+ fetch(API+'/api/v1/auth/session',{credentials:'include',cache:'no-store'}).then(r=>{if(r.ok)location.replace('../')}).catch(()=>{});
+ const params=new URLSearchParams(location.search);if(params.has('error'))message('Sign-in could not be completed. Please try again.');
+})();
+</script>
+</body>
+</html>

@@ -61,7 +61,7 @@ jobs:
             body: JSON.stringify({ email: 'missing-user@example.invalid', password: 'Wrong-Preview-Password-123' })
           });
           await expectStatus('POST invalid login credentials', login, 401);
-          const registrationEmail = 'autobot-regression-46897973529@example.invalid';
+          const registrationEmail = 'autobot-cloud-api-v2-smoke@example.invalid';
           const registrationPassword = 'Preview-Regression-Password-2026!';
           const probe = await request('/api/v1/auth/register', { method: 'POST', headers, body: JSON.stringify({ email: registrationEmail, password: registrationPassword }) });
           const probeBody = await probe.json();

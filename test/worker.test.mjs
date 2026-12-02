@@ -15,9 +15,19 @@ test("browser session endpoint fails closed without a session cookie",async()=>{
 });
 test("GitHub browser OAuth start requires provider credentials and encryption key",async()=>{
  const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Fpreview.autobot-staging-preview.pages.dev"),env);
+ assert.equal(r.status,302);
+ assert.match(r.headers.get("location"),/github_not_configured/);
+});
+test("GitLab browser identity endpoints are disabled",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/auth/gitlab/start?return_to=https%3A%2F%2Fpreview.autobot-staging-preview.pages.dev"),env);
+ assert.equal(r.status,404);
+});
+
+test("email registration requires the D1 auth database",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/auth/register",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"dev@gmail.com",password:"correct horse battery"})}),env);
  assert.equal(r.status,503);
 });
-test("GitLab browser OAuth start requires provider credentials and encryption key",async()=>{
- const r=await worker.fetch(new Request("https://worker.test/auth/gitlab/start?return_to=https%3A%2F%2Fpreview.autobot-staging-preview.pages.dev"),env);
+test("email login requires the D1 auth database",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:"dev@gmail.com",password:"correct horse battery"})}),env);
  assert.equal(r.status,503);
 });

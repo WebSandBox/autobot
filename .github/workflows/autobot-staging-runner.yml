@@ -59,9 +59,25 @@ jobs:
         uses: actions/github-script@v7
         env:
           AUTOBOT_STAGING_URL: https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev
+          AUTOBOT_API_TOKEN: ${{ secrets.AUTOBOT_API_TOKEN }}
         with:
           script: |
             const base = process.env.AUTOBOT_STAGING_URL;
+            const apiToken = process.env.AUTOBOT_API_TOKEN;
+            if (!apiToken) {
+              throw new Error('Missing repository secret AUTOBOT_API_TOKEN. Add it in Settings > Secrets and variables > Actions.');
+            }
+            const apiResponse = await fetch(`${base}/api/v1/tasks`, {
+              headers: { authorization: `Bearer ${apiToken}` }
+            });
+            if (!apiResponse.ok) {
+              throw new Error(`Worker API token check failed: HTTP ${apiResponse.status}. Response body intentionally omitted.`);
+            }
+            const apiPayload = await apiResponse.json();
+            if (!apiPayload || typeof apiPayload !== 'object') {
+              throw new Error('Worker API returned an unexpected payload.');
+            }
+            core.info('Repository secret accepted by staging Worker API; task-list endpoint responded successfully.');
             const token = await core.getIDToken('websandbox-autobot-staging');
             const headers = {
               authorization: `Bearer ${token}`,

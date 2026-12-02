@@ -272,3 +272,56 @@ jobs:
             core.info(`Retry probe final status: ${retryRead.task?.status}; events: ${(retryEventPayload.events || []).map(e => e.event).join(',')}`);
             core.setOutput('retry_supported', retryOutcome === 'accepted' ? 'true' : 'false');
 
+            const timeoutCreateResponse = await fetch(`${base}/api/v1/tasks`, {
+              method: 'POST',
+              headers: apiHeaders,
+              body: JSON.stringify({
+                title: `Staging runner timeout probe ${context.runId}`,
+                prompt: 'Bounded timeout probe only. Do not execute commands or modify files.'
+              })
+            });
+            const timeoutCreateText = await timeoutCreateResponse.text();
+            if (!timeoutCreateResponse.ok) throw new Error(`Timeout probe create failed: HTTP ${timeoutCreateResponse.status} ${timeoutCreateText}`);
+            const timeoutTask = JSON.parse(timeoutCreateText);
+            const timeoutQueueResponse = await fetch(`${base}/api/v1/tasks/${timeoutTask.id}/run`, {
+              method: 'POST', headers: apiHeaders, body: '{}'
+            });
+            if (!timeoutQueueResponse.ok) throw new Error(`Timeout probe queue failed: HTTP ${timeoutQueueResponse.status}`);
+            const timeoutClaimResponse = await fetch(`${base}/internal/runner/claim`, {
+              method: 'POST', headers: runnerHeaders, body: '{}'
+            });
+            if (!timeoutClaimResponse.ok) throw new Error(`Timeout probe claim failed: HTTP ${timeoutClaimResponse.status}`);
+            const timeoutClaim = await timeoutClaimResponse.json();
+            if (timeoutClaim.job?.id !== timeoutTask.id) throw new Error('Runner did not claim timeout probe Task.');
+
+            core.info('Holding one claimed Task for a bounded 30-second timeout probe.');
+            await new Promise(resolve => setTimeout(resolve, 30000));
+            const timeoutReadResponse = await fetch(`${base}/api/v1/tasks/${timeoutTask.id}`, { headers: apiHeaders });
+            if (!timeoutReadResponse.ok) throw new Error(`Timeout probe read failed: HTTP ${timeoutReadResponse.status}`);
+            const timeoutRead = await timeoutReadResponse.json();
+            let timeoutOutcome;
+            if (timeoutRead.task?.status === 'running') {
+              timeoutOutcome = 'no-auto-timeout-within-30s';
+              const cleanupResponse = await fetch(`${base}/internal/runner/complete`, {
+                method: 'POST',
+                headers: runnerHeaders,
+                body: JSON.stringify({
+                  id: timeoutTask.id,
+                  status: 'failed',
+                  output: '',
+                  error: 'Timeout probe cleanup: no automatic timeout was observed within the 30-second probe window.'
+                })
+              });
+              if (!cleanupResponse.ok) throw new Error(`Timeout probe cleanup failed: HTTP ${cleanupResponse.status}`);
+            } else if (timeoutRead.task?.status === 'failed') {
+              timeoutOutcome = 'auto-failed-within-30s';
+            } else {
+              throw new Error(`Unexpected timeout probe state after 30 seconds: ${timeoutRead.task?.status}`);
+            }
+            const timeoutEventsResponse = await fetch(`${base}/api/v1/tasks/${timeoutTask.id}/events`, { headers: apiHeaders });
+            if (!timeoutEventsResponse.ok) throw new Error('Could not read timeout probe event history.');
+            const timeoutEvents = await timeoutEventsResponse.json();
+            core.info(`Timeout probe result: ${timeoutOutcome}; final status after cleanup: ${timeoutOutcome === 'no-auto-timeout-within-30s' ? 'failed' : timeoutRead.task.status}; events: ${(timeoutEvents.events || []).map(e => e.event).join(',')}`);
+            core.setOutput('timeout_probe', timeoutOutcome);
+
+

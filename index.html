@@ -369,7 +369,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
  settingsLayout.innerHTML='<section class="settings-card"><h2 id="settings-language-heading">LANGUAGE / NGÔN NGỮ</h2><p id="settings-language-description">Chọn ngôn ngữ hiển thị cho Dashboard. Bạn có thể đổi lại bất cứ lúc nào.</p><div class="setting-field"><label id="settings-language-label" for="ui-language">DISPLAY LANGUAGE</label><select id="ui-language"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option><option value="pt">Português</option><option value="hi">हिन्दी</option><option value="id">Bahasa Indonesia</option><option value="th">ไทย</option><option value="ru">Русский</option><option value="ar">العربية</option></select></div><div class="settings-actions"><button class="btn primary" id="save-settings">SAVE SETTINGS / LƯU CÀI ĐẶT</button><span class="settings-status" id="settings-save-status" aria-live="polite"></span></div></section><aside class="settings-card"><h2 id="settings-storage-heading">PREFERENCES STORAGE</h2><p id="settings-storage-description">Cài đặt được lưu cục bộ trong trình duyệt trên thiết bị này. Không gửi ngôn ngữ hoặc tùy chọn giao diện lên Worker.</p><div class="settings-note" id="settings-storage-note">Lưu ý: xóa dữ liệu trang web hoặc dùng trình duyệt khác có thể làm mất cài đặt đã lưu.</div></aside>';
  settings.append(settingsLayout);
 
- [overview,tasks,activity,agents,policy].forEach(p=>root.append(p));
+ [overview,tasks,activity,agents,policy,settings].forEach(p=>root.append(p));
  if(featureHeading&&features){const extra=document.createElement('section');extra.className='route-page';extra.dataset.route='capabilities';extra.append(title('Capabilities','Các nhóm chức năng của Agent Autorun.'),featureHeading,features);root.append(extra);}
  if(footer)root.append(footer);
  const nav=side.querySelector('.nav');
@@ -425,7 +425,7 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
   const page=root.querySelector('[data-route="'+key+'"]');if(!page)return;
   root.querySelectorAll('.route-page').forEach(x=>x.classList.toggle('active',x===page));
   nav.querySelectorAll('a').forEach(a=>a.classList.toggle('active',a.dataset.page===key));
-  const label=entries.find(x=>x[0]===key)?.[1]||'Overview';
+  const label=translations[activeLang]?.[key]||entries.find(x=>x[0]===key)?.[1]||'Overview';
   document.getElementById('current-page-name').textContent=label;
   history.replaceState(null,'','#'+key);closeMenu();window.scrollTo({top:0,behavior:'smooth'});
  }

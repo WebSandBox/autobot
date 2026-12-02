@@ -286,8 +286,8 @@ async function authRegister(req,env) {
   const existing=await env.DB.prepare("SELECT id FROM auth_users WHERE email=?").bind(email).first();
   if(existing)return err("An account already exists for this email",409);
   const record=await passwordRecord(password,env),now=stamp(),userId=crypto.randomUUID();
-  await env.DB.prepare("INSERT INTO auth_users (id,email,display_name,avatar_url,password_hash,password_salt,email_verified_at,created_at,updated_at) VALUES (?,?,?,NULL,?,?,?,?,?)")
-    .bind(userId,email,email.split("@")[0],record.hash,record.salt,now,now,now).run();
+  await env.DB.prepare("INSERT INTO auth_users (id,email,display_name,avatar_url,password_hash,password_salt,email_verified_at,created_at,updated_at) VALUES (?,?,?,NULL,?,?,NULL,?,?)")
+    .bind(userId,email,email.split("@")[0],record.hash,record.salt,now,now).run();
   return json({registered:true,message:"Account created. You can now sign in."},201);
 }
 async function authLogin(req,env) {

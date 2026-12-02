@@ -140,7 +140,10 @@ async function authCallback(req,env,p) {
   await env.DB.prepare("INSERT INTO auth_user_sessions (id,user_id,session_hash,csrf_token,created_at,expires_at,last_seen_at) VALUES (?,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(),userId,sessionHash,csrf,stamp(),expires,stamp()).run();
   const dashboard=row.return_origin||env.DASHBOARD_ORIGIN;
-  return new Response(null,{status:302,headers:{location:dashboard+"/","set-cookie":[sessionCookie(session),"autobot_oauth_state=; Path=/auth/"+p+"/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=0"],"cache-control":"no-store","referrer-policy":"no-referrer"}});
+  const responseHeaders=new Headers({location:dashboard+"/","cache-control":"no-store","referrer-policy":"no-referrer"});
+  responseHeaders.append("set-cookie",sessionCookie(session));
+  responseHeaders.append("set-cookie","autobot_oauth_state=; Path=/auth/"+p+"/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+  return new Response(null,{status:302,headers:responseHeaders});
 }
 async function getSession(req,env) {
   const raw=cookieValue(req,"autobot_session");if(!raw||!env.DB)return null;

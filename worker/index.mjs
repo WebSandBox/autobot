@@ -101,12 +101,13 @@ async function authStart(req,env,p) {
   const u=new URL(P[p].authorize);
   const scopes=p==="github"?"read:user user:email":"read_user";
   Object.entries({client_id:client,redirect_uri:redirect,response_type:"code",scope:scopes,state,code_challenge:challenge,code_challenge_method:"S256"}).forEach(([k,val])=>u.searchParams.set(k,val));
-  return Response.redirect(u.toString(),302);
+  return new Response(null,{status:302,headers:{location:u.toString(),"set-cookie":`autobot_oauth_state=${state}; Path=/auth/${p}/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,"cache-control":"no-store"}});
 }
 async function authCallback(req,env,p) {
   const u=new URL(req.url),code=u.searchParams.get("code"),state=u.searchParams.get("state");
   if(u.searchParams.has("error"))return new Response("OAuth authorization was denied.",{status:401});
   if(!code||!state)return new Response("Missing OAuth code or state.",{status:400});
+  if(cookieValue(req,"autobot_oauth_state")!==state)return new Response("OAuth browser state cookie mismatch.",{status:400});
   const row=await env.DB.prepare("SELECT * FROM auth_oauth_states WHERE provider=? AND state_hash=? AND consumed_at IS NULL").bind(p,await digest(state)).first();
   if(!row||row.expires_at<=stamp())return new Response("Invalid or expired OAuth state.",{status:400});
   const consumed=await env.DB.prepare("UPDATE auth_oauth_states SET consumed_at=? WHERE id=? AND consumed_at IS NULL").bind(stamp(),row.id).run();
@@ -139,7 +140,7 @@ async function authCallback(req,env,p) {
   await env.DB.prepare("INSERT INTO auth_user_sessions (id,user_id,session_hash,csrf_token,created_at,expires_at,last_seen_at) VALUES (?,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(),userId,sessionHash,csrf,stamp(),expires,stamp()).run();
   const dashboard=row.return_origin||env.DASHBOARD_ORIGIN;
-  return new Response(null,{status:302,headers:{location:dashboard+"/","set-cookie":sessionCookie(session),"cache-control":"no-store","referrer-policy":"no-referrer"}});
+  return new Response(null,{status:302,headers:{location:dashboard+"/","set-cookie":[sessionCookie(session),"autobot_oauth_state=; Path=/auth/"+p+"/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=0"],"cache-control":"no-store","referrer-policy":"no-referrer"}});
 }
 async function getSession(req,env) {
   const raw=cookieValue(req,"autobot_session");if(!raw||!env.DB)return null;

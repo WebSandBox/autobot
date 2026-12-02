@@ -10,7 +10,7 @@ export function retryDelaySeconds(attemptCount) {
   const index = Math.max(0, Math.min(RETRY_DELAYS_SECONDS.length - 1, Number(attemptCount) - 1));
   return RETRY_DELAYS_SECONDS[index];
 }
-export function retryDecision(attemptCount, maxAttempts = DEFAULT_MAX_ATTEMPTS, errorCode = "", random = 0.5) {
+export function retryDecision(attemptCount, maxAttempts = DEFAULT_MAX_ATTEMPTS, errorCode = "", random = Math.random()) {
   const attempt = Math.max(0, Number(attemptCount) || 0);
   const maximum = Math.max(1, Number(maxAttempts) || DEFAULT_MAX_ATTEMPTS);
   if (NON_RETRYABLE_ERROR_CODES.has(String(errorCode).toUpperCase()) || attempt >= maximum) {

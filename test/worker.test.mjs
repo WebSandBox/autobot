@@ -59,3 +59,22 @@ test("dedicated browser OAuth callback route is registered",async()=>{
  assert.equal(r.status,400);
  assert.match(await r.text(),/Missing OAuth code or state/);
 });
+
+test("custom AutoBot dashboard origin is trusted for admin settings",async()=>{
+ const db={prepare(){return {bind(){return {run:async()=>({meta:{changes:1}})}}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/session",{method:"POST",headers:{origin:"https://ask.autobot.ai",authorization:"Bearer test-token"}}),configured);
+ assert.equal(r.status,200);
+});
+test("custom AutoBot dashboard origin is used for email verification links",async()=>{
+ const db={prepare(){return {bind(){return {first:async()=>null,run:async()=>({meta:{changes:1}})}}}}};
+ const configured={...env,DB:db,RESEND_API_KEY:"test-resend-key",AUTH_EMAIL_FROM:"AutoBot <noreply@example.com>"};
+ const originalFetch=globalThis.fetch;
+ let emailPayload=null;
+ globalThis.fetch=async(url,init)=>{if(String(url)!=="https://api.resend.com/emails")throw new Error("Unexpected outbound request");emailPayload=JSON.parse(init.body);return new Response("{}",{status:200,headers:{"content-type":"application/json"}})};
+ try {
+  const r=await worker.fetch(new Request("https://worker.test/api/v1/auth/register",{method:"POST",headers:{origin:"https://ask.autobot.ai","content-type":"application/json"},body:JSON.stringify({email:"dev@example.com",password:"correct horse battery"})}),configured);
+  assert.equal(r.status,201);
+  assert.match(emailPayload.html,/https:\/\/ask\.autobot\.ai\/login\/\?verify=/);
+ } finally { globalThis.fetch=originalFetch; }
+});

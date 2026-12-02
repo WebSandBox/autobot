@@ -3,6 +3,8 @@
   "private": true,
   "version": "0.3.0",
   "type": "module",
+  "dependencies": { "@primer/css": "17.0.1" },
   "scripts": { "test": "node --test", "check": "node --check worker/index.mjs && node --test" },
-  "engines": { "node": ">=22" }
+  "engines": { "node": ">=22" },
+  "license": "MIT"
 }

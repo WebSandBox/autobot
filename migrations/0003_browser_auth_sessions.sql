@@ -8,7 +8,6 @@ CREATE TABLE IF NOT EXISTS auth_users (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
-CREATE UNIQUE INDEX IF NOT EXISTS idx_auth_users_email ON auth_users(email) WHERE email IS NOT NULL;
 CREATE TABLE IF NOT EXISTS auth_identities (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,

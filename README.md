@@ -17,6 +17,7 @@ AutoBot is a developer-automation workspace prototype with a static Ask AutoBot 
 Requires Node.js 22 or newer.
 
 ```sh
+npm ci
 npm test
 npm run check
 ```

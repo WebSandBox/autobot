@@ -29,13 +29,13 @@ test("runtime secrets are encrypted at rest and never returned to the client",as
  const {env,values}=vaultEnv();
  const secret="re_test_sensitive_value_123";
  const encryptionKey=btoa("12345678901234567890123456789012");
- const configValues={RESEND_API_KEY:secret,AUTH_EMAIL_FROM:"AutoBot <auth@example.com>",GITHUB_AUTH_CLIENT_ID:"github-client",GITHUB_AUTH_CLIENT_SECRET:"github-secret",TOKEN_ENCRYPTION_KEY:encryptionKey};
+ const configValues={GITHUB_AUTH_CLIENT_ID:"github-client",GITHUB_AUTH_CLIENT_SECRET:secret,TOKEN_ENCRYPTION_KEY:encryptionKey,DASHBOARD_ORIGIN:"https://preview.autobot-staging-preview.pages.dev",WORKER_ORIGIN:"https://worker.autobot-staging-preview.workers.dev"};
  const save=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/save",{method:"POST",headers:adminHeaders,body:JSON.stringify({values:configValues})}),env);
  assert.equal(save.status,200);
  const saved=await save.json();
- assert.deepEqual(saved.savedNames.sort(),["AUTH_EMAIL_FROM","GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","RESEND_API_KEY","TOKEN_ENCRYPTION_KEY"]);
+ assert.deepEqual(saved.savedNames.sort(),["DASHBOARD_ORIGIN","GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","WORKER_ORIGIN"]);
  assert.doesNotMatch(JSON.stringify(saved),/re_test_sensitive_value_123/);
- assert.notEqual(values.get("RESEND_API_KEY").ciphertext,secret);
+ assert.notEqual(values.get("GITHUB_AUTH_CLIENT_SECRET").ciphertext,secret);
  const status=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/status",{headers:adminHeaders}),env);
  assert.equal(status.status,200);
  const statusBody=await status.json();

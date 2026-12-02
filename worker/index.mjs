@@ -155,13 +155,19 @@ async function repository(env,id) {
 }
 
 const cookieValue = (req,name) => (req.headers.get("cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(name+"="))?.slice(name.length+1) || "";
-const sessionCookie = (value,maxAge=604800) => `autobot_session=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+const sessionCookie = (value,maxAge=604800,shareDomain=false) => `autobot_session=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}${shareDomain?"; Domain=.autobot.ai":""}`;
+const sharesAutoBotCookie = req => ["oauth.autobot.ai","ask.autobot.ai"].includes(new URL(req.url).hostname);
 async function authStart(req,env,p) {
   if(!P[p])return err("Unsupported provider",404);
   const configuredDashboard=await getRuntimeValue(env,"DASHBOARD_ORIGIN");
   const returnOrigin=new URL(req.url).searchParams.get("return_to")||configuredDashboard||"";
   let safeOrigin="";
-  try{const candidate=new URL(returnOrigin);if(candidate.protocol==="https:"&&(candidate.hostname===new URL(configuredDashboard||"https://invalid.example").hostname||/^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(candidate.hostname)))safeOrigin=candidate.origin;}catch{}
+  try {
+    const candidate=new URL(returnOrigin);
+    const configuredHost=new URL(configuredDashboard||"https://invalid.example").hostname;
+    const allowedHost=candidate.hostname===configuredHost || candidate.hostname==="ask.autobot.ai" || /^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(candidate.hostname);
+    if(candidate.protocol==="https:" && allowedHost)safeOrigin=candidate.origin;
+  } catch {}
   if(!safeOrigin)return err("A valid AutoBot staging return origin is required",400);
   const client=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID");
   const clientSecret=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET");
@@ -170,14 +176,17 @@ async function authStart(req,env,p) {
     return Response.redirect(safeOrigin+"/login/?error="+p+"_not_configured",302);
   if(!env.DB)return Response.redirect(safeOrigin+"/login/?error=auth_database_unavailable",302);
   const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
-  const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=`${safeOrigin}/auth/${p}/callback`;
+  const v=await encrypt(verifier,env), id=crypto.randomUUID();
+  const customOAuthHost=new URL(req.url).hostname==="oauth.autobot.ai";
+  const callbackPath=customOAuthHost?`/oauth/callback/${p}` : `/auth/${p}/callback`;
+  const redirect=customOAuthHost?`https://oauth.autobot.ai${callbackPath}` : `${safeOrigin}${callbackPath}`;
   const expires=new Date(Date.now()+600000).toISOString();
   await env.DB.prepare("INSERT INTO auth_oauth_states (id,provider,state_hash,verifier_ciphertext,verifier_iv,redirect_uri,return_origin,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
     .bind(id,p,await digest(state),v.ciphertext,v.iv,redirect,safeOrigin,stamp(),expires).run();
   const u=new URL(P[p].authorize);
   const scopes=p==="github"?"read:user user:email":"read_user";
   Object.entries({client_id:client,redirect_uri:redirect,response_type:"code",scope:scopes,state,code_challenge:challenge,code_challenge_method:"S256"}).forEach(([k,val])=>u.searchParams.set(k,val));
-  return new Response(null,{status:302,headers:{location:u.toString(),"set-cookie":`autobot_oauth_state=${state}; Path=/auth/${p}/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,"cache-control":"no-store"}});
+  return new Response(null,{status:302,headers:{location:u.toString(),"set-cookie":`autobot_oauth_state=${state}; Path=${callbackPath}; HttpOnly; Secure; SameSite=Lax; Max-Age=600`,"cache-control":"no-store"}});
 }
 async function authCallback(req,env,p) {
   const u=new URL(req.url),code=u.searchParams.get("code"),state=u.searchParams.get("state");
@@ -218,8 +227,8 @@ async function authCallback(req,env,p) {
     .bind(crypto.randomUUID(),userId,sessionHash,csrf,stamp(),expires,stamp()).run();
   const dashboard=row.return_origin||(await getRuntimeValue(env,"DASHBOARD_ORIGIN"))||"https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
   const responseHeaders=new Headers({location:dashboard+"/","cache-control":"no-store","referrer-policy":"no-referrer"});
-  responseHeaders.append("set-cookie",sessionCookie(session));
-  responseHeaders.append("set-cookie","autobot_oauth_state=; Path=/auth/"+p+"/callback; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
+  responseHeaders.append("set-cookie",sessionCookie(session,604800,sharesAutoBotCookie(req)));
+  responseHeaders.append("set-cookie",`autobot_oauth_state=; Path=${u.pathname}; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
   return new Response(null,{status:302,headers:responseHeaders});
 }
 async function getSession(req,env) {
@@ -298,7 +307,7 @@ async function authLogin(req,env) {
   const s=await createBrowserSession(user.id);
   await env.DB.prepare("INSERT INTO auth_user_sessions (id,user_id,session_hash,csrf_token,created_at,expires_at,last_seen_at) VALUES (?,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(),user.id,s.hash,s.csrf,stamp(),s.expires,stamp()).run();
-  return new Response(JSON.stringify({authenticated:true}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":sessionCookie(s.session)}});
+  return new Response(JSON.stringify({authenticated:true}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":sessionCookie(s.session,604800,sharesAutoBotCookie(req))}});
 }
 async function authVerifyEmail(req,env) {
   const body=await req.json(),token=String(body.token||"");
@@ -342,6 +351,8 @@ async function route(req,env) {
   const u=new URL(req.url), path=u.pathname, method=req.method;
   const cb=path.match(/^\/oauth\/(github|gitlab)\/callback$/);
   if(cb&&method==="GET")return finishOAuth(req,env,cb[1]);
+  const browserCb=path.match(/^\\/oauth\\/callback\\/(github|gitlab)$/);
+  if(browserCb&&method==="GET")return authCallback(req,env,browserCb[1]);
   if(path==="/health"&&method==="GET")return json({ok:true,service:"autobot-staging-worker"});
   const authStartMatch=path.match(/^\/auth\/(github)\/start$/);
   const authCallbackMatch=path.match(/^\/auth\/(github)\/callback$/);
@@ -362,7 +373,7 @@ async function route(req,env) {
     const s=await getSession(req,env);if(!s)return err("Unauthorized",401);
     if(req.headers.get("x-csrf-token")!==s.csrf_token)return err("CSRF validation failed",403);
     await env.DB.prepare("UPDATE auth_user_sessions SET revoked_at=? WHERE id=?").bind(stamp(),s.id).run();
-    return new Response(JSON.stringify({loggedOut:true}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":sessionCookie("",0)}});
+    return new Response(JSON.stringify({loggedOut:true}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":sessionCookie("",0,sharesAutoBotCookie(req))}});
   }
   if(path==="/api/v1/admin/runtime-secrets/session"&&method==="POST") {
     if(!validAdminOrigin(req)||!authorized(req,env))return err("Unauthorized",401);

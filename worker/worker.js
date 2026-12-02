@@ -33,7 +33,7 @@ async function reclaimExpired(db) {
   const expired=await db.prepare("SELECT id,attempt_count,max_attempts,lease_token FROM tasks WHERE status='running' AND lease_expires_at IS NOT NULL AND lease_expires_at<=?").bind(timestamp).all();
   let reclaimed=0;
   for(const task of expired.results||[]){
-    const d=retryDecision(task.attempt_count,task.max_attempts), status=d.retry?"queued":"failed", retryAt=d.retry?addSeconds(timestamp,d.delaySeconds):null;
+    const d=retryDecision(task.attempt_count,task.max_attempts,"RUNNER_LEASE_EXPIRED"), status=d.retry?"queued":"failed", retryAt=d.retry?addSeconds(timestamp,d.delaySeconds):null;
     const updated=await db.prepare("UPDATE tasks SET status=?,error='Runner lease expired before completion.',last_error_code='RUNNER_LEASE_EXPIRED',next_retry_at=?,lease_owner=NULL,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=NULL,updated_at=? WHERE id=? AND status='running' AND lease_token=? AND lease_expires_at<=? RETURNING id")
       .bind(status,retryAt,timestamp,task.id,task.lease_token,timestamp).first();
     if(updated){
@@ -120,7 +120,7 @@ export default {
      await db.prepare("UPDATE tasks SET status='succeeded',output=?,error=NULL,last_error_code=NULL,next_retry_at=NULL,lease_owner=NULL,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=NULL,updated_at=? WHERE id=? AND status='running' AND lease_owner=? AND lease_token=?").bind(output,ts,id,runnerId,leaseToken).run();
      await addEvent(db,id,"runner.completed",JSON.stringify({status:"succeeded",attempt:current.attempt_count}));return respond({id,status:"succeeded"});
     }
-    const d=retryDecision(current.attempt_count,current.max_attempts),nextStatus=d.retry?"queued":"failed",retryAt=d.retry?addSeconds(ts,d.delaySeconds):null;
+    const d=retryDecision(current.attempt_count,current.max_attempts,errorCode),nextStatus=d.retry?"queued":"failed",retryAt=d.retry?addSeconds(ts,d.delaySeconds):null;
     await db.prepare("UPDATE tasks SET status=?,output=?,error=?,last_error_code=?,next_retry_at=?,lease_owner=NULL,lease_token=NULL,lease_expires_at=NULL,last_heartbeat_at=NULL,updated_at=? WHERE id=? AND status='running' AND lease_owner=? AND lease_token=?")
       .bind(nextStatus,output,error||"Runner reported failure.",errorCode,retryAt,ts,id,runnerId,leaseToken).run();
     await addEvent(db,id,"runner.completed",JSON.stringify({status:"failed",attempt:current.attempt_count,errorCode}));

@@ -119,12 +119,14 @@ test("browser sessions are scoped to the authenticated user's workspace",async()
 
 test("different browser users cannot share a repository workspace",async()=>{
  const observed=[];
+ let activeUser="user-a";
  const db={prepare(sql){return {bind(...args){return {
-  first:async()=>({id:"session-1",user_id:args[0]==="user-a-hash"?"user-a":"user-b",csrf_token:"csrf",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null}),
+  first:async()=>({id:"session-1",user_id:activeUser,csrf_token:"csrf",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null}),
   all:async()=>{observed.push(args[0]);return {results:[]};}
  };}}}};
  const configured={...env,DB:db};
  for(const user of ["user-a","user-b"]){
+  activeUser=user;
   const r=await worker.fetch(new Request("https://worker.test/api/v1/connections",{headers:{cookie:"autobot_session="+user}}),configured);
   assert.equal(r.status,200);
  }

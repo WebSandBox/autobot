@@ -4,7 +4,7 @@
 
 `Dashboard → Connect repository → Ask AI chat workflows → Approval gate → branch → PR/MR`
 
-The UI currently includes a draft-only Ask AI workspace. It does not call a model or mutate a repository. The repository connector currently checks public metadata (and, in the legacy form, accepts a temporary personal token in tab memory); it is not the OAuth vault described here.
+The Worker currently exposes browser identity authentication, provider-connection OAuth start/callback routes, connection and repository read APIs, and a plan-only AI endpoint. Repository writes, branch creation, pull-request creation, approval execution, and automated merge are not implemented. The AI endpoint returns HTTP 503 until a Workers AI binding is configured.
 
 ## OAuth and token vault
 
@@ -14,12 +14,15 @@ The UI currently includes a draft-only Ask AI workspace. It does not call a mode
 - **GitLab:** create an OAuth application and request the narrowest scopes that support repository browsing and the explicitly enabled branch/MR actions. Keep the client secret server-side.
 
 Required server-side configuration (never place these in HTML, query strings, browser storage, logs, or chat):
-- `GITHUB_APP_ID`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_PRIVATE_KEY` (GitHub App flow)
-- `GITLAB_CLIENT_ID`, `GITLAB_CLIENT_SECRET`
+- `GITHUB_AUTH_CLIENT_ID`, `GITHUB_AUTH_CLIENT_SECRET` (current OAuth client flow)
+- `GITLAB_AUTH_CLIENT_ID`, `GITLAB_AUTH_CLIENT_SECRET` (provider API flow, not enabled for browser identity)
+- `AUTH_PEPPER` (email/password authentication)
+- `AUTOBOT_API_TOKEN` (service authentication and runtime-vault key derivation)
+- `DASHBOARD_ORIGIN`, `WORKER_ORIGIN`
 - `TOKEN_ENCRYPTION_KEY` (32-byte random key, base64 encoded)
 - `OAUTH_STATE_HMAC_KEY` (independent random secret)
 
-Callback URLs must be fixed HTTPS URLs on the staging Worker. The Worker must validate an exact redirect URI allowlist.
+Provider-connection OAuth uses the exact callback URL derived from `WORKER_ORIGIN`; the callback verifies that the stored redirect URI matches that configured Worker callback. Browser identity OAuth is a separate flow and uses the validated Dashboard/first-party callback origin.
 
 ### Authorization-code flow
 
@@ -35,7 +38,16 @@ Use short-lived GitHub App installation tokens where possible. Refresh/rotation 
 
 ### D1 migration
 
-`migrations/0002_repository_oauth_vault.sql` defines OAuth state, encrypted provider connections, repository metadata, approval records and AI workflow records. It is a staged migration proposal and has **not** been applied to D1. Apply it only after the Worker handlers are ready and all required secrets have been configured.
+`migrations/0002_repository_oauth_vault.sql` through `0006_admin_sessions.sql` are recorded as applied on the isolated Preview D1 database `autobot-cloud-api-preview`. The legacy `websandbox-autobot-staging` D1 database is a separate resource with an older schema; do not apply these migrations there as part of Preview work. Migration `0004` contains `ALTER TABLE` statements and is not safe to replay manually without checking the migration ledger.
+
+## Tenant isolation and request security
+
+- Browser-authenticated requests use a workspace key derived from the authenticated user ID (`user:<user_id>`).
+- Service bearer-token requests use `AUTOBOT_WORKSPACE_ID`, falling back to `staging-default` for the legacy service workspace.
+- Connection lookup, repository lookup, listing, disconnect, and provider OAuth state creation must use the request's resolved workspace. Never use a single shared default workspace for browser sessions.
+- Browser-authenticated state-changing API requests require the session CSRF token in `x-csrf-token`. Service bearer-token requests are exempt because they do not rely on ambient browser cookies.
+- Provider access tokens are encrypted with AES-GCM using `TOKEN_ENCRYPTION_KEY`; runtime configuration values are separately encrypted in the runtime vault using a key derived from `AUTOBOT_API_TOKEN`.
+- The Preview runtime currently has no configured provider OAuth credentials or runtime-vault rows. OAuth is intentionally unavailable until configured. Do not treat the existence of the routes or D1 tables as proof of an active provider connection.
 
 ## Repository API
 
@@ -94,4 +106,4 @@ Model provider secrets stay server-side. The browser sends prompts and workflow 
 - `POST /api/v1/approvals/:id/decision`
 - `POST /api/v1/workflows/:id/execute`
 
-These routes are a design contract, not yet deployed endpoints. The currently deployed Worker exposes task/runner routes only.
+Current implementation status: `/api/v1/oauth/:provider/start`, `/oauth/:provider/callback`, `/api/v1/connections`, `/api/v1/connections/:id`, `/api/v1/connections/:id/repositories`, `/api/v1/repositories/:id/tree`, `/api/v1/repositories/:id/file`, `/api/v1/auth/*`, `/api/v1/admin/runtime-secrets/*`, and `/api/v1/ai/plan` are implemented in the Worker. The broader workflow and approval routes listed above remain design targets and are not exposed by the current Worker.

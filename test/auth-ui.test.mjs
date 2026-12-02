@@ -10,7 +10,7 @@ test("AutoBot login offers email/password and GitHub only",()=>{
  assert.doesNotMatch(html,/gitlab/i);
 });
 test("AutoBot login page JavaScript parses",()=>{
- const scripts=[...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
+ const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(x=>x[1]).filter(x=>x.trim());
  assert.ok(scripts.length);
  for(const source of scripts)new vm.Script(source);
 });

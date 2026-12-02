@@ -3,7 +3,7 @@
 - Lease: 30 seconds; heartbeat target: every 10 seconds.
 - Reaper: every minute, plus a synchronous expiry sweep before every claim.
 - Default maximum: 4 total attempts (initial + 3 retries).
-- Retry backoff: 5s, 15s, 45s. After the fourth failed/expired attempt the Task becomes terminal `failed`.
+- Retry backoff: 5s, 15s, 45s with ±20% jitter. After the fourth failed/expired attempt the Task becomes terminal `failed`. Permanent error codes (`AUTH_INVALID`, `CONFIG_INVALID`, `INVALID_INPUT`, `PERMISSION_DENIED`, `UNSUPPORTED_OPERATION`, `POLICY_VIOLATION`) bypass retry.
 - Fencing: every claim issues an opaque lease token and records `lease_owner`; heartbeat and completion require both to match and reject expired leases with HTTP 409.
 - Expired leases are conditionally reclaimed using the exact prior lease token; active renewed leases cannot be reclaimed by a stale reaper snapshot.
 - Prompt remains inert data. The staging runner must never execute arbitrary Task prompt text.

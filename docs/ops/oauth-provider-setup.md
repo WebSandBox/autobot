@@ -1,5 +1,17 @@
 # Staging OAuth provider setup
 
+## AutoBot Login / Register (browser identity)
+
+Create dedicated OAuth applications for browser sign-in, separate from the repository-authorization apps below. This keeps the single callback URL of each provider app unambiguous.
+
+- GitHub sign-in callback: `https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev/auth/github/callback`
+- GitLab sign-in callback: `https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev/auth/gitlab/callback`
+
+Use minimum identity scopes only: GitHub `read:user user:email`; GitLab `read_user`. Add these encrypted Worker secrets: `GITHUB_AUTH_CLIENT_ID`, `GITHUB_AUTH_CLIENT_SECRET`, `GITLAB_AUTH_CLIENT_ID`, and `GITLAB_AUTH_CLIENT_SECRET`. These credentials are used only to authenticate the AutoBot account. Repository permissions are not granted by signing in.
+
+The browser flow uses Authorization Code + PKCE (S256), one-time hashed state, encrypted PKCE verifier, and a random opaque server-side session. The session cookie is `HttpOnly; Secure; SameSite=None`; the browser receives no provider access token. The dashboard checks `/api/v1/auth/session` and redirects unauthenticated visitors to `/login/`.
+
+
 This setup is required before enabling private repository OAuth. Do not paste credentials into chat or commit them to Git.
 
 ## Fixed callback URLs
@@ -41,10 +53,10 @@ Use a password manager or a local secure generator to create the two independent
 ## Release gate
 
 The OAuth implementation is not enabled until:
-1. Provider apps exist and callback URLs match exactly.
+1. Dedicated sign-in OAuth apps and callback URLs are configured, separately from repository OAuth apps.
 2. All required Worker secrets are set.
 3. The D1 migration is reviewed and applied to the staging database.
-4. OAuth state replay, expiry, PKCE, token encryption/decryption, disconnect and scope tests pass.
+4. OAuth state replay, expiry, PKCE, token encryption/decryption, session expiry/revocation, CSRF and scope tests pass.
 5. A private repository can be read without exposing tokens in browser storage, URLs, responses or logs.
 
 The current migration is only committed to the development branch. It has not been applied to D1, and no OAuth credentials have been configured.

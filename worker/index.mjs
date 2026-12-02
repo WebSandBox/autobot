@@ -151,7 +151,21 @@ async function route(req,env) {
   const cb=path.match(/^\/oauth\/(github|gitlab)\/callback$/);
   if(cb&&method==="GET")return finishOAuth(req,env,cb[1]);
   if(path==="/health"&&method==="GET")return json({ok:true,service:"autobot-staging-worker"});
-  if(!authorized(req,env))return err("Unauthorized",401);
+  const authStartMatch=path.match(/^\\/auth\\/(github|gitlab)\\/start$/);
+  const authCallbackMatch=path.match(/^\\/auth\\/(github|gitlab)\\/callback$/);
+  if(authStartMatch&&method==="GET")return authStart(req,env,authStartMatch[1]);
+  if(authCallbackMatch&&method==="GET")return authCallback(req,env,authCallbackMatch[1]);
+  if(path==="/api/v1/auth/session"&&method==="GET"){
+    const s=await getSession(req,env);
+    return s?json({authenticated:true,user:{id:s.user_id,email:s.email,displayName:s.display_name,avatarUrl:s.avatar_url},csrfToken:s.csrf_token}):json({authenticated:false},401);
+  }
+  if(path==="/api/v1/auth/logout"&&method==="POST"){
+    const s=await getSession(req,env);if(!s)return err("Unauthorized",401);
+    if(req.headers.get("x-csrf-token")!==s.csrf_token)return err("CSRF validation failed",403);
+    await env.DB.prepare("UPDATE auth_user_sessions SET revoked_at=? WHERE id=?").bind(stamp(),s.id).run();
+    return new Response(JSON.stringify({loggedOut:true}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":sessionCookie("",0)}});
+  }
+  if(!authorized(req,env)&&!(await authenticated(req,env)))return err("Unauthorized",401);
   const start=path.match(/^\/api\/v1\/oauth\/(github|gitlab)\/start$/);
   if(start&&method==="POST")return startOAuth(start[1],env);
   if(path==="/api/v1/connections"&&method==="GET"){

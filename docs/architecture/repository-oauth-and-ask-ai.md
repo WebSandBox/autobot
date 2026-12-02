@@ -15,12 +15,10 @@ The Worker currently exposes browser identity authentication, provider-connectio
 
 Required server-side configuration (never place these in HTML, query strings, browser storage, logs, or chat):
 - `GITHUB_AUTH_CLIENT_ID`, `GITHUB_AUTH_CLIENT_SECRET` (current OAuth client flow)
-- `GITLAB_AUTH_CLIENT_ID`, `GITLAB_AUTH_CLIENT_SECRET` (provider API flow, not enabled for browser identity)
 - `AUTH_PEPPER` (email/password authentication)
 - `AUTOBOT_API_TOKEN` (service authentication and runtime-vault key derivation)
 - `DASHBOARD_ORIGIN`, `WORKER_ORIGIN`
 - `TOKEN_ENCRYPTION_KEY` (32-byte random key, base64 encoded)
-- `OAUTH_STATE_HMAC_KEY` (independent random secret)
 
 Provider-connection OAuth uses the exact callback URL derived from `WORKER_ORIGIN`; the callback verifies that the stored redirect URI matches that configured Worker callback. Browser identity OAuth is a separate flow and uses the validated Dashboard/first-party callback origin.
 
@@ -47,7 +45,7 @@ Use short-lived GitHub App installation tokens where possible. Refresh/rotation 
 - Connection lookup, repository lookup, listing, disconnect, and provider OAuth state creation must use the request's resolved workspace. Never use a single shared default workspace for browser sessions.
 - Browser-authenticated state-changing API requests require the session CSRF token in `x-csrf-token`. Service bearer-token requests are exempt because they do not rely on ambient browser cookies.
 - Provider access tokens are encrypted with AES-GCM using `TOKEN_ENCRYPTION_KEY`; runtime configuration values are separately encrypted in the runtime vault using a key derived from `AUTOBOT_API_TOKEN`.
-- The Preview runtime currently has no configured provider OAuth credentials or runtime-vault rows. OAuth is intentionally unavailable until configured. Do not treat the existence of the routes or D1 tables as proof of an active provider connection.
+- The Preview runtime currently has no configured provider OAuth credentials or runtime-vault rows. OAuth is intentionally unavailable until configured. GitLab credentials, if enabled later, must be provisioned as protected Worker secrets because the current runtime-vault allowlist does not expose GitLab keys. Do not treat the existence of the routes or D1 tables as proof of an active provider connection.
 
 ## Repository API
 

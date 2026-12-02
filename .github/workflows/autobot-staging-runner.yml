@@ -35,6 +35,8 @@ jobs:
         run: |
           npm test
           npm run check:worker
+          grep -q "ALTER TABLE tasks ADD COLUMN lease_token" migrations/0002_task_reliability_v2.sql
+          grep -q "CREATE INDEX idx_tasks_lease_expiry" migrations/0002_task_reliability_v2.sql
       - name: Exercise staging API, lease fencing, retry and reaper
         uses: actions/github-script@v7
         env:

@@ -10,6 +10,6 @@ export async function onRequest({ request }) {
     headers,
     redirect: "manual"
   };
-  if (request.method !== "GET" && request.method !== "HEAD") init.body = request.body;
+  if (request.method !== "GET" && request.method !== "HEAD") { init.body = request.body; init.duplex = "half"; }
   return fetch(new Request(target, init));
 }

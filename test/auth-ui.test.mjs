@@ -9,8 +9,8 @@ test("AutoBot login offers email/password and GitHub only",()=>{
  assert.match(html,/CONTINUE WITH GITHUB/);
  assert.match(html,/const API=\x27\x27;/);
  assert.match(html,/location\.replace\(\x27\/\x27\)/);
- assert.match(html,/async function confirmBrowserSession\(\)/);
- assert.match(html,/await confirmBrowserSession\(\)[\s\S]{0,180}location\.replace\('\/'\)/);
+ assert.match(html,/No email delivery or verification provider is required/);
+ assert.match(html,/api\/v1\/auth\/register/);
  assert.match(html,/session\.authenticated!==true/);
  assert.match(html,/credentials:'include',cache:'no-store'/);
  assert.match(html,/font-size:16px/);

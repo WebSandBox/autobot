@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<meta name="referrer" content="no-referrer">
+<title>Variables & Secrets — AutoBot</title>
+<style>
+:root{color-scheme:dark;--bg:#050505;--panel:#0b0b0b;--line:#292929;--fg:#f5f5f5;--muted:#929292;--accent:#d7ff5f;--danger:#ffb4a9;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box;border-radius:0!important}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--fg)}body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}main{max-width:820px;margin:auto;padding:26px 18px 60px}.back{color:var(--muted);text-decoration:none;font-size:11px}.eyebrow{margin-top:36px;color:var(--accent);font-size:10px;letter-spacing:.16em}h1{font-size:25px;letter-spacing:-.05em;margin:10px 0}p{color:var(--muted);font-size:12px;line-height:1.7}.notice{border:1px solid var(--line);background:#090909;padding:14px;margin:22px 0;font-size:11px;line-height:1.7;color:#aaa}.notice strong{color:var(--fg)}.panel{border:1px solid var(--line);background:var(--panel);padding:18px;margin-top:14px}.panel h2{font-size:13px;margin:0 0 6px}.field{margin-top:16px}label{display:block;color:#aaa;font-size:10px;letter-spacing:.06em;margin:0 0 7px}input{width:100%;height:44px;background:#050505;color:var(--fg);border:1px solid #333;padding:0 11px;font:inherit;font-size:12px;outline:none}input:focus{border-color:var(--accent)}button{min-height:42px;padding:0 15px;background:#101010;color:var(--fg);border:1px solid #444;font:inherit;font-size:11px;cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:#050505;font-weight:700}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}.status{min-height:22px;font-size:11px;margin-top:14px}.status.ok{color:var(--accent)}.status.error{color:var(--danger)}.list{display:grid;grid-template-columns:1fr auto;gap:0}.item{padding:12px 0;border-bottom:1px solid #222;font-size:11px}.item small{display:block;color:#777;margin-top:5px}.state{color:var(--accent);font-size:10px}.hidden{display:none!important}.foot{margin-top:28px;color:#666;font-size:10px}@media(max-width:520px){main{padding:20px 14px 48px}h1{font-size:22px}.panel{padding:14px}input{font-size:16px}}
+</style>
+</head>
+<body><main>
+<a class="back" href="/">← BACK TO AUTOBOT</a>
+<div class="eyebrow">ADMINISTRATION / STAGING</div>
+<h1>Variables &amp; Secrets</h1>
+<p>Manage AutoBot runtime configuration without exposing secret values in source control.</p>
+<div class="notice"><strong>Encrypted runtime vault.</strong> Values are encrypted server-side and are never returned to this page after saving. This is AutoBot's application-managed vault in D1, not the native Cloudflare Worker Settings panel. The existing staging API token authorizes changes and derives the vault encryption key. Rotating that token requires re-encrypting the vault first.</div>
+
+<section class="panel" id="lockPanel">
+<h2>Administrator access</h2>
+<p>Enter the existing staging API token. It is held in memory for this page only and is not written to browser storage.</p>
+<div class="field"><label for="adminToken">STAGING API TOKEN</label><input id="adminToken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste existing staging API token"></div>
+<div class="actions"><button class="primary" id="unlock">UNLOCK SETTINGS</button></div>
+<div class="status" id="unlockStatus" role="status"></div>
+</section>
+
+<section class="panel hidden" id="overviewPanel">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2>Saved configuration</h2><button id="reopen">OPEN EDITOR</button></div>
+<p>Only names and configuration status are shown. Secret values cannot be read back.</p>
+<div class="list" id="savedList"></div>
+<div class="actions"><button id="lock">LOCK &amp; HIDE</button></div>
+</section>
+
+<section class="panel hidden" id="editorPanel">
+<h2>Configure runtime values</h2>
+<p>Leave a field empty to keep its current value. Enter a new value only when adding or replacing it.</p>
+<div id="fields">
+<div class="field"><label for="GITHUB_AUTH_CLIENT_ID">GITHUB_AUTH_CLIENT_ID · VARIABLE</label><input id="GITHUB_AUTH_CLIENT_ID" autocomplete="off" spellcheck="false" placeholder="GitHub OAuth Client ID"></div>
+<div class="field"><label for="GITHUB_AUTH_CLIENT_SECRET">GITHUB_AUTH_CLIENT_SECRET · SECRET</label><input id="GITHUB_AUTH_CLIENT_SECRET" type="password" autocomplete="new-password" spellcheck="false" placeholder="GitHub OAuth Client Secret"></div>
+<div class="field"><label for="TOKEN_ENCRYPTION_KEY">TOKEN_ENCRYPTION_KEY · SECRET (BASE64, 32 BYTES)</label><input id="TOKEN_ENCRYPTION_KEY" type="password" autocomplete="new-password" spellcheck="false" placeholder="32-byte base64 encryption key"></div>
+<div class="field"><label for="RESEND_API_KEY">RESEND_API_KEY · SECRET</label><input id="RESEND_API_KEY" type="password" autocomplete="new-password" spellcheck="false" placeholder="Resend API key"></div>
+<div class="field"><label for="AUTH_EMAIL_FROM">AUTH_EMAIL_FROM · VARIABLE</label><input id="AUTH_EMAIL_FROM" autocomplete="off" spellcheck="false" placeholder="AutoBot &lt;auth@verified-domain.com&gt;"></div>
+<div class="field"><label for="DASHBOARD_ORIGIN">DASHBOARD_ORIGIN · VARIABLE</label><input id="DASHBOARD_ORIGIN" type="url" autocomplete="url" spellcheck="false" placeholder="https://your-preview.pages.dev"></div>
+<div class="field"><label for="WORKER_ORIGIN">WORKER_ORIGIN · VARIABLE</label><input id="WORKER_ORIGIN" type="url" autocomplete="url" spellcheck="false" placeholder="https://your-worker.workers.dev"></div>
+</div>
+<div class="actions"><button class="primary" id="save">CONFIRM &amp; SAVE</button><button id="cancel">CANCEL</button></div>
+<div class="status" id="saveStatus" role="status"></div>
+</section>
+<p class="foot">AutoBot · Staging only · Never paste secrets into chat, GitHub issues, or source files.</p>
+</main>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ let adminToken="",known=[];
+ const names=["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","RESEND_API_KEY","AUTH_EMAIL_FROM","DASHBOARD_ORIGIN","WORKER_ORIGIN"];
+ const headers=()=>({"authorization":"Bearer "+adminToken,"content-type":"application/json"});
+ const show=(id,on)=>$(id).classList.toggle("hidden",!on);
+ function clearFields(){for(const name of names)$(name).value="";}
+ function message(id,text,kind=""){const el=$(id);el.textContent=text;el.className="status "+kind;}
+ async function api(path,options={}){const r=await fetch("/api/v1/admin/runtime-secrets/"+path,{...options,headers:{...headers(),...(options.headers||{})},cache:"no-store"});const data=await r.json().catch(()=>({error:"Invalid server response"}));if(!r.ok)throw Error(data.error||("HTTP "+r.status));return data;}
+ function render(){const list=$("savedList");list.replaceChildren();for(const item of known){const name=document.createElement("div");name.className="item";name.textContent=item.name;const state=document.createElement("div");state.className="item state";state.textContent="CONFIGURED";list.append(name,state);}if(!known.length){const empty=document.createElement("div");empty.className="item";empty.textContent="No runtime values configured yet.";list.append(empty);}}
+ async function unlock(){adminToken=$("adminToken").value.trim();if(!adminToken){message("unlockStatus","Enter the staging API token.","error");return;} $("unlock").disabled=true;try{const data=await api("status");known=data.configured||[];render();show("lockPanel",false);show("overviewPanel",true);show("editorPanel",false);message("unlockStatus","");}catch(e){adminToken="";$("adminToken").value="";message("unlockStatus",e.message,"error");}finally{$("unlock").disabled=false;}}
+ function lock(){adminToken="";$("adminToken").value="";clearFields();show("editorPanel",false);show("overviewPanel",false);show("lockPanel",true);}
+ function openEditor(){show("editorPanel",true);clearFields();message("saveStatus","");}
+ async function save(){const values={};for(const name of names){const value=$(name).value.trim();if(value)values[name]=value;}if(!Object.keys(values).length){message("saveStatus","Enter at least one value to save.","error");return;} $("save").disabled=true;try{const data=await api("save",{method:"POST",body:JSON.stringify({values})});known=data.configured||known;render();clearFields();show("editorPanel",false);show("overviewPanel",true);message("saveStatus","");}catch(e){message("saveStatus",e.message,"error");}finally{$("save").disabled=false;}}
+ $("unlock").addEventListener("click",unlock);$("adminToken").addEventListener("keydown",e=>{if(e.key==="Enter")unlock();});
+ $("reopen").addEventListener("click",openEditor);$("lock").addEventListener("click",lock);$("cancel").addEventListener("click",()=>{clearFields();show("editorPanel",false);});$("save").addEventListener("click",save);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)clearFields();});
+})();
+</script>
+</body></html>

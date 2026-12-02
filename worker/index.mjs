@@ -159,7 +159,7 @@ function authReturnOrigin(req,env) {
   const fallback=env.DASHBOARD_ORIGIN||"https://e2ad2273.autobot-staging-preview.pages.dev";
   try {
     const origin=new URL(req.headers.get("origin")||fallback);
-    const allowed=origin.protocol==="https:"&&(origin.hostname===new URL(fallback).hostname||/^[a-z0-9-]+\\.autobot-staging-preview\\.pages\\.dev$/.test(origin.hostname));
+    const allowed=origin.protocol==="https:"&&(origin.hostname===new URL(fallback).hostname||/^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin.hostname));
     return allowed?origin.origin:new URL(fallback).origin;
   } catch { return new URL(fallback).origin; }
 }

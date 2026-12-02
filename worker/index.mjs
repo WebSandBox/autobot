@@ -368,6 +368,7 @@ async function route(req,env) {
   const userSession=apiAuthorized?null:await getSession(req,env);
   if(!apiAuthorized&&!userSession)return err("Unauthorized",401);
   const workspaceId=userSession?`user:${userSession.user_id}`:ws(env);
+  if(userSession&&!["GET","HEAD","OPTIONS"].includes(method)&&req.headers.get("x-csrf-token")!==userSession.csrf_token)return err("CSRF validation failed",403);
   const start=path.match(/^\/api\/v1\/oauth\/(github|gitlab)\/start$/);
   if(start&&method==="POST")return startOAuth(start[1],env,workspaceId);
   if(path==="/api/v1/connections"&&method==="GET"){

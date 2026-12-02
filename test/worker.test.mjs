@@ -69,7 +69,7 @@ test("custom AutoBot dashboard origin is trusted for admin settings",async()=>{
 });
 test("custom AutoBot dashboard origin is used for email verification links",async()=>{
  const db={prepare(){return {bind(){return {first:async()=>null,run:async()=>({meta:{changes:1}})}}}}};
- const configured={...env,AUTOBOT_API_TOKEN:"test-root-secret-012345678901234567890123456789",DB:db,RESEND_API_KEY:"test-resend-key",AUTH_EMAIL_FROM:"AutoBot <noreply@example.com>"};
+ const configured={...env,AUTOBOT_API_TOKEN:"test-root-secret-012345678901234567890123456789",AUTH_PEPPER:"test-auth-pepper-secret-012345678901234567890123456789",DB:db,RESEND_API_KEY:"test-resend-key",AUTH_EMAIL_FROM:"AutoBot <noreply@example.com>"};
  const originalFetch=globalThis.fetch;
  let emailPayload=null;
  globalThis.fetch=async(url,init)=>{if(String(url)!=="https://api.resend.com/emails")throw new Error("Unexpected outbound request");emailPayload=JSON.parse(init.body);return new Response("{}",{status:200,headers:{"content-type":"application/json"}})};
@@ -101,7 +101,7 @@ test("email registration, verification, login, and browser session complete end-
    return {meta:{changes:1}};
   }
  };}}}};
- const configured={...env,AUTOBOT_API_TOKEN:"test-root-secret-012345678901234567890123456789",DB:db,RESEND_API_KEY:"test-resend-key",AUTH_EMAIL_FROM:"AutoBot <noreply@example.com>"};
+ const configured={...env,AUTOBOT_API_TOKEN:"test-root-secret-012345678901234567890123456789",AUTH_PEPPER:"test-auth-pepper-secret-012345678901234567890123456789",DB:db,RESEND_API_KEY:"test-resend-key",AUTH_EMAIL_FROM:"AutoBot <noreply@example.com>"};
  const originalFetch=globalThis.fetch;
  let emailPayload=null;
  globalThis.fetch=async(url,init)=>{

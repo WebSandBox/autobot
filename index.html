@@ -49,6 +49,9 @@ input[type=text],input[type=password],input[type=url]{width:100%;padding:11px;bo
 @media(max-width:520px){textarea,input[type=text],input[type=password],input[type=url]{font-size:16px!important;-webkit-text-size-adjust:100%}}
 @media(max-width:520px){header{height:56px;min-height:56px;padding:0 12px;padding-top:env(safe-area-inset-top)}.brand{gap:8px;font-size:10px}.brandmark{width:26px;height:26px}main{width:100%;padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:0}.welcome{min-height:0;padding:16px 12px}.welcome h1{font-size:22px}.sub{font-size:12px}.composer{width:100%;flex:none;padding:8px}.composer-tools{gap:8px}.tool-left{flex:1;min-width:0;gap:6px}.tool-right{flex:none;gap:6px}.hint{font-size:9px}.tool-left .hint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}.icon-button{padding:8px}#upload{width:82px;min-width:82px;height:30px;min-height:30px;padding:0 7px;font-size:9px}#upload svg{width:12px;height:12px}#send{width:48px;min-width:48px;height:32px;min-height:32px;margin-left:2px;padding:0;font-size:16px}.suggestions{gap:6px}.suggest{padding:8px 9px}}@media(max-height:520px){main{padding-top:6px;padding-bottom:max(6px,env(safe-area-inset-bottom))}.welcome{padding:8px}.hero-mark{width:38px;height:38px;margin-bottom:8px}.welcome h1{font-size:19px}.sub{margin-top:5px}.composer textarea{min-height:44px;max-height:96px}}
 </style>
+<script>
+(()=>{const API='https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev';document.documentElement.style.visibility='hidden';fetch(API+'/api/v1/auth/session',{credentials:'include',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('unauthenticated');return r.json()}).then(session=>{if(!session.authenticated)throw Error('unauthenticated');document.documentElement.style.visibility='visible';window.__AUTOBOT_SESSION__=session}).catch(()=>location.replace('./login/'))})();
+</script>
 </head>
 <body>
 <header>

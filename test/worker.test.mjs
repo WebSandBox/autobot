@@ -87,7 +87,7 @@ test("password registration and login work without an email provider",async()=>{
  const register=await worker.fetch(new Request("https://worker.test/api/v1/auth/register",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email,password})}),configured);
  assert.equal(register.status,201);
  assert.equal(state.user.email,email);
- assert.ok(state.user.email_verified_at);
+ assert.equal(state.user.email_verified_at,null);
  const duplicate=await worker.fetch(new Request("https://worker.test/api/v1/auth/register",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email,password})}),configured);
  assert.equal(duplicate.status,409);
  const login=await worker.fetch(new Request("https://worker.test/api/v1/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email,password})}),configured);

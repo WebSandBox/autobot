@@ -43,3 +43,19 @@ test("GitHub identity OAuth callback stays on the Pages origin for first-party c
  assert.equal(target.searchParams.get("redirect_uri"),origin+"/auth/github/callback");
  assert.ok(r.headers.get("set-cookie").includes("Path=/auth/github/callback"));
 });
+
+test("custom AutoBot domain uses oauth.autobot.ai callback and allows ask.autobot.ai return",async()=>{
+ const db={prepare(){return {bind(){return {run:async()=>({meta:{changes:1}})}}}}};
+ const key=btoa("12345678901234567890123456789012");
+ const configured={...env,DB:db,DASHBOARD_ORIGIN:"https://feat-autobot-login-register.autobot-staging-preview.pages.dev",GITHUB_AUTH_CLIENT_ID:"test-client-id",GITHUB_AUTH_CLIENT_SECRET:"test-client-secret",TOKEN_ENCRYPTION_KEY:key};
+ const r=await worker.fetch(new Request("https://oauth.autobot.ai/auth/github/start?return_to=https%3A%2F%2Fask.autobot.ai"),configured);
+ assert.equal(r.status,302);
+ const target=new URL(r.headers.get("location"));
+ assert.equal(target.searchParams.get("redirect_uri"),"https://oauth.autobot.ai/oauth/callback/github");
+ assert.ok(r.headers.get("set-cookie").includes("Path=/oauth/callback/github"));
+});
+test("dedicated browser OAuth callback route is registered",async()=>{
+ const r=await worker.fetch(new Request("https://oauth.autobot.ai/oauth/callback/github"),env);
+ assert.equal(r.status,400);
+ assert.match(await r.text(),/Missing OAuth code and state/);
+});

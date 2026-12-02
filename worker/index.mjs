@@ -93,7 +93,7 @@ async function authStart(req,env,p) {
   const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=`${env.WORKER_ORIGIN||new URL(req.url).origin}/auth/${p}/callback`;
   const returnOrigin=new URL(req.url).searchParams.get("return_to")||env.DASHBOARD_ORIGIN||"";
   let safeOrigin="";
-  try{const candidate=new URL(returnOrigin);if(candidate.protocol==="https:"&&(candidate.hostname===new URL(env.DASHBOARD_ORIGIN||"https://invalid.example").hostname||/^[a-z0-9-]+\\.autobot-staging-preview\\.pages\\.dev$/.test(candidate.hostname)))safeOrigin=candidate.origin;}catch{}
+  try{const candidate=new URL(returnOrigin);if(candidate.protocol==="https:"&&(candidate.hostname===new URL(env.DASHBOARD_ORIGIN||"https://invalid.example").hostname||/^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(candidate.hostname)))safeOrigin=candidate.origin;}catch{}
   if(!safeOrigin)return err("A valid AutoBot staging return origin is required",400);
   const expires=new Date(Date.now()+600000).toISOString();
   await env.DB.prepare("INSERT INTO auth_oauth_states (id,provider,state_hash,verifier_ciphertext,verifier_iv,redirect_uri,return_origin,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -155,8 +155,8 @@ async function route(req,env) {
   const cb=path.match(/^\/oauth\/(github|gitlab)\/callback$/);
   if(cb&&method==="GET")return finishOAuth(req,env,cb[1]);
   if(path==="/health"&&method==="GET")return json({ok:true,service:"autobot-staging-worker"});
-  const authStartMatch=path.match(/^\/auth\\/(github|gitlab)\\/start$/);
-  const authCallbackMatch=path.match(/^\/auth\\/(github|gitlab)\\/callback$/);
+  const authStartMatch=path.match(/^\/auth\/(github|gitlab)\/start$/);
+  const authCallbackMatch=path.match(/^\/auth\/(github|gitlab)\/callback$/);
   if(authStartMatch&&method==="GET")return authStart(req,env,authStartMatch[1]);
   if(authCallbackMatch&&method==="GET")return authCallback(req,env,authCallbackMatch[1]);
   if(path==="/api/v1/auth/session"&&method==="GET"){

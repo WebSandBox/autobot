@@ -169,3 +169,23 @@ test("browser users cannot read another workspace's connection repositories",asy
  assert.equal(lookups.length,1);
  assert.deepEqual(lookups[0].args,["foreign-connection","user:user-123"]);
 });
+
+
+test("browser OAuth rejects unlisted Pages Preview origins",async()=>{
+ const origin="https://random-branch.autobot-staging-preview.pages.dev";
+ const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to="+encodeURIComponent(origin)),env);
+ assert.equal(r.status,400);
+});
+
+test("CORS allows only the configured Dashboard and first-party Ask origins",async()=>{
+ const allowedOrigin="https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
+ const allowed=await worker.fetch(new Request("https://worker.test/api/health",{headers:{origin:allowedOrigin}}),env);
+ assert.equal(allowed.headers.get("access-control-allow-origin"),allowedOrigin);
+ const denied=await worker.fetch(new Request("https://worker.test/api/health",{headers:{origin:"https://random-branch.autobot-staging-preview.pages.dev"}}),env);
+ assert.equal(denied.headers.get("access-control-allow-origin"),null);
+});
+
+test("admin API rejects unlisted Pages Preview origins even with the service token",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/status",{headers:{authorization:"Bearer test-token",origin:"https://random-branch.autobot-staging-preview.pages.dev"}}),env);
+ assert.equal(r.status,401);
+});

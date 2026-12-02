@@ -41,5 +41,5 @@ test("GitHub identity OAuth callback stays on the Pages origin for first-party c
  assert.equal(r.status,302);
  const target=new URL(r.headers.get("location"));
  assert.equal(target.searchParams.get("redirect_uri"),origin+"/auth/github/callback");
- assert.match(r.headers.get("set-cookie"),/Path=\\/auth\\/github\\/callback/);
+ assert.ok(r.headers.get("set-cookie").includes("Path=/auth/github/callback"));
 });

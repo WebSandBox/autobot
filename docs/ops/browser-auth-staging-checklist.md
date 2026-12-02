@@ -12,8 +12,8 @@ This branch adds the AutoBot-branded /login/ route and gates the root workspace 
 
 ## Provider callback URLs
 
-- GitHub: https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev/auth/github/callback
-- GitLab: https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev/auth/gitlab/callback
+- GitHub browser sign-in: https://feat-autobot-login-register.autobot-staging-preview.pages.dev/auth/github/callback
+- This callback is served by the Pages `/auth/*` proxy and must be the exact GitHub OAuth App Authorization callback URL. Do not use the bare Pages origin or the Worker `workers.dev` origin.
 
 ## Expected behavior
 

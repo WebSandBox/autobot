@@ -9,6 +9,7 @@ test("AutoBot login offers email/password and GitHub only",()=>{
  assert.match(html,/CONTINUE WITH GITHUB/);
  assert.match(html,/Resend verification/);
  assert.match(html,/Forgot password/);
+ assert.match(html,/resendVerify.*addEventListener/s);
  assert.doesNotMatch(html,/gitlab/i);
 });
 test("AutoBot login page JavaScript parses",()=>{

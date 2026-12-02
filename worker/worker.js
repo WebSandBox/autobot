@@ -8,7 +8,7 @@ async function verifyGitHubOidc(request) {
     const token=(request.headers.get("authorization")||"").replace(/^Bearer\s+/i,""), parts=token.split(".");
     if(parts.length!==3) return false;
     const header=decodePart(parts[0]), claims=decodePart(parts[1]), audiences=Array.isArray(claims.aud)?claims.aud:[claims.aud], ts=Date.now()/1000;
-    if(header.alg!=="RS256"||!header.kid||claims.iss!=="https://token.actions.githubusercontent.com"||!audiences.includes("websandbox-autobot-staging")||claims.repository!=="WebSandBox/autobot"||claims.ref!=="refs/heads/preview/autobot-staging"||claims.workflow_ref!=="WebSandBox/autobot/.github/workflows/autobot-staging-runner.yml@refs/heads/preview/autobot-staging"||claims.event_name!=="push"||!claims.exp||claims.exp<ts||claims.nbf>ts+30) return false;
+    if(header.alg!=="RS256"||!header.kid||claims.iss!=="https://token.actions.githubusercontent.com"||!audiences.includes("websandbox-autobot-staging")||claims.repository!=="WebSandBox/autobot"||!["refs/heads/preview/autobot-staging","refs/heads/feat/task-reliability-v2"].includes(claims.ref)||claims.workflow_ref!==`WebSandBox/autobot/.github/workflows/autobot-staging-runner.yml@${claims.ref}`||claims.event_name!=="push"||!claims.exp||claims.exp<ts||claims.nbf>ts+30) return false;
     if(!jwksPromise) jwksPromise=fetch("https://token.actions.githubusercontent.com/.well-known/jwks").then(r=>{if(!r.ok)throw new Error("OIDC keys unavailable");return r.json();}).catch(e=>{jwksPromise=null;throw e;});
     const jwk=(await jwksPromise).keys.find(k=>k.kid===header.kid); if(!jwk)return false;
     const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);

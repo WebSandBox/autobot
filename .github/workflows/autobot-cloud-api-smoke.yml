@@ -68,7 +68,7 @@ jobs:
           console.log('VALID_REGISTRATION_PROBE', JSON.stringify({ status: probe.status, body: probeBody }));
           assert.equal(probe.status, 201, JSON.stringify(probeBody));
           const authenticatedLogin = await request('/api/v1/auth/login', { method: 'POST', headers, body: JSON.stringify({ email: registrationEmail, password: registrationPassword }) });
-          await expectStatus('POST correct password without email verification', unverifiedLogin, 200);
+          await expectStatus('POST correct password without email verification', authenticatedLogin, 200);
 
           const noToken = await request('/api/v1/connections');
           await expectStatus('GET protected API without token', noToken, 401);

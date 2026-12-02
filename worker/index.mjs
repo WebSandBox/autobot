@@ -250,11 +250,23 @@ async function authReturnOrigin(req,env) {
 }
 const normalizeEmail = value => String(value||"").trim().toLowerCase();
 const validEmail = value => value.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-const passwordHash = async (password,salt) => {
+const PASSWORD_HASH_ITERATIONS=100000;
+async function passwordPepperKey(env) {
+  if(typeof env.AUTOBOT_API_TOKEN!=="string"||env.AUTOBOT_API_TOKEN.length<32)
+    throw Error("Password pepper root secret is unavailable");
+  const material=await crypto.subtle.importKey("raw",enc(env.AUTOBOT_API_TOKEN),"HKDF",false,["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    {name:"HKDF",hash:"SHA-256",salt:enc("autobot-auth-pepper-v1"),info:enc("password-hash-hmac-sha256-v1")},
+    material,{name:"HMAC",hash:"SHA-256",length:256},false,["sign"]
+  );
+}
+const passwordHash = async (password,salt,env) => {
   const key=await crypto.subtle.importKey("raw",enc(password),"PBKDF2",false,["deriveBits"]);
-  return b64(await crypto.subtle.deriveBits({name:"PBKDF2",salt:un64(salt),iterations:310000,hash:"SHA-256"},key,256));
+  const derived=await crypto.subtle.deriveBits({name:"PBKDF2",salt:un64(salt),iterations:PASSWORD_HASH_ITERATIONS,hash:"SHA-256"},key,256);
+  const peppered=await crypto.subtle.sign("HMAC",await passwordPepperKey(env),derived);
+  return "v1$pbkdf2-sha256$100000$"+b64(peppered);
 };
-const passwordRecord = async password => {const salt=b64(rand(16));return {salt,hash:await passwordHash(password,salt)};};
+const passwordRecord = async (password,env) => {const salt=b64(rand(16));return {salt,hash:await passwordHash(password,salt,env)};};
 const safeEqual = (a,b) => {if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;};
 async function sendAuthEmail(env,to,subject,html) {
   const apiKey=await getRuntimeValue(env,"RESEND_API_KEY"),from=await getRuntimeValue(env,"AUTH_EMAIL_FROM");
@@ -285,7 +297,7 @@ async function authRegister(req,env) {
   if(password.length<12||password.length>128)return err("Password must be 12–128 characters");
   const existing=await env.DB.prepare("SELECT id,email_verified_at FROM auth_users WHERE email=?").bind(email).first();
   if(existing?.email_verified_at)return err("An account already exists for this email",409);
-  const record=await passwordRecord(password),now=stamp(),userId=existing?.id||crypto.randomUUID();
+  const record=await passwordRecord(password,env),now=stamp(),userId=existing?.id||crypto.randomUUID();
   if(existing) {
     await env.DB.prepare("UPDATE auth_users SET password_hash=?,password_salt=?,updated_at=? WHERE id=?").bind(record.hash,record.salt,now,userId).run();
   } else {
@@ -301,7 +313,7 @@ async function authLogin(req,env) {
   const body=await req.json(),email=normalizeEmail(body.email),password=String(body.password||"");
   if(!validEmail(email)||password.length>128)return err("Invalid email or password",401);
   const user=await env.DB.prepare("SELECT id,password_hash,password_salt,email_verified_at FROM auth_users WHERE email=?").bind(email).first();
-  const candidate=user?.password_salt?await passwordHash(password,user.password_salt):"";
+  const candidate=user?.password_salt?await passwordHash(password,user.password_salt,env):"";
   if(!user||!user.password_hash||!safeEqual(candidate,user.password_hash))return err("Invalid email or password",401);
   if(!user.email_verified_at)return err("Verify your email before signing in",403);
   const s=await createBrowserSession(user.id);
@@ -340,7 +352,7 @@ async function authResetPassword(req,env) {
   if(!token||!env.DB)return err("Invalid or expired reset link",400);
   const row=await env.DB.prepare("SELECT id,user_id,expires_at FROM auth_password_resets WHERE token_hash=?").bind(await digest(token)).first();
   if(!row||row.expires_at<=stamp())return err("Invalid or expired reset link",400);
-  const record=await passwordRecord(password);
+  const record=await passwordRecord(password,env);
   await env.DB.prepare("UPDATE auth_users SET password_hash=?,password_salt=?,updated_at=? WHERE id=?").bind(record.hash,record.salt,stamp(),row.user_id).run();
   await env.DB.prepare("DELETE FROM auth_password_resets WHERE user_id=?").bind(row.user_id).run();
   await env.DB.prepare("UPDATE auth_user_sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL").bind(stamp(),row.user_id).run();

@@ -55,6 +55,38 @@ function validAdminOrigin(req) {
   return !origin||/^https:\/\/[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(origin);
 }
 
+const ADMIN_SESSION_COOKIE="autobot_admin_session";
+const ADMIN_SESSION_TTL=30*60;
+function cookieValue(req,name) {
+  const raw=req.headers.get("cookie")||"";
+  for(const part of raw.split(";")){const [key,...rest]=part.trim().split("=");if(key===name)return rest.join("=");}
+  return "";
+}
+function adminSessionCookie(value,maxAge=ADMIN_SESSION_TTL) {
+  return `${ADMIN_SESSION_COOKIE}=${value}; Path=/api/v1/admin/runtime-secrets; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+}
+async function createAdminSession(env) {
+  const token=b64(rand(32)),expires=new Date(Date.now()+ADMIN_SESSION_TTL*1000).toISOString();
+  await env.DB.prepare("INSERT INTO autobot_admin_sessions (id,token_hash,created_at,expires_at,last_seen_at) VALUES (?,?,?,?,?)")
+    .bind(crypto.randomUUID(),await digest(token),stamp(),expires,stamp()).run();
+  return token;
+}
+async function getAdminSession(req,env) {
+  const token=cookieValue(req,ADMIN_SESSION_COOKIE);
+  if(!token||!env.DB)return null;
+  const row=await env.DB.prepare("SELECT id,expires_at FROM autobot_admin_sessions WHERE token_hash=?").bind(await digest(token)).first();
+  if(!row||row.expires_at<=stamp())return null;
+  const expires=new Date(Date.now()+ADMIN_SESSION_TTL*1000).toISOString();
+  await env.DB.prepare("UPDATE autobot_admin_sessions SET expires_at=?,last_seen_at=? WHERE id=?").bind(expires,stamp(),row.id).run();
+  return {id:row.id,token,expires};
+}
+async function adminAuthorized(req,env) {
+  if(!validAdminOrigin(req))return {ok:false};
+  if(authorized(req,env))return {ok:true};
+  const session=await getAdminSession(req,env);
+  return session?{ok:true,session}:{ok:false};
+}
+
 const ws = env => env.AUTOBOT_WORKSPACE_ID || "staging-default";
 const callback = async (p,env) => `${(await getRuntimeValue(env,"WORKER_ORIGIN")) || "https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev"}/oauth/${p}/callback`;
 async function aesKey(env) {
@@ -337,21 +369,39 @@ async function route(req,env) {
     await env.DB.prepare("UPDATE auth_user_sessions SET revoked_at=? WHERE id=?").bind(stamp(),s.id).run();
     return new Response(JSON.stringify({loggedOut:true}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":sessionCookie("",0)}});
   }
+  if(path==="/api/v1/admin/runtime-secrets/session"&&method==="POST") {
+    if(!validAdminOrigin(req)||!authorized(req,env))return err("Unauthorized",401);
+    if(!env.DB)return err("Runtime configuration database unavailable",503);
+    try {
+      const token=await createAdminSession(env);
+      return new Response(JSON.stringify({authenticated:true,expiresIn:ADMIN_SESSION_TTL}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":adminSessionCookie(token)}});
+    } catch { return err("Unable to create administrator session",503); }
+  }
+  if(path==="/api/v1/admin/runtime-secrets/logout"&&method==="POST") {
+    if(!validAdminOrigin(req))return err("Unauthorized",401);
+    const token=cookieValue(req,ADMIN_SESSION_COOKIE);
+    if(token&&env.DB)await env.DB.prepare("DELETE FROM autobot_admin_sessions WHERE token_hash=?").bind(await digest(token)).run();
+    return new Response(JSON.stringify({loggedOut:true}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","set-cookie":adminSessionCookie("",0)}});
+  }
   if(path==="/api/v1/admin/runtime-secrets/status"&&method==="GET") {
-    if(!authorized(req,env)||!validAdminOrigin(req))return err("Unauthorized",401);
+    const auth=await adminAuthorized(req,env);if(!auth.ok)return err("Unauthorized",401);
     if(!env.DB)return err("Runtime configuration database unavailable",503);
     try {
       const rows=await env.DB.prepare("SELECT name,updated_at FROM autobot_runtime_secrets ORDER BY name").all();
-      return json({configured:(rows.results||[]).map(row=>({name:row.name,updatedAt:row.updated_at}))});
+      const response=json({configured:(rows.results||[]).map(row=>({name:row.name,updatedAt:row.updated_at}))});
+      if(auth.session)response.headers.append("set-cookie",adminSessionCookie(auth.session.token));
+      return response;
     } catch { return err("Runtime configuration storage is not initialized",503); }
   }
   if(path==="/api/v1/admin/runtime-secrets/save"&&method==="POST") {
-    if(!authorized(req,env)||!validAdminOrigin(req))return err("Unauthorized",401);
+    const auth=await adminAuthorized(req,env);if(!auth.ok)return err("Unauthorized",401);
     try {
       const body=await req.json(),values=body?.values;
       if(!values||typeof values!=="object"||Array.isArray(values)||!Object.keys(values).length)return err("Provide at least one configuration value");
       const saved=await saveRuntimeValues(env,values);
-      return json({saved:true,configured:(await env.DB.prepare("SELECT name,updated_at FROM autobot_runtime_secrets ORDER BY name").all()).results||[],savedNames:saved});
+      const response=json({saved:true,configured:(await env.DB.prepare("SELECT name,updated_at FROM autobot_runtime_secrets ORDER BY name").all()).results||[],savedNames:saved});
+      if(auth.session)response.headers.append("set-cookie",adminSessionCookie(auth.session.token));
+      return response;
     } catch(error) {
       return err(error.message==="Runtime configuration database unavailable"?error.message:"Unable to save runtime configuration",503);
     }

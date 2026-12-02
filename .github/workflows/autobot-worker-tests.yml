@@ -9,7 +9,7 @@ on:
       - "package.json"
       - ".github/workflows/autobot-worker-tests.yml"
   push:
-    branches: [feat/autobot-oauth-ai-runtime, feat/autobot-login-register-oauth]
+    branches: [feat/autobot-oauth-ai-runtime, feat/autobot-login-register-oauth, feat/autobot-cloud-api]
     paths:
       - "worker/**"
       - "test/**"

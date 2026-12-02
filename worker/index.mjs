@@ -86,15 +86,16 @@ const cookieValue = (req,name) => (req.headers.get("cookie")||"").split(";").map
 const sessionCookie = (value,maxAge=604800) => `autobot_session=${value}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`;
 async function authStart(req,env,p) {
   if(!P[p])return err("Unsupported provider",404);
-  const client=env[p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID"];
-  if(!client||!env.TOKEN_ENCRYPTION_KEY)return err("OAuth provider credentials and TOKEN_ENCRYPTION_KEY must be configured",503);
-  if(!env.DB)return err("D1 database is not configured",503);
-  const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
-  const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=`${env.WORKER_ORIGIN||new URL(req.url).origin}/auth/${p}/callback`;
   const returnOrigin=new URL(req.url).searchParams.get("return_to")||env.DASHBOARD_ORIGIN||"";
   let safeOrigin="";
   try{const candidate=new URL(returnOrigin);if(candidate.protocol==="https:"&&(candidate.hostname===new URL(env.DASHBOARD_ORIGIN||"https://invalid.example").hostname||/^[a-z0-9-]+\.autobot-staging-preview\.pages\.dev$/.test(candidate.hostname)))safeOrigin=candidate.origin;}catch{}
   if(!safeOrigin)return err("A valid AutoBot staging return origin is required",400);
+  const client=env[p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID"];
+  if(!client||!env[p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET"]||!env.TOKEN_ENCRYPTION_KEY)
+    return Response.redirect(safeOrigin+"/login/?error="+p+"_not_configured",302);
+  if(!env.DB)return Response.redirect(safeOrigin+"/login/?error=auth_database_unavailable",302);
+  const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
+  const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=`${env.WORKER_ORIGIN||new URL(req.url).origin}/auth/${p}/callback`;
   const expires=new Date(Date.now()+600000).toISOString();
   await env.DB.prepare("INSERT INTO auth_oauth_states (id,provider,state_hash,verifier_ciphertext,verifier_iv,redirect_uri,return_origin,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
     .bind(id,p,await digest(state),v.ciphertext,v.iv,redirect,safeOrigin,stamp(),expires).run();

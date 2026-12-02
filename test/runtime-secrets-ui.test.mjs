@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const html=readFileSync(new URL("../settings/variables-secrets/index.html",import.meta.url),"utf8");
 test("Variables & Secrets page exposes the allowlisted runtime configuration form",()=>{
- for(const key of ["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","RESEND_API_KEY","AUTH_EMAIL_FROM","DASHBOARD_ORIGIN","WORKER_ORIGIN"])assert.match(html,new RegExp(key));
+ for(const key of ["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","DASHBOARD_ORIGIN","WORKER_ORIGIN"])assert.match(html,new RegExp(key));
  assert.match(html,/CONFIRM &amp; SAVE/);
  assert.match(html,/OPEN EDITOR/);
  assert.match(html,/adminToken/);

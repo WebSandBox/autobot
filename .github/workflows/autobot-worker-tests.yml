@@ -7,6 +7,9 @@ on:
       - "worker/**"
       - "test/**"
       - "package.json"
+      - "package-lock.json"
+      - "wrangler.toml"
+      - "wrangler.preview.toml"
       - ".github/workflows/autobot-worker-tests.yml"
   push:
     branches: [feat/autobot-oauth-ai-runtime, feat/autobot-login-register-oauth, feat/autobot-cloud-api]

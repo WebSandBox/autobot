@@ -413,12 +413,26 @@ document.querySelectorAll(".nav a").forEach(a=>a.onclick=()=>{document.querySele
  const savedLanguage=(()=>{try{return localStorage.getItem('autobot.settings.v1')?JSON.parse(localStorage.getItem('autobot.settings.v1')).language:null;}catch{return null;}})();
  const languageSelect=document.getElementById('ui-language');
  if(languageSelect){languageSelect.value=languageNames[savedLanguage]?savedLanguage:'en';applyLanguage(languageSelect.value);}
- document.getElementById('save-settings')?.addEventListener('click',()=>{
-  const value=languageSelect?.value||'en';
-  try{localStorage.setItem('autobot.settings.v1',JSON.stringify({language:value,updatedAt:new Date().toISOString()}));applyLanguage(value);const msg=translations[value]?.saved||translations.en.saved;const el=document.getElementById('settings-save-status');if(el)el.textContent=msg;}
-  catch{const el=document.getElementById('settings-save-status');if(el)el.textContent='Storage unavailable · local settings could not be saved.';}
- });
- languageSelect?.addEventListener('change',()=>{const el=document.getElementById('settings-save-status');if(el)el.textContent=translations[languageSelect.value]?.saved||'Press Save Settings to apply and store your choice.';});
+ function saveLanguagePreference(value){
+  const lang=translations[value]?value:'en';
+  try{
+   localStorage.setItem('autobot.settings.v1',JSON.stringify({language:lang,updatedAt:new Date().toISOString()}));
+   applyLanguage(lang);
+   const el=document.getElementById('settings-save-status');
+   if(el)el.textContent=(translations[lang]?.saved||translations.en.saved)+' ✓';
+   return true;
+  }catch{
+   const el=document.getElementById('settings-save-status');
+   if(el)el.textContent='Không thể lưu: trình duyệt đang chặn bộ nhớ trang web.';
+   return false;
+  }
+ }
+ document.getElementById('save-settings')?.addEventListener('click',()=>saveLanguagePreference(languageSelect?.value||'en'));
+ languageSelect?.addEventListener('change',()=>saveLanguagePreference(languageSelect.value));
+ if(savedLanguage&&translations[savedLanguage]){
+  const status=document.getElementById('settings-save-status');
+  if(status)status.textContent=translations[savedLanguage].saved+' ✓';
+ }
 
  function closeMenu(){side.classList.remove('menu-open');scrim.classList.remove('open');toggle.setAttribute('aria-expanded','false');}
  function go(key){

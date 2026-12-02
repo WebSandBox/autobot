@@ -44,6 +44,7 @@ Use short-lived GitHub App installation tokens where possible. Refresh/rotation 
 - Service bearer-token requests use `AUTOBOT_WORKSPACE_ID`, falling back to `staging-default` for the legacy service workspace.
 - Connection lookup, repository lookup, listing, disconnect, and provider OAuth state creation must use the request's resolved workspace. Never use a single shared default workspace for browser sessions.
 - Browser-authenticated state-changing API requests require the session CSRF token in `x-csrf-token`. Service bearer-token requests are exempt because they do not rely on ambient browser cookies.
+- CORS, admin-origin checks, and OAuth return-origin validation allow only the configured Dashboard origin and `https://ask.autobot.ai`; arbitrary Pages Preview subdomains are not trusted.
 - Provider access tokens are encrypted with AES-GCM using `TOKEN_ENCRYPTION_KEY`; runtime configuration values are separately encrypted in the runtime vault using a key derived from `AUTOBOT_API_TOKEN`.
 - The Preview runtime currently has no configured provider OAuth credentials or runtime-vault rows. OAuth is intentionally unavailable until configured. GitLab credentials, if enabled later, must be provisioned as protected Worker secrets because the current runtime-vault allowlist does not expose GitLab keys. Do not treat the existence of the routes or D1 tables as proof of an active provider connection.
 

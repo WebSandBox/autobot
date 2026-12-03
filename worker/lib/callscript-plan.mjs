@@ -61,7 +61,7 @@ function safeRef(value) {
 
 function safePath(value) {
   return typeof value === "string" && value.length > 0 && value.length <= 240 &&
-    !value.startsWith("/") && !value.includes("\\") && !/[\\u0000-\\u001f\\u007f]/.test(value) &&
+    !value.startsWith("/") && !value.includes("\\") && !Array.from(value).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) &&
     value.split("/").every(part => part && part !== "." && part !== "..");
 }
 

@@ -68,7 +68,7 @@ test("Callscript plan compiler rejects prototype keys", () => {
 });
 
 test("Callscript plan compiler enforces source and step limits", () => {
-  assert.equal(compileCallscriptPlan(" ".repeat(16_385)).error.code, "AUTOBOT_CODE_1004");
+  assert.equal(compileCallscriptPlan("x".repeat(16_385)).error.code, "AUTOBOT_CODE_1004");
   const steps = Array.from({ length: 13 }, (_, i) => ({ id: "step-" + i, tool: "repository.inspect", input: { repository_id: "repo" } }));
   assert.equal(compileCallscriptPlan(JSON.stringify({ version: 1, steps })).ok, false);
 });

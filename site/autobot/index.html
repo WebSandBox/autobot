@@ -7,7 +7,11 @@
 <meta name="description" content="AutoBot developer automation control plane">
 <title>AutoBot / Workspace</title>
 <link rel="stylesheet" href="./vendor/ui-sdk/web.css" />
-<script type="module" src="./vendor/ui-sdk/web.js"></script>
+<script type="module">
+  import("./vendor/ui-sdk/web.js").catch((error) => {
+    console.error("Local UI SDK runtime failed to load", error);
+  });
+</script>
 <style>
 @layer ui-sdk;
 :root{color-scheme:dark;--bg:#050607;--panel:#0b0e11;--panel-raised:#10151a;--line:#303943;--line-strong:#52606d;--fg:#f5f7fa;--muted:#a5b0bc;--accent:#c8ff55;--accent-soft:rgba(200,255,85,.12);--danger:#ff7777;--danger-soft:rgba(255,119,119,.10);--warn:#f2ca75;--focus:#e1ff9a;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}

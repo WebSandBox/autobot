@@ -36,7 +36,7 @@ Use short-lived GitHub App installation tokens where possible. Refresh/rotation 
 
 ### D1 migration
 
-`migrations/0002_repository_oauth_vault.sql` through `0006_admin_sessions.sql` are recorded as applied on the isolated Preview D1 database `autobot-cloud-api-preview`. The legacy `websandbox-autobot-staging` D1 database is a separate resource with an older schema; do not apply these migrations there as part of Preview work. Migration `0004` contains `ALTER TABLE` statements and is not safe to replay manually without checking the migration ledger.
+`migrations/0002_repository_oauth_vault.sql` through `0006_admin_sessions.sql` were recorded as applied on the isolated Preview D1 database `autobot-cloud-api-preview`. Migration `0007_approval_gate_immutable_intents.sql` is now applied there as well. It adds `approval_execution_intents` (the canonical action payload, repository/base/branch context and SHA-256 binding) and `approval_audit_events` (append-only lifecycle events). Triggers reject intent mutation/deletion, audit mutation/deletion, and inserts whose workspace/workflow/repository/action/hash do not match the parent approval. The existing `workflow_approvals` table and rows are preserved. The Preview migration ledger records migration `0007` with source blob SHA `a919c169ddaed31b71f3e9ed57e9ff49bf386919`. The legacy `websandbox-autobot-staging` D1 database is a separate resource with an older schema; do not apply these migrations there as part of Preview work. Migration `0004` contains `ALTER TABLE` statements and is not safe to replay manually without checking the migration ledger.
 
 ## Tenant isolation and request security
 
@@ -105,4 +105,4 @@ Model provider secrets stay server-side. The browser sends prompts and workflow 
 - `POST /api/v1/approvals/:id/decision`
 - `POST /api/v1/workflows/:id/execute`
 
-Current implementation status: `/api/v1/oauth/:provider/start`, `/oauth/:provider/callback`, `/api/v1/connections`, `/api/v1/connections/:id`, `/api/v1/connections/:id/repositories`, `/api/v1/repositories/:id/tree`, `/api/v1/repositories/:id/file`, `/api/v1/auth/*`, `/api/v1/admin/runtime-secrets/*`, and `/api/v1/ai/plan` are implemented in the Worker. The broader workflow and approval routes listed above remain design targets and are not exposed by the current Worker.
+Current implementation status: `/api/v1/oauth/:provider/start`, `/oauth/:provider/callback`, `/api/v1/connections`, `/api/v1/connections/:id`, `/api/v1/connections/:id/repositories`, `/api/v1/repositories/:id/tree`, `/api/v1/repositories/:id/file`, `/api/v1/auth/*`, `/api/v1/admin/runtime-secrets/*`, and `/api/v1/ai/plan` are implemented in the Worker. Migration `0007` prepares the Preview database schema only; the approval/workflow HTTP routes and execution handlers remain unimplemented and must not be treated as active. The migration has not enabled repository writes, branch creation, PR/MR creation, or merge.

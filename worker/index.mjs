@@ -11,6 +11,16 @@ const un64 = x => Uint8Array.from(atob(x.replace(/-/g,"+").replace(/_/g,"/")+"==
 const rand = n => crypto.getRandomValues(new Uint8Array(n));
 const digest = async x => b64(await crypto.subtle.digest("SHA-256",enc(x)));
 const stamp = () => new Date().toISOString();
+
+const sha256Hex = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc(value))),b=>b.toString(16).padStart(2,"0")).join("");
+function stableJson(value) {
+  if(Array.isArray(value))return "["+value.map(stableJson).join(",")+"]";
+  if(value&&typeof value==="object")return "{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+stableJson(value[k])).join(",")+"}";
+  return JSON.stringify(value);
+}
+const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
+const SAFE_BRANCH = /^(?![-./])(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
+
 const RUNTIME_CONFIG_KEYS = new Set(["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","DASHBOARD_ORIGIN","WORKER_ORIGIN"]);
 const DEFAULT_DASHBOARD_ORIGIN="https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
 async function runtimeVaultKey(env) {
@@ -414,6 +424,104 @@ async function route(req,env) {
     const bytes=Uint8Array.from(atob(data.content.replace(/\s/g,"")),c=>c.charCodeAt(0));
     if(bytes.length>524288)return err("File exceeds 512 KiB limit",413);
     return json({path:p,ref,content:dec(bytes),size:bytes.length});
+  }
+
+  // Approval Gate: persist an immutable action proposal, never execute on creation.
+  if(path==="/api/v1/approvals"&&method==="POST"){
+    let body;try{body=await req.json();}catch{return err("Valid JSON body required");}
+    const repositoryId=String(body.repository_id||"");
+    const action=String(body.action||"");
+    const baseRef=String(body.base_ref||"");
+    const targetBranch=String(body.target_branch||"");
+    const payload=body.payload;
+    const allowedActions=new Set(["create_branch","write_files","open_pull_request","open_merge_request"]);
+    if(!repositoryId||repositoryId.length>128)return err("repository_id required");
+    if(!allowedActions.has(action))return err("Unsupported or disabled action",400);
+    if(!baseRef||!SAFE_REF.test(baseRef)||baseRef.includes(".."))return err("A safe base_ref is required");
+    if(!targetBranch||!SAFE_BRANCH.test(targetBranch)||targetBranch.includes(".."))return err("A safe target_branch is required");
+    if(!payload||typeof payload!=="object"||Array.isArray(payload))return err("payload must be a JSON object");
+    const payloadJson=stableJson({repository_id:repositoryId,action,base_ref:baseRef,target_branch:targetBranch,payload});
+    if(payloadJson.length>262144)return err("Approval payload exceeds 256 KiB",413);
+    const repo=await repository(env,repositoryId,workspaceId);if(!repo)return err("Repository not found",404);
+    if(targetBranch===repo.default_branch)return err("Writes to the default branch are prohibited",400);
+    if(action==="write_files"){
+      if(!Array.isArray(payload.files)||payload.files.length<1||payload.files.length>50)return err("write_files requires 1–50 files");
+      for(const file of payload.files){
+        if(!file||typeof file.path!=="string"||!file.path||file.path.startsWith("/")||file.path.split("/").includes("..")||typeof file.content!=="string"||file.content.length>524288)
+          return err("Each file requires a safe relative path and content up to 512 KiB");
+      }
+    }
+    if((action==="open_pull_request"||action==="open_merge_request")&&
+       (typeof payload.title!=="string"||!payload.title.trim()||payload.title.length>200))
+      return err("A PR/MR title of 1–200 characters is required");
+    const token=await decrypt(repo.access_token_ciphertext,repo.access_token_iv,env);
+    const baseCommit=repo.provider==="github"
+      ?await api("github",`/repos/${repo.full_name}/commits/${encodeURIComponent(baseRef)}`,token)
+      :await api("gitlab",`/projects/${encodeURIComponent(repo.full_name)}/repository/commits/${encodeURIComponent(baseRef)}`,token);
+    const baseSha=String(baseCommit.sha||baseCommit.id||"");
+    if(!/^[a-f0-9]{40,64}$/i.test(baseSha))return err("Provider did not return a valid base commit SHA",502);
+    const approvalId=crypto.randomUUID(),workflowId=crypto.randomUUID(),requestedAt=stamp();
+    const expiresAt=new Date(Date.now()+15*60*1000).toISOString();
+    const intent={repository_id:repositoryId,provider:repo.provider,repository_full_name:repo.full_name,action,base_ref:baseRef,base_sha:baseSha,target_branch:targetBranch,payload};
+    const intentJson=stableJson(intent),payloadSha=await sha256Hex(intentJson);
+    const actorId=userSession?userSession.user_id:"service:"+workspaceId;
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO workflow_approvals (id,workspace_id,repository_id,workflow_id,action,payload_sha256,status,requested_at,expires_at) VALUES (?,?,?,?,?,?,'pending',?,?)")
+        .bind(approvalId,workspaceId,repositoryId,workflowId,action,payloadSha,requestedAt,expiresAt),
+      env.DB.prepare("INSERT INTO approval_execution_intents (approval_id,workspace_id,workflow_id,repository_id,provider,repository_full_name,action,base_ref,base_sha,target_branch,payload_json,payload_sha256,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(approvalId,workspaceId,workflowId,repositoryId,repo.provider,repo.full_name,action,baseRef,baseSha,targetBranch,intentJson,payloadSha,requestedAt),
+      env.DB.prepare("INSERT INTO approval_audit_events (id,workspace_id,approval_id,workflow_id,event_type,actor_type,actor_id,payload_sha256,details_json,occurred_at) VALUES (?,?,?,?,'requested',?,?,?,'{}',?)")
+        .bind(crypto.randomUUID(),workspaceId,approvalId,workflowId,userSession?"user":"service",actorId,payloadSha,requestedAt)
+    ]);
+    return json({approval:{id:approvalId,workflow_id:workflowId,repository_id:repositoryId,action,status:"pending",payload_sha256:payloadSha,base_ref:baseRef,base_sha:baseSha,target_branch:targetBranch,requested_at:requestedAt,expires_at:expiresAt}},201);
+  }
+  const decisionMatch=path.match(/^\/api\/v1\/approvals\/([^/]+)\/decision$/);
+  if(decisionMatch&&method==="POST"){
+    let body;try{body=await req.json();}catch{return err("Valid JSON body required");}
+    const decision=String(body.decision||"");
+    if(!["approve","reject"].includes(decision))return err("decision must be approve or reject");
+    const note=String(body.note||"").trim();
+    if(note.length>500)return err("Decision note maximum is 500 characters");
+    const approval=await env.DB.prepare("SELECT a.*,i.payload_sha256 AS intent_sha FROM workflow_approvals a JOIN approval_execution_intents i ON i.approval_id=a.id WHERE a.id=? AND a.workspace_id=?")
+      .bind(decisionMatch[1],workspaceId).first();
+    if(!approval)return err("Approval not found",404);
+    if(approval.status!=="pending")return err("Approval is no longer pending",409);
+    const now=stamp();
+    if(approval.expires_at<=now){
+      await env.DB.prepare("UPDATE workflow_approvals SET status='expired' WHERE id=? AND workspace_id=? AND status='pending'").bind(approval.id,workspaceId).run();
+      await env.DB.prepare("INSERT INTO approval_audit_events (id,workspace_id,approval_id,workflow_id,event_type,actor_type,actor_id,payload_sha256,details_json,occurred_at) VALUES (?,?,?,?,'expired',?,?,?,'{}',?)")
+        .bind(crypto.randomUUID(),workspaceId,approval.id,approval.workflow_id,userSession?"user":"service",userSession?userSession.user_id:"service:"+workspaceId,approval.payload_sha,now).run();
+      return err("Approval expired",409);
+    }
+    if(approval.payload_sha256!==approval.intent_sha)return err("Approval payload integrity check failed",409);
+    const next=decision==="approve"?"approved":"rejected";
+    const actorType=userSession?"user":"service",actorId=userSession?userSession.user_id:"service:"+workspaceId;
+    const result=await env.DB.prepare("UPDATE workflow_approvals SET status=?,decided_at=?,decision_note=? WHERE id=? AND workspace_id=? AND status='pending' AND expires_at>?")
+      .bind(next,now,note||null,approval.id,workspaceId,now).run();
+    if(!result.meta?.changes)return err("Approval was already decided or expired",409);
+    await env.DB.prepare("INSERT INTO approval_audit_events (id,workspace_id,approval_id,workflow_id,event_type,actor_type,actor_id,payload_sha256,details_json,occurred_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),workspaceId,approval.id,approval.workflow_id,next,actorType,actorId,approval.payload_sha256,JSON.stringify({note}),now).run();
+    return json({approval_id:approval.id,workflow_id:approval.workflow_id,status:next,decided_at:now});
+  }
+  const executeMatch=path.match(/^\/api\/v1\/workflows\/([^/]+)\/execute$/);
+  if(executeMatch&&method==="POST"){
+    const approval=await env.DB.prepare("SELECT a.*,i.provider,i.repository_full_name,i.base_ref,i.base_sha,i.target_branch,i.payload_json,i.payload_sha256 AS intent_sha,r.default_branch,c.access_token_ciphertext,c.access_token_iv,c.revoked_at FROM workflow_approvals a JOIN approval_execution_intents i ON i.approval_id=a.id JOIN connected_repositories r ON r.id=i.repository_id JOIN provider_connections c ON c.id=r.connection_id WHERE a.workflow_id=? AND a.workspace_id=? ORDER BY a.requested_at DESC LIMIT 1")
+      .bind(executeMatch[1],workspaceId).first();
+    if(!approval)return err("Approved workflow not found",404);
+    if(approval.status!=="approved")return err("Workflow must have an approved decision before execution",409);
+    if(approval.expires_at<=stamp())return err("Approval expired; create a new approval",409);
+    if(approval.payload_sha256!==approval.intent_sha||await sha256Hex(approval.payload_json)!==approval.payload_sha256)
+      return err("Immutable approval payload integrity check failed",409);
+    if(approval.revoked_at)return err("Repository connection has been revoked",409);
+    if(approval.target_branch===approval.default_branch)return err("Default branch writes are prohibited",409);
+    const token=await decrypt(approval.access_token_ciphertext,approval.access_token_iv,env);
+    const baseCommit=approval.provider==="github"
+      ?await api("github",`/repos/${approval.repository_full_name}/commits/${encodeURIComponent(approval.base_ref)}`,token)
+      :await api("gitlab",`/projects/${encodeURIComponent(approval.repository_full_name)}/repository/commits/${encodeURIComponent(approval.base_ref)}`,token);
+    const currentSha=String(baseCommit.sha||baseCommit.id||"");
+    if(currentSha!==approval.base_sha)return err("Base commit changed after approval; request approval again",409);
+    // Fail closed until provider-specific write adapters and isolated execution are enabled.
+    return err("Approval is valid and preflight checks passed, but repository write adapters are not enabled in this Preview Worker",501);
   }
   if(path==="/api/v1/ai/plan"&&method==="POST"){
     const session=await getSession(req,env);

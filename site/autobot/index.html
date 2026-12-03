@@ -3,68 +3,158 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#08090b">
-<meta name="description" content="WebSandBox AutoBot — developer automation dashboard preview">
-<title>WebSandBox / AutoBot</title>
+<meta name="theme-color" content="#050505">
+<meta name="description" content="AutoBot developer automation control plane">
+<title>AutoBot / Workspace</title>
 <style>
-:root{color-scheme:dark;--bg:#08090b;--panel:#0d0f12;--line:#292d33;--muted:#858d98;--fg:#edf0f4;--accent:#8ce6cf;--warn:#f3c879;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
-*{box-sizing:border-box}html{min-width:320px;background:var(--bg)}body{margin:0;background:var(--bg);color:var(--fg);min-height:100vh}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}button,textarea{font:inherit;border-radius:0}button{border:1px solid var(--line);background:#15191e;color:var(--fg);padding:12px 14px;cursor:pointer;min-height:44px}button:hover{border-color:var(--accent)}.shell{max-width:1120px;margin:auto;padding:env(safe-area-inset-top) 22px env(safe-area-inset-bottom)}header{min-height:66px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-weight:800;letter-spacing:.08em}.brand i{color:var(--accent);font-style:normal}.tag{font-size:10px;color:var(--muted);border:1px solid var(--line);padding:6px 8px;white-space:nowrap}main{padding:48px 0 64px}.eyebrow{font-size:11px;color:var(--accent);letter-spacing:.16em}h1{font-size:clamp(30px,6vw,54px);line-height:1.08;letter-spacing:-.06em;margin:13px 0}p{color:var(--muted)}.intro{max-width:720px;margin-bottom:30px}.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:12px}.panel{border:1px solid var(--line);background:var(--panel);padding:20px;min-width:0}.panel h2{font-size:12px;letter-spacing:.1em;margin:0 0 18px}.status{display:flex;align-items:center;gap:9px;color:var(--accent);font-size:11px}.dot{width:7px;height:7px;background:var(--accent);display:inline-block}.metric{font-size:24px;margin:15px 0 3px}.small{font-size:11px;color:var(--muted)}textarea{display:block;width:100%;min-height:220px;resize:vertical;background:#080a0d;border:1px solid var(--line);color:var(--fg);padding:14px;outline:none}textarea:focus{border-color:var(--accent)}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.primary{background:var(--accent);color:#07110e;border-color:var(--accent);font-weight:800}.list{display:grid;gap:0;margin-top:22px}.item{padding:13px 0;border-top:1px solid var(--line)}.item b{display:block;font-size:12px}.item span{font-size:11px;color:var(--muted)}.notice{border-left:2px solid var(--warn);padding:10px 12px;background:#17140e;color:#d9c69f;font-size:11px;margin-top:16px}footer{border-top:1px solid var(--line);padding:16px 0;color:var(--muted);font-size:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.links{display:flex;gap:16px;flex-wrap:wrap;margin-top:18px;font-size:11px}@media(max-width:760px){.shell{padding-left:14px;padding-right:14px}.grid{grid-template-columns:1fr}main{padding-top:32px}.panel{padding:16px}header{min-height:58px}.tag{font-size:9px;padding:5px}.actions button{flex:1}}
+:root{color-scheme:dark;--bg:#050505;--panel:#090909;--line:#262626;--fg:#f5f5f5;--muted:#858585;--accent:#d7ff5f;--danger:#ff7777;--warn:#e7c879;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;min-width:320px;min-height:100%;background:var(--bg);color:var(--fg)}body{min-height:100vh}a{color:var(--accent);text-decoration:none}button,input,select,textarea{font:inherit;border-radius:0}button{min-height:40px;padding:9px 12px;border:1px solid var(--line);background:#111;color:var(--fg);cursor:pointer}button:hover,button:focus-visible{border-color:var(--accent);outline:none}button:disabled{opacity:.4;cursor:not-allowed}.primary{background:var(--accent);border-color:var(--accent);color:#050505;font-weight:800}.danger{color:var(--danger)}input,select,textarea{width:100%;min-height:40px;padding:10px;background:#050505;color:var(--fg);border:1px solid var(--line);outline:none}input:focus,select:focus,textarea:focus{border-color:var(--accent)}textarea{min-height:130px;resize:vertical}.shell{max-width:1440px;margin:auto;padding:0 22px env(safe-area-inset-bottom)}header{height:64px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:16px}.brand{font-weight:900;letter-spacing:.12em}.brand-mark{display:inline-block;width:9px;height:9px;background:var(--accent);margin-right:10px}.meta,.muted,.hint{color:var(--muted);font-size:11px}.meta{white-space:nowrap}.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;padding:22px 0 44px}.sidebar,.panel{border:1px solid var(--line);background:var(--panel);min-width:0}.sidebar{padding:16px;height:max-content}.main{min-width:0;display:grid;gap:18px}.panel{padding:18px}.section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 15px;font-size:11px;letter-spacing:.13em;text-transform:uppercase}.eyebrow{font-size:10px;color:var(--accent);letter-spacing:.16em}.intro{padding:18px 0 8px}.intro h1{font-size:clamp(26px,4vw,42px);letter-spacing:-.06em;line-height:1.05;margin:8px 0}.intro p{color:var(--muted);max-width:740px}.stack{display:grid;gap:9px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row>*{flex:1}.field{display:grid;gap:6px}.field label{font-size:10px;color:var(--muted);letter-spacing:.08em}.provider,.repo,.approval{border-top:1px solid var(--line);padding:12px 0}.provider:first-of-type,.repo:first-of-type{border-top:0}.provider strong,.repo strong{display:block;font-size:12px;overflow-wrap:anywhere}.provider small,.repo small{display:block;color:var(--muted);font-size:10px;margin:3px 0 8px}.repo-list{margin-top:12px}.repo button{min-height:32px;padding:6px 8px;font-size:10px}.pill{display:inline-block;border:1px solid var(--line);padding:3px 7px;font-size:9px;color:var(--muted);text-transform:uppercase}.pill.pending{color:var(--warn)}.pill.approved{color:var(--accent)}.pill.rejected,.pill.failed{color:var(--danger)}.approval-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.approval h3{font-size:12px;margin:0 0 5px;overflow-wrap:anywhere}.approval p{font-size:10px;color:var(--muted);margin:4px 0}.actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.actions button{font-size:10px;min-height:34px}.empty{border:1px dashed var(--line);padding:22px;text-align:center;color:var(--muted);font-size:11px}.notice{padding:10px;border-left:2px solid var(--warn);background:#11100b;color:#cbbb91;font-size:10px;margin-top:14px}.status{font-size:10px;color:var(--accent)}#message{font-size:11px;color:var(--muted);min-height:18px;margin:0 0 12px;overflow-wrap:anywhere}.code{font-size:10px;color:#bdbdbd;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;border:1px solid var(--line);padding:10px;margin-top:10px}.hidden{display:none!important}footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-size:9px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:800px){.shell{padding-left:13px;padding-right:13px}.layout{grid-template-columns:1fr;gap:12px;padding-top:12px}.sidebar{order:2}.main{order:1}.panel{padding:14px}header{height:56px}.meta{font-size:9px}.intro{padding-top:14px}.row.stack-mobile{display:grid}.row.stack-mobile>*{width:100%}}
 </style>
 <script>
-(()=>{const API='';document.documentElement.style.visibility='hidden';fetch(API+'/api/v1/auth/session',{credentials:'include',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('unauthenticated');return r.json()}).then(session=>{if(!session.authenticated)throw Error('unauthenticated');document.documentElement.style.visibility='visible';window.__AUTOBOT_SESSION__=session}).catch(()=>location.replace('./login/'))})();
+(()=>{document.documentElement.style.visibility='hidden';fetch('/api/v1/auth/session',{credentials:'include',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('unauthenticated');return r.json()}).then(session=>{if(!session.authenticated)throw Error('unauthenticated');window.__AUTOBOT_SESSION__=session;document.documentElement.style.visibility='visible'}).catch(()=>location.replace('./login/'))})();
 </script>
 </head>
 <body>
 <div class="shell">
-<header><div class="brand"><svg width="27" height="27" viewBox="0 0 40 40" aria-label="AutoBot logo"><path d="M20 3 37 34H3L20 3Z" fill="none" stroke="#f5f5f5" stroke-width="2"/><path d="m20 13 10 18H10l10-18Z" fill="#d7ff5f"/><path d="M16 25h8" stroke="#050505" stroke-width="2"/></svg> AUTOBOT</div><span class="tag">DASHBOARD · AUTHENTICATED</span></header>
-<main>
-<div class="intro">
-<div class="eyebrow">DEVELOPER AUTOMATION / CONTROL PLANE</div>
-<h1>Plan. Review.<br>Ship with control.</h1>
-<p>AutoBot is the WebSandBox developer-automation workspace. This GitHub Pages site is the static dashboard preview; task execution and persistent runtime services are not connected to this page.</p>
-<div class="links"><a href="https://github.com/WebSandBox/autobot">SOURCE REPOSITORY ↗</a><a href="https://github.com/WebSandBox/autobot/pulls">PULL REQUESTS ↗</a><a href="https://github.com/WebSandBox/autobot/actions">GITHUB ACTIONS ↗</a></div>
-</div>
-<div class="grid">
-<section class="panel">
-<h2>01 / TASK SPECIFICATION</h2>
-<textarea id="task" spellcheck="false">---
-title: Verify repository
-agent: reviewer
-mode: plan
----
-
-## Objective
-Review the selected repository change.
-
-## Acceptance
-- [ ] Inspect the proposed diff
-- [ ] Run the repository test suite
-- [ ] Review security and compatibility
-- [ ] Require human approval before merge or deployment</textarea>
-<div class="actions"><button id="copy">COPY TASK</button><button class="primary" id="repo">OPEN REPOSITORY ↗</button></div>
-<p class="small" id="message" aria-live="polite">Task text stays in this browser. This preview does not submit or execute tasks.</p>
-</section>
-<aside class="panel">
-<h2>02 / PLATFORM STATUS</h2>
-<div class="status"><i class="dot"></i><span>STATIC PREVIEW ONLINE</span></div>
-<div class="metric">GitHub Pages</div>
-<div class="small">HOSTING / STATIC SITE</div>
-<div class="list">
-<div class="item"><b>Dashboard</b><span>Available · responsive layout</span></div>
-<div class="item"><b>Task persistence</b><span>Not connected</span></div>
-<div class="item"><b>Execution runner</b><span>Not attached to this page</span></div>
-<div class="item"><b>Production access</b><span>Not configured</span></div>
-</div>
-<div class="notice">Preview boundary: the task editor is browser-local only. No backend API, AI provider, repository write, or deployment action is invoked from this page.</div>
+<header><div class="brand"><i class="brand-mark"></i>AUTOBOT</div><div class="meta">WORKSPACE / PREVIEW CONTROL PLANE</div></header>
+<div class="intro"><div class="eyebrow">DEVELOPER AUTOMATION / HUMAN CONTROL</div><h1>Plan. Review. Execute with control.</h1><p>Connect a repository, create a hash-bound change proposal, review the exact approval context, and execute only allowlisted provider operations. Merge and arbitrary shell execution are disabled.</p></div>
+<p id="message" role="status" aria-live="polite">Loading workspace…</p>
+<div class="layout">
+<aside class="sidebar">
+<h2 class="section-title">01 / Connections <span class="status" id="connection-count">—</span></h2>
+<div class="row stack-mobile"><button id="connect-github">CONNECT GITHUB</button><button id="connect-gitlab">CONNECT GITLAB</button></div>
+<div id="connections" class="stack" style="margin-top:12px"><div class="empty">No connections loaded.</div></div>
+<div class="notice">Provider credentials and token encryption must be configured server-side. GitLab write operations require the OAuth <code>api</code> scope.</div>
+<h2 class="section-title" style="margin-top:22px">02 / Repositories</h2>
+<div id="repositories" class="repo-list"><div class="empty">Load repositories from a connection.</div></div>
 </aside>
+<main class="main">
+<section class="panel">
+<h2 class="section-title">03 / New approval request <span class="pill">No write before approval</span></h2>
+<form id="approval-form" class="stack">
+<div class="field"><label for="repository">CONNECTED REPOSITORY</label><select id="repository" required><option value="">Connect and load a repository</option></select></div>
+<div class="row stack-mobile">
+<div class="field"><label for="base-ref">BASE REF</label><input id="base-ref" value="main" required maxlength="200"></div>
+<div class="field"><label for="target-branch">TARGET BRANCH</label><input id="target-branch" value="feature/autobot-change" required maxlength="200"></div>
 </div>
+<div class="field"><label for="action">APPROVED OPERATION</label><select id="action"><option value="create_branch">Create feature branch</option><option value="write_files">Commit approved files to existing branch</option><option value="open_pull_request">Open GitHub draft pull request</option><option value="open_merge_request">Open GitLab draft merge request</option></select></div>
+<div class="field"><label for="payload">EXACT ACTION PAYLOAD / JSON</label><textarea id="payload" spellcheck="false">{}</textarea><span class="hint">The payload is hashed and immutable after submission. For file commits use {"message":"...","files":[{"path":"README.md","content":"..."}]}. For PR/MR use {"title":"...","body":"..."}.</span></div>
+<div class="actions"><button class="primary" type="submit">CREATE APPROVAL REQUEST</button><button type="button" id="refresh">REFRESH WORKSPACE</button></div>
+</form>
+</section>
+<section class="panel">
+<h2 class="section-title">04 / Approval inbox <span id="approval-count" class="status">0 ITEMS</span></h2>
+<div id="approvals"><div class="empty">No approval requests.</div></div>
+</section>
+<section class="panel">
+<h2 class="section-title">05 / Repository browser</h2>
+<div id="browser" class="empty">Choose a repository from the left panel to inspect its tree.</div>
+</section>
 </main>
-<footer><span>WEBSANDBOX / AUTOBOT</span><span>STATIC PREVIEW · HUMAN CONTROL</span></footer>
+</div>
+<footer><span>WEBSANDBOX / AUTOBOT</span><span>PREVIEW ONLY · HUMAN APPROVAL REQUIRED · NO MERGE</span></footer>
 </div>
 <script>
-const message=document.querySelector("#message");
-document.querySelector("#copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(document.querySelector("#task").value);message.textContent="Task copied to clipboard.";}catch{message.textContent="Clipboard access is unavailable in this browser.";}});
-document.querySelector("#repo").addEventListener("click",()=>window.open("https://github.com/WebSandBox/autobot","_blank","noopener"));
+const $=s=>document.querySelector(s);
+const message=$('#message');
+const csrf=()=>window.__AUTOBOT_SESSION__?.csrfToken||'';
+const api=async(path,options={})=>{
+ const headers=new Headers(options.headers||{});
+ if(options.body)headers.set('content-type','application/json');
+ if(options.method&&options.method!=='GET')headers.set('x-csrf-token',csrf());
+ const response=await fetch(path,{...options,headers,credentials:'include',cache:'no-store'});
+ const data=await response.json().catch(()=>({error:'Invalid server response'}));
+ if(!response.ok)throw Error(data.error||('HTTP '+response.status));
+ return data;
+};
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const state={connections:[],repositories:[],approvals:[],selected:null};
+function say(text){message.textContent=text}
+function renderConnections(){
+ $('#connection-count').textContent=state.connections.length+' CONNECTED';
+ $('#connections').innerHTML=state.connections.length?state.connections.map(c=>'<div class="provider"><strong>'+esc(c.provider_username)+' · '+esc(c.provider.toUpperCase())+'</strong><small>'+esc(c.scopes||'Scopes unavailable')+'</small><button data-load="'+esc(c.id)+'">LOAD REPOSITORIES</button> <button data-disconnect="'+esc(c.id)+'">DISCONNECT</button></div>').join(''):'<div class="empty">No provider connections. Connect GitHub or GitLab to continue.</div>';
+}
+function renderRepositories(){
+ $('#repositories').innerHTML=state.repositories.length?state.repositories.map(r=>'<div class="repo"><strong>'+esc(r.full_name)+'</strong><small>'+esc(r.provider)+' · default: '+esc(r.default_branch)+' · '+esc(r.visibility)+'</small><button data-select-repo="'+esc(r.id)+'">SELECT / BROWSE</button></div>').join(''):'<div class="empty">No repositories loaded.</div>';
+ const select=$('#repository'),current=select.value;
+ select.innerHTML='<option value="">Select repository</option>'+state.repositories.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.full_name)+' · '+esc(r.provider)+'</option>').join('');
+ if(state.repositories.some(r=>r.id===current))select.value=current;
+}
+function renderApprovals(){
+ $('#approval-count').textContent=state.approvals.length+' ITEMS';
+ if(!state.approvals.length){$('#approvals').innerHTML='<div class="empty">No approval requests in this workspace.</div>';return;}
+ $('#approvals').innerHTML=state.approvals.map(a=>{
+  const status=String(a.status||'').toLowerCase();
+  const buttons=status==='pending'?'<button data-decision="approve" data-id="'+esc(a.id)+'" class="primary">APPROVE</button><button data-decision="reject" data-id="'+esc(a.id)+'" class="danger">REJECT</button>':'';
+  const execute=status==='approved'?'<button data-execute="'+esc(a.workflow_id)+'" class="primary">EXECUTE APPROVED ACTION</button>':'';
+  const link=a.operation_url?'<a href="'+esc(a.operation_url)+'" target="_blank" rel="noopener">OPEN PROVIDER RESULT ↗</a>':'';
+  return '<article class="approval"><div class="approval-head"><div><h3>'+esc(a.action)+' · '+esc(a.repository_full_name)+'</h3><p>Branch: '+esc(a.target_branch)+' · Base: '+esc(a.base_ref)+' @ '+esc(String(a.base_sha||'').slice(0,10))+'</p><p>Requested: '+esc(a.requested_at)+' · Expires: '+esc(a.expires_at)+'</p><p>Payload SHA-256: '+esc(a.payload_sha256)+'</p></div><span class="pill '+esc(status)+'">'+esc(status)+'</span></div><div class="actions">'+buttons+execute+link+'</div>'+(a.execution_state?'<p>Execution ledger: '+esc(a.execution_state)+'</p>':'')+(a.decision_note?'<p>Decision: '+esc(a.decision_note)+'</p>':'')+'</article>';
+ }).join('');
+}
+async function refresh(){
+ try{
+  const [c,a]=await Promise.all([api('/api/v1/connections'),api('/api/v1/approvals')]);
+  state.connections=c.connections||[];state.approvals=a.approvals||[];
+  renderConnections();renderApprovals();say('Workspace synchronized.');
+ }catch(e){say(e.message)}
+}
+async function loadRepositories(connectionId){
+ try{say('Loading repositories…');const r=await api('/api/v1/connections/'+encodeURIComponent(connectionId)+'/repositories');state.repositories=r.repositories||[];renderRepositories();say('Loaded '+state.repositories.length+' repositories.');}
+ catch(e){say(e.message)}
+}
+async function browseRepository(id){
+ const repo=state.repositories.find(x=>x.id===id);if(!repo)return;
+ state.selected=repo;$('#base-ref').value=repo.default_branch;
+ try{
+  const result=await api('/api/v1/repositories/'+encodeURIComponent(id)+'/tree?ref='+encodeURIComponent(repo.default_branch));
+  const entries=(result.tree||[]).slice(0,120);
+  $('#browser').innerHTML='<div class="muted">'+esc(repo.full_name)+' · '+esc(repo.default_branch)+' · '+entries.length+' entries</div>'+entries.map(x=>'<div class="repo"><strong>'+esc(x.path)+'</strong><small>'+esc(x.type)+' · '+esc(x.sha||'')+'</small>'+(x.type==='blob'?'<button data-read-file="'+esc(id)+'" data-path="'+esc(x.path)+'">READ FILE</button>':'')+'</div>').join('')||'<div class="empty">Repository tree is empty.</div>';
+ }catch(e){$('#browser').textContent=e.message}
+}
+async function connect(provider){
+ try{say('Starting '+provider+' OAuth…');const r=await api('/api/v1/oauth/'+provider+'/start',{method:'POST',body:'{}'});location.assign(r.authorization_url);}
+ catch(e){say(e.message)}
+}
+$('#connect-github').addEventListener('click',()=>connect('github'));
+$('#connect-gitlab').addEventListener('click',()=>connect('gitlab'));
+$('#refresh').addEventListener('click',refresh);
+$('#connections').addEventListener('click',async e=>{
+ const load=e.target.closest('[data-load]'),disconnect=e.target.closest('[data-disconnect]');
+ if(load)await loadRepositories(load.dataset.load);
+ if(disconnect){if(!confirm('Disconnect this provider account?'))return;try{await api('/api/v1/connections/'+encodeURIComponent(disconnect.dataset.disconnect),{method:'DELETE'});state.repositories=[];renderRepositories();await refresh();}catch(err){say(err.message)}}
+});
+$('#repositories').addEventListener('click',e=>{const b=e.target.closest('[data-select-repo]');if(b)browseRepository(b.dataset.selectRepo)});
+$('#browser').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-read-file]');if(!b)return;
+ try{const r=await api('/api/v1/repositories/'+encodeURIComponent(b.dataset.readFile)+'/file?ref='+encodeURIComponent($('#base-ref').value)+'&path='+encodeURIComponent(b.dataset.path));const pre=document.createElement('pre');pre.className='code';pre.textContent=r.content;$('#browser').append(pre);}
+ catch(err){say(err.message)}
+});
+$('#repository').addEventListener('change',()=>{const r=state.repositories.find(x=>x.id===$('#repository').value);if(r){$('#base-ref').value=r.default_branch;$('#target-branch').value='feature/autobot-'+Date.now().toString(36)}});
+$('#action').addEventListener('change',()=>{
+ const action=$('#action').value;
+ $('#payload').value=action==='write_files'?JSON.stringify({message:'AutoBot approved changes',files:[{path:'README.md',content:'# Updated by an approved AutoBot change\n'}]},null,2):action==='open_pull_request'||action==='open_merge_request'?JSON.stringify({title:'AutoBot proposed change',body:'Created from an explicitly approved AutoBot workflow.'},null,2):'{}';
+});
+$('#approval-form').addEventListener('submit',async e=>{
+ e.preventDefault();
+ try{
+  const repositoryId=$('#repository').value;if(!repositoryId)throw Error('Select a connected repository first.');
+  const payload=JSON.parse($('#payload').value);
+  const body={repository_id:repositoryId,action:$('#action').value,base_ref:$('#base-ref').value.trim(),target_branch:$('#target-branch').value.trim(),payload};
+  say('Creating immutable approval request…');
+  const result=await api('/api/v1/approvals',{method:'POST',body:JSON.stringify(body)});
+  say('Approval created: '+result.approval.id);
+  await refresh();
+ }catch(err){say(err instanceof SyntaxError?'Payload must be valid JSON.':err.message)}
+});
+$('#approvals').addEventListener('click',async e=>{
+ const d=e.target.closest('[data-decision]'),x=e.target.closest('[data-execute]');
+ try{
+  if(d){const note=prompt('Optional decision note (max 500 characters):')||'';await api('/api/v1/approvals/'+encodeURIComponent(d.dataset.id)+'/decision',{method:'POST',body:JSON.stringify({decision:d.dataset.decision,note})});say('Decision recorded.');await refresh();}
+  if(x){if(!confirm('Execute this exact approved provider operation?'))return;const r=await api('/api/v1/workflows/'+encodeURIComponent(x.dataset.execute)+'/execute',{method:'POST',body:'{}'});say(r.idempotent?'Execution already completed.':'Provider operation completed.');await refresh();}
+ }catch(err){say(err.message);await refresh()}
+});
+refresh();
 </script>
 </body>
 </html>

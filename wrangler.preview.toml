@@ -3,6 +3,7 @@ name = "autobot-cloud-api-preview"
 main = "worker/index.mjs"
 compatibility_date = "2026-12-02"
 workers_dev = true
+account_id = "a5dceea69760dfd41a3e906bd598a219"
 
 [vars]
 WORKER_ORIGIN = "https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev"

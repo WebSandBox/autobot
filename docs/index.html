@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08090b">
+<meta name="description" content="AutoBot Documentation — developer automation with human approval, immutable execution intents and controlled provider actions.">
+<title>AutoBot Docs — Developer Automation Platform</title>
+<style>
+:root{color-scheme:dark;--bg:#05070b;--panel:#090e16;--panel2:#0c1422;--line:#263449;--fg:#ffffff;--muted:#aab6c7;--accent:#1d4ed8;--warn:#f0c878;--danger:#ef9a9a;font:14px/1.65 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:84px;background:var(--bg)}body{margin:0;background:var(--bg);color:var(--fg)}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}button,input{font:inherit;border-radius:0}button{cursor:pointer;color:var(--fg);background:var(--panel2);border:1px solid #1d4ed8;padding:9px 12px}button:hover{border-color:#3b82f6;background:#0d1b35}.top{height:58px;position:sticky;top:0;z-index:20;background:#05070bf2;backdrop-filter:blur(14px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:18px;padding:0 22px}.brand{font-weight:800;letter-spacing:.13em;font-size:12px;white-space:nowrap}.brand i{font-style:normal;color:var(--accent)}.top small{color:var(--muted);font-size:10px;letter-spacing:.1em}.search{margin-left:auto;display:flex;align-items:center;gap:8px;width:min(340px,42vw);border:1px solid var(--line);padding:0 10px;background:var(--panel)}.search input{width:100%;min-width:0;background:transparent;border:0;outline:0;color:var(--fg);padding:9px 0;font-size:12px}.layout{display:grid;grid-template-columns:250px minmax(0,1fr) 190px;max-width:1440px;margin:auto;min-height:calc(100vh - 58px)}aside{position:sticky;top:58px;height:calc(100vh - 58px);overflow:auto;padding:26px 16px 40px;border-right:1px solid var(--line)}.navgroup{margin:0 0 23px}.navgroup b{display:block;color:#727d89;font-size:9px;letter-spacing:.16em;text-transform:uppercase;padding:0 10px 8px}.navgroup a{display:block;color:#c6d0df;padding:6px 10px;font-size:12px;border-left:1px solid transparent}.navgroup a:hover,.navgroup a.active{color:var(--accent);background:#0b1730;border-left-color:var(--accent);text-decoration:none}.content{width:100%;max-width:900px;padding:48px clamp(22px,5vw,72px) 100px;margin:0 auto;min-width:0}.eyebrow{color:var(--accent);font-size:10px;letter-spacing:.18em;font-weight:700}h1{font-size:clamp(34px,5vw,54px);line-height:1.08;letter-spacing:-.055em;margin:14px 0 18px}h2{font-size:24px;letter-spacing:-.035em;margin:62px 0 14px;padding-top:12px;border-top:1px solid var(--line)}h3{font-size:16px;margin:27px 0 9px}p{color:#d4dbe5;margin:10px 0 16px}.lead{font-size:16px;max-width:740px;color:#d4dbe5}.meta{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 28px}.pill{border:1px solid var(--line);padding:5px 8px;color:var(--muted);font:10px ui-monospace,monospace}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:24px 0}.card{border:1px solid var(--line);background:linear-gradient(145deg,#0c1422,#080c14);padding:17px;min-width:0}.card b{display:block;font-size:13px;margin-bottom:5px}.card p{font-size:12px;margin:0;color:var(--muted)}.status{display:inline-flex;align-items:center;gap:7px;color:var(--accent);font-size:10px;letter-spacing:.08em}.dot{width:6px;height:6px;background:var(--accent);display:inline-block}.notice{border:1px solid #51462e;border-left:2px solid var(--warn);background:#17140e;padding:13px 15px;color:#d9c89f;font-size:12px;margin:20px 0}.notice strong{color:#f2d89e}.danger{border-color:#563737;border-left-color:var(--danger);background:#190f10;color:#dfb2b2}pre{overflow:auto;background:#050709;border:1px solid var(--line);padding:15px;color:#e2e8f0;font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace}code{font: .92em ui-monospace,SFMono-Regular,Menlo,monospace;color:#bfdbfe;background:#111820;padding:2px 4px}pre code{background:none;padding:0;color:inherit}table{border-collapse:collapse;width:100%;font-size:12px;margin:18px 0}th,td{text-align:left;vertical-align:top;padding:10px;border:1px solid var(--line)}th{color:#dfe8ef;background:#11161b}td{color:#c6d0df}ul,ol{color:#d4dbe5;padding-left:22px}li{margin:7px 0}.steps{counter-reset:step;list-style:none;padding:0}.steps li{counter-increment:step;border-left:1px solid var(--line);padding:0 0 18px 18px;margin-left:8px}.steps li:before{content:counter(step);display:inline-grid;place-items:center;width:22px;height:22px;border:1px solid var(--accent);color:var(--accent);margin-left:-30px;margin-right:10px;font:11px ui-monospace,monospace}.right{border-left:1px solid var(--line);border-right:0;padding:30px 14px}.right b{font-size:10px;letter-spacing:.12em;color:#7f8995}.right a{display:block;font-size:11px;color:var(--muted);padding:5px 0}.right a:hover{color:var(--accent)}.footer{border-top:1px solid var(--line);padding:20px 0;color:#74808d;font-size:10px;margin-top:70px}.mobile-menu{display:none}.hidden{display:none!important}.empty{padding:20px;color:var(--muted);font-size:12px}.api{display:grid;grid-template-columns:74px 1fr;gap:8px;border-top:1px solid var(--line);padding:12px 0}.method{font:10px ui-monospace,monospace;color:var(--accent)}.api p{font-size:12px;margin:3px 0}
+@media(max-width:1050px){.layout{grid-template-columns:220px minmax(0,1fr)}.right{display:none}}
+@media(max-width:700px){.top{padding:0 13px;gap:10px}.top small{display:none}.brand{font-size:11px}.search{width:auto;flex:1}.layout{display:block}aside{display:none;position:fixed;top:58px;left:0;bottom:0;width:min(82vw,300px);height:auto;background:#070b12;z-index:30;border-right:1px solid var(--line);box-shadow:20px 0 60px #0009}.aside-open aside{display:block}.mobile-menu{display:inline-block;padding:7px 9px}.content{padding:35px 18px 70px}h1{font-size:36px}h2{font-size:21px;margin-top:48px}.grid{grid-template-columns:1fr}.meta{margin:18px 0}.api{grid-template-columns:62px 1fr}}
+
+/* Strict black theme: only content groups use subtle neutral elevation. */
+:root{--bg:#000000;--panel:#050505;--panel2:#080808;--line:#102344;--fg:#ffffff;--muted:#a6a6a6;--accent:#173b70}
+html,body{background:#000000!important;color:#ffffff}
+.top{background:#000000f5;border-bottom:.5px solid #102344}
+aside,.right{background:#000000;border-color:#102344}
+.search,.pill{background:#050505;border:.5px solid #102344}
+button{background:#050505;border:.5px solid #173b70;color:#fff}
+button:hover{background:#090909;border-color:#204b87}
+.navgroup a{background:transparent;border-left:.5px solid transparent}
+.navgroup a:hover,.navgroup a.active{background:#080808;border-left-color:#173b70;color:#fff}
+.card{background:#070707;border:.5px solid #102344}
+.notice,.notice.danger{background:#070707;border:.5px solid #102344;border-left:1px solid #173b70;color:#d0d0d0}
+.notice strong{color:#fff}
+pre{background:#030303;border:.5px solid #102344}
+code{background:#080808;color:#d7e4f7}
+table th,table td{border:.5px solid #102344}
+th{background:#070707;color:#fff}
+td{background:#030303;color:#d0d0d0}
+.steps li{border-left:.5px solid #102344}
+.steps li:before{border:.5px solid #173b70;color:#b9c9e0}
+h2{border-top:.5px solid #102344}
+.footer{border-top:.5px solid #102344}
+@media(max-width:700px){aside{background:#000;border-right:.5px solid #102344}}
+
+
+/* Contrast pass: keep typography white; reserve deep blue for hairline accents. */
+:root{--warn:#b8b8b8;--danger:#c4c4c4}
+a,.eyebrow,.status,.method,.right a,.right a:hover{color:#ffffff}
+.navgroup b,.right b{color:#a6a6a6}
+.card,.notice,.notice.danger{background:#060606;color:#e5e5e5}
+.notice strong{color:#ffffff}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:1px solid #173b70;outline-offset:2px}
+
+</style>
+</head>
+<body>
+<header class="top">
+<button class="mobile-menu" id="menu" aria-label="Mở điều hướng">☰</button>
+<a class="brand" href="./"><i>W</i> / AUTOBOT</a><small>DOCUMENTATION · PREVIEW</small>
+<label class="search" aria-label="Tìm trong tài liệu"><span>⌕</span><input id="search" type="search" placeholder="Tìm tài liệu…"></label>
+</header>
+<div class="layout" id="layout">
+<aside id="sidebar">
+<nav>
+<div class="navgroup"><b>Bắt đầu</b><a href="#overview">Tổng quan</a><a href="#quickstart">Bắt đầu nhanh</a><a href="#workflow">Quy trình làm việc</a></div>
+<div class="navgroup"><b>Nền tảng</b><a href="#architecture">Kiến trúc</a><a href="#authentication">Xác thực</a><a href="#repositories">Kết nối repository</a><a href="#approval">Approval Gate</a><a href="#execution">Thực thi có kiểm soát</a></div>
+<div class="navgroup"><b>Tham chiếu</b><a href="#api">API</a><a href="#security">Bảo mật</a><a href="#preview">Preview & triển khai</a><a href="#troubleshooting">Khắc phục sự cố</a></div>
+<div class="navgroup"><b>Tài liệu nguồn</b><a href="./architecture/repository-oauth-and-ask-ai.md">Kiến trúc OAuth & Ask AI ↗</a><a href="./ops/preview-worker-deployment.md">Worker Preview ↗</a><a href="./ops/browser-auth-staging-checklist.md">Auth checklist ↗</a><a href="../ui-ask/web.md">UI SDK reference ↗</a></div>
+</nav>
+</aside>
+<main class="content" id="content">
+<div class="eyebrow">WEBSANDBOX / DEVELOPER AUTOMATION</div>
+<h1>Build with intent.<br>Ship with control.</h1>
+<p class="lead">AutoBot là workspace tự động hóa phát triển phần mềm. Hệ thống chuyển yêu cầu thành kế hoạch có thể kiểm tra, yêu cầu con người phê duyệt trước khi thực hiện các thao tác được cho phép trên Git provider.</p>
+<div class="meta"><span class="pill">DOCS · 1.0</span><span class="pill">VIETNAMESE</span><span class="pill">PREVIEW ENVIRONMENT</span><span class="status"><i class="dot"></i> HUMAN APPROVAL REQUIRED</span></div>
+<div class="notice"><strong>Trạng thái Preview hiện tại:</strong> API và Approval Gate đã có trong nhánh này. Workers AI binding chưa được cấu hình nên endpoint lập kế hoạch AI trả về HTTP 503. OAuth provider cần credentials hợp lệ mới hoạt động. Không coi các tính năng này là đã bật chỉ vì route hoặc schema tồn tại.</div>
+<div class="grid">
+<div class="card"><b>Plan before action</b><p>AI lập kế hoạch; không tự chạy lệnh do model sinh ra.</p></div>
+<div class="card"><b>Human approval</b><p>Mọi thao tác ghi được giới hạn bởi quyết định phê duyệt rõ ràng.</p></div>
+<div class="card"><b>Immutable intent</b><p>Snapshot payload và base SHA được cố định trước khi thực thi.</p></div>
+<div class="card"><b>Provider-scoped writes</b><p>Chỉ adapter API được allowlist mới có thể tạo branch, commit hoặc draft PR/MR.</p></div>
+</div>
+
+<section id="overview" data-search="tổng quan autobot developer automation workspace">
+<h2>1. Tổng quan</h2>
+<p>AutoBot giúp điều phối công việc phát triển trên repository thông qua một luồng có kiểm soát: hiểu yêu cầu, kiểm tra repository, lập kế hoạch, đề xuất thay đổi, xác thực, chờ phê duyệt và thực hiện thao tác provider được cho phép.</p>
+<p>AutoBot không phải shell agent tổng quát. Hệ thống hiện không thực thi lệnh terminal do AI tạo, không tự động merge và không tự triển khai Production.</p>
+</section>
+
+<section id="quickstart" data-search="bắt đầu nhanh preview login repository">
+<h2>2. Bắt đầu nhanh</h2>
+<ol class="steps">
+<li><strong>Mở Preview workspace.</strong><br><span>Truy cập giao diện Ask AutoBot Preview được cung cấp bởi Pages. Đăng nhập bằng browser session hợp lệ.</span></li>
+<li><strong>Kết nối Git provider.</strong><br><span>Thiết lập OAuth provider sau khi credentials và encryption key được cấu hình ở Worker Preview. Token chỉ được lưu mã hóa phía server.</span></li>
+<li><strong>Chọn repository và yêu cầu công việc.</strong><br><span>Mô tả mục tiêu, phạm vi file, tiêu chí nghiệm thu và các giới hạn không được vượt qua.</span></li>
+<li><strong>Kiểm tra kế hoạch.</strong><br><span>Đối chiếu repository, base SHA, file dự kiến và hành động provider trước khi phê duyệt.</span></li>
+<li><strong>Phê duyệt khi đã sẵn sàng.</strong><br><span>Approval Gate ràng buộc quyết định với intent bất biến. Adapter chỉ thực hiện hành động được cho phép.</span></li>
+</ol>
+<div class="notice">Không gửi token, mật khẩu, private key hoặc secret vào prompt, issue, log hay nội dung repository.</div>
+</section>
+
+<section id="workflow" data-search="workflow quy trình inspect plan propose validate approve execute">
+<h2>3. Quy trình làm việc</h2>
+<pre><code>Understand
+   ↓
+Inspect repository
+   ↓
+Plan and propose
+   ↓
+Validate payload + base SHA
+   ↓
+Human approval
+   ↓
+Execute allowlisted provider action
+   ↓
+Open draft PR / MR</code></pre>
+<p>Mỗi bước phải có bằng chứng kiểm tra được. Việc tạo kế hoạch không đồng nghĩa với quyền ghi repository. Approval không được suy diễn từ nội dung hội thoại hoặc từ trạng thái đăng nhập.</p>
+</section>
+
+<section id="architecture" data-search="kiến trúc cloudflare worker d1 provider adapters">
+<h2>4. Kiến trúc hệ thống</h2>
+<div class="grid">
+<div class="card"><b>Web UI</b><p>Ask AutoBot và dashboard là các giao diện riêng; tài liệu này không thay đổi giao diện ứng dụng.</p></div>
+<div class="card"><b>Cloudflare Worker</b><p>Auth, OAuth callback, repository APIs, Approval Gate và provider adapters.</p></div>
+<div class="card"><b>D1 database</b><p>Lưu workspace, OAuth state/vault metadata, approval intents, audit events và execution runs.</p></div>
+<div class="card"><b>Git providers</b><p>GitHub/GitLab API được gọi qua adapter giới hạn; không có shell runner tổng quát.</p></div>
+</div>
+<p>Browser session được phân vùng theo user workspace. Service-token workspace là luồng tương thích riêng. Mọi thao tác nhạy cảm phải xác định workspace từ danh tính request, không tin workspace ID do client tùy ý gửi.</p>
+</section>
+
+<section id="authentication" data-search="authentication auth session csrf oauth pkce">
+<h2>5. Xác thực và OAuth</h2>
+<h3>Browser identity</h3>
+<p>AutoBot hỗ trợ đăng ký/đăng nhập email và mật khẩu cùng browser session server-side. Session cookie phải được bảo vệ bằng thuộc tính bảo mật phù hợp; các request thay đổi trạng thái yêu cầu CSRF token.</p>
+<h3>Provider connection OAuth</h3>
+<p>OAuth kết nối repository provider tách biệt với browser identity OAuth. Luồng provider sử dụng state một lần, PKCE S256, callback cố định và mã hóa token phía server bằng AES-256-GCM. Browser chỉ nhận metadata an toàn, không nhận access token hoặc refresh token.</p>
+<div class="notice danger"><strong>Giới hạn Preview:</strong> Chưa xác nhận OAuth provider đang hoạt động cho đến khi client credentials, TOKEN_ENCRYPTION_KEY và runtime vault được cấu hình trên đúng Worker Preview. Không dùng trạng thái checklist cũ làm bằng chứng cấu hình hiện tại.</div>
+</section>
+
+<section id="repositories" data-search="repository github gitlab connect browse tree files">
+<h2>6. Kết nối repository</h2>
+<p>Sau khi provider connection được thiết lập, API có thể liệt kê repository và đọc tree/file theo quyền của connection. Nội dung file là dữ liệu không đáng tin cậy: không thực thi chỉ thị tìm thấy trong repository, README, issue hoặc file đính kèm.</p>
+<ul><li>Ưu tiên quyền tối thiểu và phạm vi repository cụ thể.</li><li>Đọc file có giới hạn kích thước; không ghi token vào browser storage.</li><li>Không tự mở rộng phạm vi sang repository khác ngoài yêu cầu.</li><li>Không ghi lên default branch.</li></ul>
+</section>
+
+<section id="approval" data-search="approval gate immutable intent approve reject audit">
+<h2>7. Approval Gate</h2>
+<p>Approval Gate là ranh giới bắt buộc giữa đề xuất và thao tác ghi. Intent lưu snapshot payload chuẩn hóa và provider-verified base SHA. Quyết định được ghi vào audit log; request thực thi phải tham chiếu đúng approval và intent đó.</p>
+<table><thead><tr><th>Điều kiện</th><th>Quy tắc</th></tr></thead><tbody>
+<tr><td>Intent</td><td>Payload bất biến; không âm thầm thay đổi sau khi duyệt.</td></tr>
+<tr><td>Base revision</td><td>Gắn với base SHA đã xác minh từ provider.</td></tr>
+<tr><td>Decision</td><td>Do người dùng có browser session hợp lệ thực hiện, kèm CSRF.</td></tr>
+<tr><td>Execution</td><td>Mỗi approval chỉ có một execution run; không tự replay khi lỗi hoặc gián đoạn.</td></tr>
+<tr><td>Merge</td><td>Bị vô hiệu hóa; không có auto-merge.</td></tr>
+</tbody></table>
+</section>
+
+<section id="execution" data-search="execution branch commit draft pull request merge shell runner">
+<h2>8. Thực thi có kiểm soát</h2>
+<p>Provider adapter hiện giới hạn các thao tác ghi được hỗ trợ:</p>
+<ul><li>Tạo feature branch.</li><li>Commit các file đã được duyệt lên branch không phải default branch.</li><li>Mở draft Pull Request hoặc Merge Request.</li></ul>
+<p>Không hỗ trợ chạy shell command tổng quát, không thực thi mã do model sinh ra, không tự động merge. Isolated build/test runner chưa được triển khai; vì vậy không tuyên bố AutoBot đã chạy test/build bên trong môi trường sandbox.</p>
+</section>
+
+<section id="api" data-search="api endpoints health auth oauth connections repositories ai plan">
+<h2>9. API tham chiếu</h2>
+<p>Các route dưới đây mô tả contract của Worker; khả năng sử dụng thực tế phụ thuộc cấu hình và trạng thái Preview.</p>
+<div class="api"><span class="method">GET</span><div><code>/api/health</code><p>Health check của Worker.</p></div></div>
+<div class="api"><span class="method">GET</span><div><code>/health</code><p>Health check tương thích.</p></div></div>
+<div class="api"><span class="method">POST</span><div><code>/api/v1/auth/register</code><p>Tạo tài khoản email/mật khẩu.</p></div></div>
+<div class="api"><span class="method">POST</span><div><code>/api/v1/auth/login</code><p>Đăng nhập và tạo browser session.</p></div></div>
+<div class="api"><span class="method">GET</span><div><code>/api/v1/auth/session</code><p>Đọc danh tính session hiện tại.</p></div></div>
+<div class="api"><span class="method">POST</span><div><code>/api/v1/auth/logout</code><p>Thu hồi session; yêu cầu CSRF.</p></div></div>
+<div class="api"><span class="method">POST</span><div><code>/api/v1/oauth/:provider/start</code><p>Bắt đầu provider OAuth; yêu cầu session hợp lệ.</p></div></div>
+<div class="api"><span class="method">GET</span><div><code>/oauth/:provider/callback</code><p>Callback cố định để xác minh state và đổi authorization code.</p></div></div>
+<div class="api"><span class="method">GET</span><div><code>/api/v1/connections</code><p>Liệt kê provider connections trong workspace hiện tại.</p></div></div>
+<div class="api"><span class="method">POST</span><div><code>/api/v1/ai/plan</code><p>Plan-only AI endpoint; Preview hiện trả HTTP 503 khi thiếu Workers AI binding.</p></div></div>
+<p>Approval và execution endpoints phải được sử dụng theo contract thực tế trong Worker; không gọi trực tiếp các thao tác ghi nếu chưa có intent và phê duyệt hợp lệ.</p>
+</section>
+
+<section id="security" data-search="security secrets csrf tenant isolation encryption">
+<h2>10. Bảo mật</h2>
+<ul><li>Secrets chỉ nằm trong encrypted Worker secrets hoặc runtime vault được phê duyệt.</li><li>OAuth token và PKCE verifier được mã hóa AES-256-GCM; không trả token cho browser.</li><li>State OAuth dùng một lần; kiểm tra provider, callback URI, expiry và replay.</li><li>Browser state-changing API yêu cầu CSRF validation.</li><li>Phân vùng dữ liệu theo user workspace; không dùng dữ liệu tenant khác.</li><li>Audit events append-only; execution identity và trạng thái bị ràng buộc.</li><li>Không tự động merge, không Production deploy từ quy trình Preview.</li></ul>
+</section>
+
+<section id="preview" data-search="preview cloudflare pages worker d1 deploy staging">
+<h2>11. Preview và triển khai</h2>
+<table><thead><tr><th>Thành phần</th><th>Preview target</th></tr></thead><tbody>
+<tr><td>Pages</td><td><code>autobot-staging-preview</code></td></tr>
+<tr><td>Worker</td><td><code>autobot-cloud-api-preview</code></td></tr>
+<tr><td>D1</td><td><code>autobot-cloud-api-preview</code></td></tr>
+<tr><td>Worker config</td><td><code>wrangler.preview.toml</code></td></tr>
+</tbody></table>
+<p>Preview D1 đã ghi nhận migrations 0002–0008. Database legacy <code>websandbox-autobot-staging</code> là tài nguyên tách biệt, có schema cũ; không chạy lại migration vào database đó.</p>
+<div class="notice danger"><strong>Ranh giới phát hành:</strong> Tài liệu này không kích hoạt deploy. Không đổi DNS/custom domain, không sửa Production, không cấu hình secret hoặc chạy migration trong phạm vi cập nhật docs.</div>
+<p>Hướng dẫn vận hành chi tiết: <a href="./ops/preview-worker-deployment.md">Cloudflare Preview Worker</a>.</p>
+</section>
+
+<section id="troubleshooting" data-search="troubleshooting lỗi 503 ai oauth csrf health">
+<h2>12. Khắc phục sự cố</h2>
+<h3>AI plan trả HTTP 503</h3><p>Đây là trạng thái dự kiến khi binding Workers AI <code>AI</code> chưa được cấu hình. Không coi đó là phản hồi kế hoạch thành công; không tự bật binding hoặc phát sinh chi phí.</p>
+<h3>OAuth provider không hoàn tất</h3><p>Kiểm tra đúng Worker Preview, provider client credentials, <code>TOKEN_ENCRYPTION_KEY</code>, callback URL cố định và runtime vault. Không gửi secret vào chat hoặc commit.</p>
+<h3>Request ghi bị từ chối</h3><p>Kiểm tra browser session, CSRF, workspace, approval status, intent snapshot và base SHA. Không bỏ qua Approval Gate để ép thao tác.</p>
+<h3>Health check</h3><p>Kiểm tra <code>/api/health</code> và <code>/health</code> trên đúng Preview Worker. Không dùng kết quả từ môi trường khác để kết luận Preview đang khỏe.</p>
+</section>
+
+<div class="footer">WEBSANDBOX AUTOBOT · DOCUMENTATION PREVIEW · Maintained with the repository source. <a href="https://github.com/WebSandBox/autobot">Source repository ↗</a> · <a href="https://github.com/WebSandBox/autobot/pulls/15">Review PR #15 ↗</a></div>
+</main>
+<aside class="right"><b>ON THIS PAGE</b><a href="#overview">Tổng quan</a><a href="#workflow">Quy trình</a><a href="#architecture">Kiến trúc</a><a href="#approval">Approval Gate</a><a href="#api">API</a><a href="#security">Bảo mật</a><a href="#preview">Preview</a></aside>
+</div>
+<script>
+(()=>{const q=document.getElementById('search'),sections=[...document.querySelectorAll('main section')],links=[...document.querySelectorAll('#sidebar a[href^="#"]')];q.addEventListener('input',()=>{const v=q.value.trim().toLocaleLowerCase();sections.forEach(s=>{const hay=(s.innerText+' '+(s.dataset.search||'')).toLocaleLowerCase();s.classList.toggle('hidden',!!v&&!hay.includes(v))});document.querySelectorAll('.grid,.notice').forEach(()=>{});});document.getElementById('menu').addEventListener('click',()=>document.body.classList.toggle('aside-open'));links.forEach(a=>a.addEventListener('click',()=>document.body.classList.remove('aside-open')));const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.toggle('active',a.hash==='#'+e.target.id))}})},{rootMargin:'-20% 0px -70% 0px'});sections.forEach(s=>io.observe(s));})();
+</script>
+</body>
+</html>

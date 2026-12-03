@@ -1,4 +1,4 @@
-const WORKER_ORIGIN = "https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev";
+const WORKER_ORIGIN = "https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev";
 
 export async function onRequest({ request }) {
   const incoming = new URL(request.url);

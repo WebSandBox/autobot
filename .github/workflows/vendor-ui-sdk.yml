@@ -1,0 +1,55 @@
+name: Vendor UI SDK
+
+on:
+  push:
+    branches:
+      - feat/approval-gate-d1-0007
+    paths:
+      - site/autobot/index.html
+      - .github/workflows/vendor-ui-sdk.yml
+
+permissions:
+  contents: write
+
+jobs:
+  vendor-ui-sdk:
+    if: ${{ !contains(github.event.head_commit.message, '[vendor-ui-sdk]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned UI SDK release
+        run: npm install --prefix /tmp/ui-sdk --no-save --no-package-lock @ui-sdk/web@0.1.0-beta.23 @ui-sdk/core@0.1.0-beta.23
+      - name: Vendor browser runtime and styles
+        run: |
+          test -f /tmp/ui-sdk/node_modules/@ui-sdk/web/browser/web.js
+          test -f /tmp/ui-sdk/node_modules/@ui-sdk/web/browser/web.css
+          mkdir -p site/autobot/vendor/ui-sdk
+          cp -R /tmp/ui-sdk/node_modules/@ui-sdk/web/browser/. site/autobot/vendor/ui-sdk/
+          cp /tmp/ui-sdk/node_modules/@ui-sdk/web/LICENSE site/autobot/vendor/ui-sdk/LICENSE.web
+          cp /tmp/ui-sdk/node_modules/@ui-sdk/core/LICENSE site/autobot/vendor/ui-sdk/LICENSE.core
+          cat > site/autobot/vendor/ui-sdk/THIRD_PARTY_NOTICES.md <<'EOF'
+          UI SDK browser runtime
+          - @ui-sdk/web 0.1.0-beta.23 — Apache-2.0
+          - @ui-sdk/core 0.1.0-beta.23 — Apache-2.0
+          Source: https://github.com/vercel-labs/ui
+          Runtime is vendored locally so the dashboard has no runtime CDN dependency.
+          EOF
+      - name: Commit vendored runtime
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/autobot/vendor/ui-sdk
+          if git diff --cached --quiet; then
+            echo "UI SDK assets are already current."
+          else
+            git commit -m "chore(ui): vendor UI SDK browser assets [vendor-ui-sdk]"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

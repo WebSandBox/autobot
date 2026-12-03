@@ -10,7 +10,7 @@ test("Pages proxy keeps auth requests on the Pages origin and forwards session c
   const request=new Request("https://preview.autobot-staging-preview.pages.dev/api/v1/auth/session",{headers:{cookie:"autobot_session=opaque",origin:"https://preview.autobot-staging-preview.pages.dev"}});
   const response=await onRequest({request});
   assert.equal(response.status,200);
-  assert.equal(new URL(forwarded.url).origin,"https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev");
+  assert.equal(new URL(forwarded.url).origin,"https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev");
   assert.equal(new URL(forwarded.url).pathname,"/api/v1/auth/session");
   assert.equal(forwarded.headers.get("cookie"),"autobot_session=opaque");
   assert.equal(forwarded.redirect,"manual");
@@ -36,7 +36,7 @@ test("Pages proxy routes the GitHub browser OAuth callback on the Pages origin",
  try{
   const request=new Request("https://feat-autobot-login-register.autobot-staging-preview.pages.dev/auth/github/callback?code=oauth-code&state=oauth-state",{headers:{cookie:"autobot_oauth_state=oauth-state"}});
   const response=await onRequest({request});
-  assert.equal(new URL(forwarded.url).origin,"https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev");
+  assert.equal(new URL(forwarded.url).origin,"https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev");
   assert.equal(new URL(forwarded.url).pathname,"/auth/github/callback");
   assert.equal(new URL(forwarded.url).searchParams.get("code"),"oauth-code");
   assert.equal(forwarded.headers.get("cookie"),"autobot_oauth_state=oauth-state");

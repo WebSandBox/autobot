@@ -1,6 +1,6 @@
 const P = {
   github: { authorize: "https://github.com/login/oauth/authorize", token: "https://github.com/login/oauth/access_token", api: "https://api.github.com", scopes: "read:user user:email repo" },
-  gitlab: { authorize: "https://gitlab.com/oauth/authorize", token: "https://gitlab.com/oauth/token", api: "https://gitlab.com/api/v4", scopes: "read_user read_repository" }
+  gitlab: { authorize: "https://gitlab.com/oauth/authorize", token: "https://gitlab.com/oauth/token", api: "https://gitlab.com/api/v4", scopes: "api" }
 };
 const json = (x, status=200) => new Response(JSON.stringify(x), {status, headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const err = (message,status=400) => json({error:message},status);
@@ -11,6 +11,16 @@ const un64 = x => Uint8Array.from(atob(x.replace(/-/g,"+").replace(/_/g,"/")+"==
 const rand = n => crypto.getRandomValues(new Uint8Array(n));
 const digest = async x => b64(await crypto.subtle.digest("SHA-256",enc(x)));
 const stamp = () => new Date().toISOString();
+
+const sha256Hex = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc(value))),b=>b.toString(16).padStart(2,"0")).join("");
+function stableJson(value) {
+  if(Array.isArray(value))return "["+value.map(stableJson).join(",")+"]";
+  if(value&&typeof value==="object")return "{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+stableJson(value[k])).join(",")+"}";
+  return JSON.stringify(value);
+}
+const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
+const SAFE_BRANCH = /^(?![-./])(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
+
 const RUNTIME_CONFIG_KEYS = new Set(["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","DASHBOARD_ORIGIN","WORKER_ORIGIN"]);
 const DEFAULT_DASHBOARD_ORIGIN="https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
 async function runtimeVaultKey(env) {
@@ -414,6 +424,207 @@ async function route(req,env) {
     const bytes=Uint8Array.from(atob(data.content.replace(/\s/g,"")),c=>c.charCodeAt(0));
     if(bytes.length>524288)return err("File exceeds 512 KiB limit",413);
     return json({path:p,ref,content:dec(bytes),size:bytes.length});
+  }
+
+  // Approval Gate: workspace-scoped approval inbox.
+  if(path==="/api/v1/approvals"&&method==="GET"){
+    const rows=await env.DB.prepare(`SELECT a.id,a.workflow_id,a.repository_id,r.full_name AS repository_full_name,a.action,a.status,a.payload_sha256,a.requested_at,a.expires_at,a.decided_at,a.executed_at,a.decision_note,i.provider,i.base_ref,i.base_sha,i.target_branch,e.state AS execution_state,e.operation_url
+      FROM workflow_approvals a
+      JOIN approval_execution_intents i ON i.approval_id=a.id
+      JOIN connected_repositories r ON r.id=a.repository_id
+      LEFT JOIN approval_execution_runs e ON e.approval_id=a.id
+      WHERE a.workspace_id=?
+      ORDER BY a.requested_at DESC LIMIT 100`).bind(workspaceId).all();
+    return json({approvals:rows.results||[]});
+  }
+
+  // Approval Gate: persist an immutable action proposal, never execute on creation.
+  if(path==="/api/v1/approvals"&&method==="POST"){
+    let body;try{body=await req.json();}catch{return err("Valid JSON body required");}
+    const repositoryId=String(body.repository_id||"");
+    const action=String(body.action||"");
+    const baseRef=String(body.base_ref||"");
+    const targetBranch=String(body.target_branch||"");
+    const payload=body.payload;
+    const allowedActions=new Set(["create_branch","write_files","open_pull_request","open_merge_request"]);
+    if(!repositoryId||repositoryId.length>128)return err("repository_id required");
+    if(!allowedActions.has(action))return err("Unsupported or disabled action",400);
+    if(!baseRef||!SAFE_REF.test(baseRef)||baseRef.includes(".."))return err("A safe base_ref is required");
+    if(!targetBranch||!SAFE_BRANCH.test(targetBranch)||targetBranch.includes(".."))return err("A safe target_branch is required");
+    if(!payload||typeof payload!=="object"||Array.isArray(payload))return err("payload must be a JSON object");
+    const payloadJson=stableJson({repository_id:repositoryId,action,base_ref:baseRef,target_branch:targetBranch,payload});
+    if(payloadJson.length>262144)return err("Approval payload exceeds 256 KiB",413);
+    const repo=await repository(env,repositoryId,workspaceId);if(!repo)return err("Repository not found",404);
+    if(targetBranch===repo.default_branch)return err("Writes to the default branch are prohibited",400);
+    if(action==="write_files"){
+      if(!Array.isArray(payload.files)||payload.files.length<1||payload.files.length>50)return err("write_files requires 1–50 files");
+      for(const file of payload.files){
+        if(!file||typeof file.path!=="string"||!file.path||file.path.startsWith("/")||file.path.split("/").includes("..")||typeof file.content!=="string"||file.content.length>524288)
+          return err("Each file requires a safe relative path and content up to 512 KiB");
+      }
+    }
+    if((action==="open_pull_request"||action==="open_merge_request")&&
+       (typeof payload.title!=="string"||!payload.title.trim()||payload.title.length>200))
+      return err("A PR/MR title of 1–200 characters is required");
+    const token=await decrypt(repo.access_token_ciphertext,repo.access_token_iv,env);
+    const baseCommit=repo.provider==="github"
+      ?await api("github",`/repos/${repo.full_name}/commits/${encodeURIComponent(baseRef)}`,token)
+      :await api("gitlab",`/projects/${encodeURIComponent(repo.full_name)}/repository/commits/${encodeURIComponent(baseRef)}`,token);
+    const baseSha=String(baseCommit.sha||baseCommit.id||"");
+    if(!/^[a-f0-9]{40,64}$/i.test(baseSha))return err("Provider did not return a valid base commit SHA",502);
+    const approvalId=crypto.randomUUID(),workflowId=crypto.randomUUID(),requestedAt=stamp();
+    const expiresAt=new Date(Date.now()+15*60*1000).toISOString();
+    const intent={repository_id:repositoryId,provider:repo.provider,repository_full_name:repo.full_name,action,base_ref:baseRef,base_sha:baseSha,target_branch:targetBranch,payload};
+    const intentJson=stableJson(intent),payloadSha=await sha256Hex(intentJson);
+    const actorId=userSession?userSession.user_id:"service:"+workspaceId;
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO workflow_approvals (id,workspace_id,repository_id,workflow_id,action,payload_sha256,status,requested_at,expires_at) VALUES (?,?,?,?,?,?,'pending',?,?)")
+        .bind(approvalId,workspaceId,repositoryId,workflowId,action,payloadSha,requestedAt,expiresAt),
+      env.DB.prepare("INSERT INTO approval_execution_intents (approval_id,workspace_id,workflow_id,repository_id,provider,repository_full_name,action,base_ref,base_sha,target_branch,payload_json,payload_sha256,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .bind(approvalId,workspaceId,workflowId,repositoryId,repo.provider,repo.full_name,action,baseRef,baseSha,targetBranch,intentJson,payloadSha,requestedAt),
+      env.DB.prepare("INSERT INTO approval_audit_events (id,workspace_id,approval_id,workflow_id,event_type,actor_type,actor_id,payload_sha256,details_json,occurred_at) VALUES (?,?,?,?,'requested',?,?,?,'{}',?)")
+        .bind(crypto.randomUUID(),workspaceId,approvalId,workflowId,userSession?"user":"service",actorId,payloadSha,requestedAt)
+    ]);
+    return json({approval:{id:approvalId,workflow_id:workflowId,repository_id:repositoryId,action,status:"pending",payload_sha256:payloadSha,base_ref:baseRef,base_sha:baseSha,target_branch:targetBranch,requested_at:requestedAt,expires_at:expiresAt}},201);
+  }
+  const decisionMatch=path.match(/^\/api\/v1\/approvals\/([^/]+)\/decision$/);
+  if(decisionMatch&&method==="POST"){
+    if(!userSession)return err("A human browser session is required to approve or reject",403);
+    let body;try{body=await req.json();}catch{return err("Valid JSON body required");}
+    const decision=String(body.decision||"");
+    if(!["approve","reject"].includes(decision))return err("decision must be approve or reject");
+    const note=String(body.note||"").trim();
+    if(note.length>500)return err("Decision note maximum is 500 characters");
+    const approval=await env.DB.prepare("SELECT a.*,i.payload_sha256 AS intent_sha FROM workflow_approvals a JOIN approval_execution_intents i ON i.approval_id=a.id WHERE a.id=? AND a.workspace_id=?")
+      .bind(decisionMatch[1],workspaceId).first();
+    if(!approval)return err("Approval not found",404);
+    if(approval.status!=="pending")return err("Approval is no longer pending",409);
+    const now=stamp();
+    if(approval.expires_at<=now){
+      await env.DB.prepare("UPDATE workflow_approvals SET status='expired' WHERE id=? AND workspace_id=? AND status='pending'").bind(approval.id,workspaceId).run();
+      await env.DB.prepare("INSERT INTO approval_audit_events (id,workspace_id,approval_id,workflow_id,event_type,actor_type,actor_id,payload_sha256,details_json,occurred_at) VALUES (?,?,?,?,'expired',?,?,?,'{}',?)")
+        .bind(crypto.randomUUID(),workspaceId,approval.id,approval.workflow_id,userSession?"user":"service",userSession?userSession.user_id:"service:"+workspaceId,approval.payload_sha256,now).run();
+      return err("Approval expired",409);
+    }
+    if(approval.payload_sha256!==approval.intent_sha)return err("Approval payload integrity check failed",409);
+    const next=decision==="approve"?"approved":"rejected";
+    const actorType=userSession?"user":"service",actorId=userSession?userSession.user_id:"service:"+workspaceId;
+    const result=await env.DB.prepare("UPDATE workflow_approvals SET status=?,decided_at=?,decision_note=? WHERE id=? AND workspace_id=? AND status='pending' AND expires_at>?")
+      .bind(next,now,note||null,approval.id,workspaceId,now).run();
+    if(!result.meta?.changes)return err("Approval was already decided or expired",409);
+    await env.DB.prepare("INSERT INTO approval_audit_events (id,workspace_id,approval_id,workflow_id,event_type,actor_type,actor_id,payload_sha256,details_json,occurred_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),workspaceId,approval.id,approval.workflow_id,next,actorType,actorId,approval.payload_sha256,JSON.stringify({note}),now).run();
+    return json({approval_id:approval.id,workflow_id:approval.workflow_id,status:next,decided_at:now});
+  }
+  const executeMatch=path.match(/^\/api\/v1\/workflows\/([^/]+)\/execute$/);
+  if(executeMatch&&method==="POST"){
+    const approval=await env.DB.prepare("SELECT a.*,i.provider,i.repository_full_name,i.base_ref,i.base_sha,i.target_branch,i.payload_json,i.payload_sha256 AS intent_sha,r.default_branch,c.scopes,c.access_token_ciphertext,c.access_token_iv,c.revoked_at FROM workflow_approvals a JOIN approval_execution_intents i ON i.approval_id=a.id JOIN connected_repositories r ON r.id=i.repository_id JOIN provider_connections c ON c.id=r.connection_id WHERE a.workflow_id=? AND a.workspace_id=? ORDER BY a.requested_at DESC LIMIT 1")
+      .bind(executeMatch[1],workspaceId).first();
+    if(!approval)return err("Approved workflow not found",404);
+    const priorRun=await env.DB.prepare("SELECT id,state,operation_url,result_json FROM approval_execution_runs WHERE approval_id=? AND workspace_id=?")
+      .bind(approval.id,workspaceId).first();
+    if(priorRun?.state==="succeeded")return json({executed:true,idempotent:true,approval_id:approval.id,workflow_id:approval.workflow_id,operation_url:priorRun.operation_url,result:JSON.parse(priorRun.result_json||"{}")});
+    if(approval.status!=="approved")return err("Workflow must have an approved decision before execution",409);
+    if(approval.expires_at<=stamp())return err("Approval expired; create a new approval",409);
+    if(approval.payload_sha256!==approval.intent_sha||await sha256Hex(approval.payload_json)!==approval.payload_sha256)
+      return err("Immutable approval payload integrity check failed",409);
+    if(approval.revoked_at)return err("Repository connection has been revoked",409);
+    if(approval.target_branch===approval.default_branch)return err("Default branch writes are prohibited",409);
+    if(approval.provider==="gitlab"&&!String(approval.scopes||"").split(/[ ,]+/).includes("api"))
+      return err("GitLab write actions require a connection authorized with the api OAuth scope; reconnect after configuring that scope",403);
+    const token=await decrypt(approval.access_token_ciphertext,approval.access_token_iv,env);
+    const baseCommit=approval.provider==="github"
+      ?await api("github",`/repos/${approval.repository_full_name}/commits/${encodeURIComponent(approval.base_ref)}`,token)
+      :await api("gitlab",`/projects/${encodeURIComponent(approval.repository_full_name)}/repository/commits/${encodeURIComponent(approval.base_ref)}`,token);
+    const currentSha=String(baseCommit.sha||baseCommit.id||"");
+    if(currentSha!==approval.base_sha)return err("Base commit changed after approval; request approval again",409);
+    if(priorRun)return err("Execution has already been claimed; inspect the execution ledger before retrying",409);
+    const intent=JSON.parse(approval.payload_json);
+    const action=approval.action;
+    const payload=intent.payload||{};
+    const runId=crypto.randomUUID(),startedAt=stamp();
+    try{
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO approval_execution_runs (id,approval_id,workspace_id,workflow_id,provider,state,result_json,started_at) VALUES (?,?,?,?,?,'running','{}',?)")
+          .bind(runId,approval.id,workspaceId,approval.workflow_id,approval.provider,startedAt),
+        env.DB.prepare("INSERT INTO approval_audit_events (id,workspace_id,approval_id,workflow_id,event_type,actor_type,actor_id,payload_sha256,details_json,occurred_at) VALUES (?,?,?,?,'execution_started',?,?,?,'{}',?)")
+          .bind(crypto.randomUUID(),workspaceId,approval.id,approval.workflow_id,userSession?"user":"service",userSession?userSession.user_id:"service:"+workspaceId,approval.payload_sha256,startedAt)
+      ]);
+    }catch{
+      return err("Execution was concurrently claimed or could not be recorded; no provider write was attempted",409);
+    }
+    let providerResult=null,operationUrl=null;
+    try{
+      const project=encodeURIComponent(approval.repository_full_name);
+      if(action==="create_branch"){
+        if(approval.provider==="github"){
+          providerResult=await api("github",`/repos/${approval.repository_full_name}/git/refs`,token,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({ref:"refs/heads/"+approval.target_branch,sha:approval.base_sha})});
+          operationUrl=providerResult?.url||null;
+        }else{
+          const form=new URLSearchParams({branch:approval.target_branch,ref:approval.base_sha});
+          providerResult=await api("gitlab",`/projects/${project}/repository/branches`,token,{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
+          operationUrl=providerResult?.web_url||null;
+        }
+      }else if(action==="write_files"){
+        if(!Array.isArray(payload.files)||!payload.files.length||payload.files.length>50)throw Error("Invalid approved file list");
+        const seen=new Set();
+        for(const file of payload.files){
+          if(!file||typeof file.path!=="string"||!file.path||file.path.startsWith("/")||file.path.split("/").includes("..")||file.path.split("/").includes(".git")||typeof file.content!=="string"||seen.has(file.path))throw Error("Invalid approved file path or duplicate path");
+          seen.add(file.path);
+        }
+        if(approval.provider==="github"){
+          const branchRef=await api("github",`/repos/${approval.repository_full_name}/git/ref/heads/${approval.target_branch.split("/").map(encodeURIComponent).join("/")}`,token);
+          const parentSha=String(branchRef.object?.sha||"");
+          if(!/^[a-f0-9]{40}$/i.test(parentSha))throw Error("Target branch does not exist or has an invalid SHA");
+          const parent=await api("github",`/repos/${approval.repository_full_name}/commits/${parentSha}`,token);
+          const treeItems=[];
+          for(const file of payload.files){
+            const blob=await api("github",`/repos/${approval.repository_full_name}/git/blobs`,token,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({content:file.content,encoding:"utf-8"})});
+            treeItems.push({path:file.path,mode:"100644",type:"blob",sha:blob.sha});
+          }
+          const tree=await api("github",`/repos/${approval.repository_full_name}/git/trees`,token,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({base_tree:parent.commit?.tree?.sha,tree:treeItems})});
+          const commit=await api("github",`/repos/${approval.repository_full_name}/git/commits`,token,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:String(payload.message||"AutoBot approved changes").slice(0,200),tree:tree.sha,parents:[parentSha]})});
+          providerResult=await api("github",`/repos/${approval.repository_full_name}/git/refs/heads/${approval.target_branch.split("/").map(encodeURIComponent).join("/")}`,token,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({sha:commit.sha,force:false})});
+          operationUrl=providerResult?.url||null;
+        }else{
+          const actions=payload.files.map(file=>({action:"create",file_path:file.path,content:file.content}));
+          providerResult=await api("gitlab",`/projects/${project}/repository/commits`,token,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({branch:approval.target_branch,commit_message:String(payload.message||"AutoBot approved changes").slice(0,200),actions})});
+          operationUrl=providerResult?.web_url||null;
+        }
+      }else if(action==="open_pull_request"){
+        if(approval.provider!=="github")throw Error("Pull requests are supported only for GitHub repositories");
+        providerResult=await api("github",`/repos/${approval.repository_full_name}/pulls`,token,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({title:payload.title,body:String(payload.body||""),head:approval.target_branch,base:approval.base_ref,draft:true})});
+        operationUrl=providerResult?.html_url||null;
+      }else if(action==="open_merge_request"){
+        if(approval.provider!=="gitlab")throw Error("Merge requests are supported only for GitLab repositories");
+        const form=new URLSearchParams({source_branch:approval.target_branch,target_branch:approval.base_ref,title:payload.title,description:String(payload.body||""),draft:"true"});
+        providerResult=await api("gitlab",`/projects/${project}/merge_requests`,token,{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
+        operationUrl=providerResult?.web_url||null;
+      }else{
+        throw Error("This approved action is not executable");
+      }
+      const finishedAt=stamp();
+      const safeResult={provider:approval.provider,action,operation_id:providerResult?.id||providerResult?.sha||null};
+      await env.DB.batch([
+        env.DB.prepare("UPDATE approval_execution_runs SET state='succeeded',operation_url=?,result_json=?,finished_at=? WHERE id=? AND state='running'")
+          .bind(operationUrl,JSON.stringify(safeResult),finishedAt,runId),
+        env.DB.prepare("UPDATE workflow_approvals SET status='executed',executed_at=? WHERE id=? AND workspace_id=? AND status='approved'")
+          .bind(finishedAt,approval.id,workspaceId),
+        env.DB.prepare("INSERT INTO approval_audit_events (id,workspace_id,approval_id,workflow_id,event_type,actor_type,actor_id,payload_sha256,details_json,occurred_at) VALUES (?,?,?,?,'execution_succeeded',?,?,?, ?,?)")
+          .bind(crypto.randomUUID(),workspaceId,approval.id,approval.workflow_id,userSession?"user":"service",userSession?userSession.user_id:"service:"+workspaceId,approval.payload_sha256,JSON.stringify(safeResult),finishedAt)
+      ]);
+      return json({executed:true,approval_id:approval.id,workflow_id:approval.workflow_id,action,operation_url:operationUrl,result:safeResult});
+    }catch(error){
+      const finishedAt=stamp();
+      const code=String(error?.message||"provider_write_failed").slice(0,120);
+      await env.DB.batch([
+        env.DB.prepare("UPDATE approval_execution_runs SET state='failed',error_code=?,finished_at=? WHERE id=? AND state='running'")
+          .bind(code,finishedAt,runId),
+        env.DB.prepare("INSERT INTO approval_audit_events (id,workspace_id,approval_id,workflow_id,event_type,actor_type,actor_id,payload_sha256,details_json,occurred_at) VALUES (?,?,?,?,'execution_failed',?,?,?, ?,?)")
+          .bind(crypto.randomUUID(),workspaceId,approval.id,approval.workflow_id,userSession?"user":"service",userSession?userSession.user_id:"service:"+workspaceId,approval.payload_sha256,JSON.stringify({error:code}),finishedAt)
+      ]);
+      return err("Provider execution failed; the approval is locked against automatic replay. Review the provider and execution ledger before requesting a new approval",502);
+    }
   }
   if(path==="/api/v1/ai/plan"&&method==="POST"){
     const session=await getSession(req,env);

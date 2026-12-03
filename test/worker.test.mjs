@@ -15,7 +15,7 @@ test("browser session endpoint fails closed without a session cookie",async()=>{
  assert.equal((await r.json()).authenticated,false);
 });
 test("GitHub browser OAuth start requires provider credentials and encryption key",async()=>{
- const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Fpreview.autobot-staging-preview.pages.dev"),env);
+ const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Ffeat-autobot-login-register.autobot-staging-preview.pages.dev"),env);
  assert.equal(r.status,302);
  assert.match(r.headers.get("location"),/github_not_configured/);
 });
@@ -188,4 +188,65 @@ test("CORS allows only the configured Dashboard and first-party Ask origins",asy
 test("admin API rejects unlisted Pages Preview origins even with the service token",async()=>{
  const r=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/status",{headers:{authorization:"Bearer test-token",origin:"https://random-branch.autobot-staging-preview.pages.dev"}}),env);
  assert.equal(r.status,401);
+});
+
+
+test("approval routes reject unauthenticated requests",async()=>{
+ const cases=[
+  ["/api/v1/approvals",{repository_id:"repo",action:"create_branch",base_ref:"main",target_branch:"feature/test",payload:{}}],
+  ["/api/v1/approvals/approval-1/decision",{decision:"approve"}],
+  ["/api/v1/workflows/workflow-1/execute",{}]
+ ];
+ for(const [path,body] of cases){
+  const r=await worker.fetch(new Request("https://worker.test"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}),env);
+  assert.equal(r.status,401);
+ }
+});
+test("approval creation rejects the disabled merge action before database access",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals",{method:"POST",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({repository_id:"repo",action:"merge",base_ref:"main",target_branch:"main",payload:{}})}),env);
+ assert.equal(r.status,400);
+});
+test("approval browser mutations require CSRF",async()=>{
+ const db={prepare(){return {bind(){return {first:async()=>({id:"s1",user_id:"u1",csrf_token:"valid",expires_at:"2099-01-01T00:00:00.000Z"})}}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals",{method:"POST",headers:{cookie:"autobot_session=browser-token","content-type":"application/json"},body:JSON.stringify({repository_id:"repo",action:"create_branch",base_ref:"main",target_branch:"feature/test",payload:{}})}),configured);
+ assert.equal(r.status,403);
+});
+
+
+test("service bearer tokens cannot make human approval decisions",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals/approval-1/decision",{method:"POST",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({decision:"approve"})}),env);
+ assert.equal(r.status,403);
+});
+
+
+test("approval inbox requires authentication",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals"),env);
+ assert.equal(r.status,401);
+});
+
+test("approval inbox is scoped to the authenticated service workspace",async()=>{
+ const observed=[];
+ const db={prepare(sql){return {bind(...args){return {all:async()=>{observed.push({sql,args});return {results:[]};}};}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals",{headers:{authorization:"Bearer test-token"}}),configured);
+ assert.equal(r.status,200);
+ assert.deepEqual(await r.json(),{approvals:[]});
+ assert.equal(observed.length,1);
+ assert.deepEqual(observed[0].args,["test-workspace"]);
+ assert.match(observed[0].sql,/approval_execution_intents/);
+});
+
+test("GitLab provider OAuth requests the API scope required by approved writes",async()=>{
+ const db={prepare(){return {bind(){return {run:async()=>({meta:{changes:1}})}}}}};
+ const encryptionKey=btoa("12345678901234567890123456789012");
+ const configured={...env,DB:db,GITLAB_AUTH_CLIENT_ID:"gitlab-preview-client",TOKEN_ENCRYPTION_KEY:encryptionKey,WORKER_ORIGIN:"https://worker-preview.example.invalid"};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/oauth/gitlab/start",{
+  method:"POST",headers:{authorization:"Bearer test-token"}
+ }),configured);
+ assert.equal(r.status,200);
+ const body=await r.json();
+ const authorization=new URL(body.authorization_url);
+ assert.equal(authorization.searchParams.get("scope"),"api");
+ assert.equal(authorization.searchParams.get("code_challenge_method"),"S256");
 });

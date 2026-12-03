@@ -10,18 +10,133 @@
 :root{color-scheme:dark;--bg:#050607;--panel:#0b0e11;--panel-raised:#10151a;--line:#303943;--line-strong:#52606d;--fg:#f5f7fa;--muted:#a5b0bc;--accent:#c8ff55;--accent-soft:rgba(200,255,85,.12);--danger:#ff7777;--danger-soft:rgba(255,119,119,.10);--warn:#f2ca75;--focus:#e1ff9a;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace}
 *{box-sizing:border-box}html,body{margin:0;min-width:320px;min-height:100%;background:var(--bg);color:var(--fg)}body{min-height:100vh;background:radial-gradient(ellipse at 78% -12%,rgba(200,255,85,.075),transparent 34%),radial-gradient(ellipse at 0% 42%,rgba(70,110,140,.09),transparent 38%),var(--bg)}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:3px}button,input,select,textarea{font:inherit;border-radius:0}button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid var(--line-strong);background:linear-gradient(180deg,#1a2229,#11171c);color:var(--fg);font-weight:700;font-size:11px;letter-spacing:.025em;cursor:pointer;transition:background .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease}button:hover{border-color:var(--accent);background:linear-gradient(180deg,#222d34,#151d23)}button:active{transform:translateY(1px)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}button:disabled{opacity:.42;cursor:not-allowed;transform:none}.primary{background:linear-gradient(180deg,#ddff91,#c8ff55);border-color:#d8ff83;color:#101507;font-weight:900;box-shadow:0 0 0 1px rgba(200,255,85,.12),0 5px 18px rgba(200,255,85,.10)}.primary:hover{background:linear-gradient(180deg,#e8ffb4,#d5ff78);border-color:#e8ffb4;color:#101507}.danger{color:#ffaaaa;border-color:#8e4545;background:linear-gradient(180deg,#291719,#1a1113)}.danger:hover{border-color:var(--danger);background:var(--danger-soft)}input,select,textarea{width:100%;min-height:44px;padding:11px 12px;background:#070a0d;color:var(--fg);border:1px solid var(--line-strong);outline:none}input::placeholder,textarea::placeholder{color:#74808c}input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}textarea{min-height:130px;resize:vertical}.shell{max-width:1440px;margin:auto;padding:0 22px env(safe-area-inset-bottom)}header{height:68px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:16px;position:relative}header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--line-strong),transparent)}.brand{font-weight:900;letter-spacing:.12em}.brand-mark{display:inline-block;width:9px;height:9px;background:var(--accent);margin-right:10px}.meta,.muted,.hint{color:var(--muted);font-size:11px}.meta{white-space:nowrap}.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;padding:22px 0 44px}.sidebar,.panel{border:1px solid var(--line);background:linear-gradient(145deg,rgba(18,24,29,.97),rgba(9,12,15,.98));min-width:0;box-shadow:0 12px 32px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.025)}.sidebar{padding:17px;height:max-content;position:relative;overflow:hidden}.sidebar:before,.panel:before{content:"";display:block;height:2px;margin:-17px -17px 16px;background:linear-gradient(90deg,var(--accent),rgba(200,255,85,.08) 42%,transparent 78%);opacity:.7}.main{min-width:0;display:grid;gap:18px}.panel{padding:18px;position:relative;overflow:hidden}.section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 15px;font-size:11px;letter-spacing:.13em;text-transform:uppercase;color:#e8edf2}.section-title>span{flex-shrink:0}.eyebrow{font-size:10px;color:var(--accent);letter-spacing:.16em}.intro{padding:18px 0 8px}.intro h1{font-size:clamp(26px,4vw,42px);letter-spacing:-.06em;line-height:1.05;margin:8px 0}.intro p{color:var(--muted);max-width:740px}.stack{display:grid;gap:9px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row>*{flex:1}.field{display:grid;gap:6px}.field label{font-size:10px;color:var(--muted);letter-spacing:.08em}.provider,.repo,.approval{border-top:1px solid var(--line);padding:12px 0}.provider:first-of-type,.repo:first-of-type{border-top:0}.provider strong,.repo strong{display:block;font-size:12px;overflow-wrap:anywhere}.provider small,.repo small{display:block;color:var(--muted);font-size:10px;margin:3px 0 8px}.repo-list{margin-top:12px}.repo button{min-height:42px;padding:8px 10px;font-size:10px}.pill{display:inline-block;border:1px solid var(--line-strong);padding:4px 8px;font-size:9px;color:#c2ccd5;background:#11171c;text-transform:uppercase;letter-spacing:.04em}.pill.pending{color:var(--warn)}.pill.approved{color:var(--accent)}.pill.rejected,.pill.failed{color:var(--danger)}.approval-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.approval{background:linear-gradient(110deg,rgba(255,255,255,.018),transparent 62%);padding:14px 12px;margin:0 -12px;border-left:2px solid transparent}.approval:has(.pill.pending){border-left-color:var(--warn)}.approval:has(.pill.approved){border-left-color:var(--accent)}.approval:has(.pill.rejected),.approval:has(.pill.failed){border-left-color:var(--danger)}.approval h3{font-size:12px;margin:0 0 5px;overflow-wrap:anywhere}.approval p{font-size:10px;color:var(--muted);margin:4px 0}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.actions button{font-size:10px;min-height:40px;padding:9px 12px}.empty{border:1px dashed var(--line);padding:22px;text-align:center;color:var(--muted);font-size:11px}.notice{padding:12px;border:1px solid rgba(242,202,117,.22);border-left:3px solid var(--warn);background:linear-gradient(100deg,rgba(242,202,117,.09),rgba(17,20,22,.75));color:#e6d4a9;font-size:10px;margin-top:14px}.status{font-size:10px;color:var(--accent)}#message{font-size:11px;color:var(--muted);min-height:18px;margin:0 0 12px;overflow-wrap:anywhere}.code{font-size:10px;color:#bdbdbd;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;border:1px solid var(--line);padding:10px;margin-top:10px}.hidden{display:none!important}footer{border-top:1px solid var(--line);padding:14px 0;color:var(--muted);font-size:9px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media(max-width:800px){.shell{padding-left:12px;padding-right:12px}.layout{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:12px}.sidebar{order:0;padding:14px}.sidebar:before,.panel:before{margin:-14px -14px 14px}.main{order:1;gap:12px}.panel{padding:14px}header{height:58px}.meta{font-size:9px;white-space:normal;text-align:right;max-width:52%}.intro{padding:16px 2px 4px}.intro h1{font-size:clamp(27px,8vw,38px);line-height:1.08}.intro p{font-size:12px;line-height:1.65}.row.stack-mobile{display:grid;grid-template-columns:1fr;gap:8px}.row.stack-mobile>*{width:100%}.row:not(.stack-mobile){align-items:stretch}.row:not(.stack-mobile)>.field{min-width:0;flex-basis:100%}.actions{display:grid;grid-template-columns:1fr;gap:8px}.actions button{width:100%;min-height:46px}.section-title{align-items:flex-start;font-size:10px;letter-spacing:.09em}.section-title .pill{max-width:54%;white-space:normal;text-align:center}.sidebar .section-title{margin-bottom:12px}.provider,.repo{padding:13px 0}.repo button,.provider button{min-height:42px}.approval-head{gap:8px}.approval h3{font-size:11px;line-height:1.5}.approval p{overflow-wrap:anywhere;line-height:1.55}.approval .actions{grid-template-columns:repeat(2,minmax(0,1fr))}.approval .actions button{font-size:9px;padding:8px 5px;min-height:44px}.field label{font-size:10px}.hint,.notice{line-height:1.65}.empty{padding:18px 12px}footer{font-size:9px;line-height:1.6}}@media(max-width:380px){.shell{padding-left:9px;padding-right:9px}.brand{font-size:12px}.meta{font-size:8px}.panel,.sidebar{padding:12px}.sidebar:before,.panel:before{margin:-12px -12px 12px}.approval .actions{grid-template-columns:1fr}.section-title{font-size:9px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
+
+/* Dashboard navigation and monochrome workspace */
+.workspace-bar{display:flex;align-items:center;gap:10px;min-width:0}
+.icon-button{width:42px;min-width:42px;padding:0;font-size:18px}
+.account-switch{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:7px 11px;background:#0b0d0f;border:1px solid var(--line);color:var(--fg);font-size:11px}
+.account-switch .chevrons{color:var(--muted);font-size:10px}
+.brand-grid{display:grid;grid-template-columns:repeat(3,4px);gap:3px;margin-left:auto;padding:5px}
+.brand-grid i{width:4px;height:4px;background:#dce3e8;display:block}
+.nav-overlay{position:fixed;inset:0;z-index:1200;background:rgba(0,0,0,.78);opacity:0;pointer-events:none;transition:opacity .18s ease}
+.nav-overlay.open{opacity:1;pointer-events:auto}
+.nav-drawer{position:absolute;inset:0 auto 0 0;width:min(340px,88vw);padding:20px;background:#080a0c;border-right:1px solid var(--line-strong);transform:translateX(-102%);transition:transform .2s ease;display:flex;flex-direction:column;gap:20px}
+.nav-overlay.open .nav-drawer{transform:translateX(0)}
+.nav-drawer-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.nav-links{display:grid;gap:5px}
+.nav-links button{justify-content:flex-start;text-align:left;background:transparent;border-color:transparent;color:#c5cdd4;min-height:46px}
+.nav-links button:hover,.nav-links button[aria-current="page"]{background:#14191e;border-color:var(--line);color:var(--fg)}
+.nav-foot{margin-top:auto;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:10px;line-height:1.7}
+.dashboard{display:grid;gap:14px;margin:14px 0 20px}
+.dashboard-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.search-wrap{position:relative;min-width:0}
+.search-wrap .search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.search-wrap input{padding-left:38px}
+.dashboard-tabs{display:flex;gap:5px;border-bottom:1px solid var(--line);overflow:auto}
+.dashboard-tabs button{background:transparent;border:0;border-bottom:2px solid transparent;color:var(--muted);min-height:42px;padding:9px 14px;white-space:nowrap}
+.dashboard-tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--fg)}
+.dashboard-view{display:grid;gap:10px}
+.activity-list,.project-list{display:grid;gap:0}
+.activity-item,.project-item{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 2px;border-bottom:1px solid var(--line)}
+.activity-item:last-child,.project-item:last-child{border-bottom:0}
+.activity-copy,.project-copy{min-width:0;display:grid;gap:4px}
+.activity-copy strong,.project-copy strong{font-size:11px;overflow-wrap:anywhere}
+.activity-copy small,.project-copy small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.activity-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.project-mark{width:34px;height:34px;display:grid;place-items:center;background:#14191e;border:1px solid var(--line-strong);color:#e3e8ed;flex:0 0 auto;font-size:12px}
+.project-item{justify-content:flex-start}
+.project-item .project-actions{margin-left:auto;display:flex;align-items:center;gap:7px;flex:0 0 auto}
+.project-item .project-actions button{min-height:36px;padding:7px 10px}
+.stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat-cell{border:1px solid var(--line);background:#0b0e11;padding:14px;display:grid;gap:5px}
+.stat-cell strong{font-size:20px;letter-spacing:-.04em}
+.stat-cell small{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.auth-fallback{position:sticky;top:0;z-index:1000;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px 14px;background:#171719;border-bottom:1px solid #623d42;color:#e8e8e8;font:11px/1.5 ui-monospace,monospace;text-align:center}
+.auth-fallback .auth-copy{color:#d4bfc1}
+.auth-fallback .auth-signin{background:#e6e6e6;color:#111;border-color:#e6e6e6;min-height:36px;padding:7px 12px}
+.auth-fallback .auth-retry{background:#202124;color:#f5f5f5;border-color:#555;min-height:36px;padding:7px 12px}
+.auth-fallback .auth-signin:hover{background:#fff}
+.auth-fallback .auth-retry:hover{border-color:#aaa;background:#2b2d30}
+@media(max-width:800px){
+ .dashboard{margin:10px 0 14px;gap:11px}
+ .dashboard-tools{grid-template-columns:minmax(0,1fr) 44px 44px}
+ .dashboard-tools .tool-button{width:44px;min-width:44px;padding:0}
+ .activity-item,.project-item{align-items:flex-start;padding:13px 0}
+ .activity-item>.pill{flex:0 0 auto}
+ .project-item .project-actions{gap:5px}
+ .project-item .project-actions button{width:38px;min-width:38px;padding:0}
+ .stat-grid{grid-template-columns:1fr}
+ .nav-drawer{padding:16px}
+ .auth-fallback{gap:8px;padding:11px 10px}
+}
+@media(prefers-reduced-motion:reduce){.nav-overlay,.nav-drawer{transition:none!important}}
+
 </style>
 <script>
-(()=>{const showAccessFallback=()=>{document.documentElement.style.visibility='visible';let notice=document.getElementById('auth-fallback');if(!notice){notice=document.createElement('div');notice.id='auth-fallback';notice.setAttribute('role','alert');notice.style.cssText='position:sticky;top:0;z-index:1000;padding:12px 16px;background:#211b0b;border-bottom:1px solid #e7c879;color:#f5f5f5;font:12px/1.5 ui-monospace,monospace;text-align:center';notice.innerHTML='Unable to verify your session. <a href="./login/" style="color:#d7ff5f;text-decoration:underline">Open sign-in</a> · <button type="button" id="auth-retry" style="margin-left:8px;padding:4px 8px;background:#111;color:#f5f5f5;border:1px solid #555">RETRY</button>';document.body.prepend(notice);document.getElementById('auth-retry').addEventListener('click',()=>location.reload())}};const controller=new AbortController();const fallbackTimer=setTimeout(showAccessFallback,6000);fetch('/api/v1/auth/session',{credentials:'include',cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('unauthenticated');return r.json()}).then(session=>{clearTimeout(fallbackTimer);if(!session.authenticated){location.replace('./login/');return}window.__AUTOBOT_SESSION__=session;document.documentElement.style.visibility='visible'}).catch(()=>{clearTimeout(fallbackTimer);showAccessFallback()})})();
+(()=>{const showAccessFallback=()=>{document.documentElement.style.visibility='visible';let notice=document.getElementById('auth-fallback');if(!notice){notice=document.createElement('div');notice.id='auth-fallback';notice.setAttribute('role','alert');notice.style.cssText='position:sticky;top:0;z-index:1000;padding:12px 16px;background:#211b0b;border-bottom:1px solid #e7c879;color:#f5f5f5;font:12px/1.5 ui-monospace,monospace;text-align:center';notice.className='auth-fallback';notice.innerHTML='<span class="auth-copy">Unable to verify your session.</span><a class="auth-signin" href="./login/">Open sign-in</a><button type="button" class="auth-retry" id="auth-retry">Retry</button>';document.body.prepend(notice);document.getElementById('auth-retry').addEventListener('click',()=>location.reload())}};const controller=new AbortController();const fallbackTimer=setTimeout(showAccessFallback,6000);fetch('/api/v1/auth/session',{credentials:'include',cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('unauthenticated');return r.json()}).then(session=>{clearTimeout(fallbackTimer);if(!session.authenticated){location.replace('./login/');return}window.__AUTOBOT_SESSION__=session;document.documentElement.style.visibility='visible'}).catch(()=>{clearTimeout(fallbackTimer);showAccessFallback()})})();
 </script>
 </head>
 <body>
 <div class="shell">
-<header><div class="brand"><i class="brand-mark"></i>AUTOBOT</div><div class="meta">WORKSPACE / PREVIEW CONTROL PLANE</div></header>
+<header>
+<div class="workspace-bar">
+<button class="icon-button" id="menu-open" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
+<button class="account-switch" type="button" aria-label="Workspace context">huynhthuongg <span class="chevrons">⌃⌄</span></button>
+</div>
+<div class="workspace-bar"><div class="brand-grid" aria-label="AutoBot"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="meta">PREVIEW / DRAFT</span></div>
+</header>
+<div class="nav-overlay" id="nav-overlay" aria-hidden="true">
+<nav class="nav-drawer" aria-label="Main navigation">
+<div class="nav-drawer-head"><strong class="brand"><i class="brand-mark"></i>AUTOBOT</strong><button class="icon-button" id="menu-close" type="button" aria-label="Close navigation">×</button></div>
+<div class="nav-links">
+<button type="button" data-nav-target="dashboard">⌂ &nbsp; Overview</button>
+<button type="button" data-nav-target="projects-view">▦ &nbsp; Projects</button>
+<button type="button" data-nav-target="connections-panel">⌘ &nbsp; Connections</button>
+<button type="button" data-nav-target="approval-panel">✓ &nbsp; Approval inbox</button>
+<button type="button" data-nav-target="new-approval-panel">＋ &nbsp; New approval</button>
+<button type="button" data-nav-target="repository-panel">▤ &nbsp; Repository browser</button>
+</div>
+<div class="nav-foot">INTERNAL PREVIEW<br>Unpublished workspace · no production traffic</div>
+</nav>
+</div>
 <div class="intro"><div class="eyebrow">DEVELOPER AUTOMATION / HUMAN CONTROL</div><h1>Plan. Review. Execute with control.</h1><p>Connect a repository, create a hash-bound change proposal, review the exact approval context, and execute only allowlisted provider operations. Merge and arbitrary shell execution are disabled.</p></div>
 <p id="message" role="status" aria-live="polite">Loading workspace…</p>
+<section class="dashboard" id="dashboard" aria-label="Workspace overview">
+<div class="dashboard-tools">
+<div class="search-wrap"><span class="search-icon">⌕</span><input id="project-search" type="search" placeholder="Tìm kiếm Dự án" aria-label="Tìm kiếm Dự án"></div>
+<button class="tool-button" id="project-filter" type="button" aria-label="Filter projects" title="Filter projects">☷</button>
+<button class="tool-button primary" id="new-project" type="button" aria-label="Create approval" title="Create new">＋</button>
+</div>
+<div class="dashboard-tabs" role="tablist" aria-label="Workspace views">
+<button type="button" role="tab" id="tab-recent" aria-selected="true" data-view="recent">Gần đây</button>
+<button type="button" role="tab" id="tab-usage" aria-selected="false" data-view="usage">Cách sử dụng</button>
+<button type="button" role="tab" id="tab-notifications" aria-selected="false" data-view="notifications">Thông báo</button>
+</div>
+<div class="dashboard-view" id="recent-view" role="tabpanel" aria-labelledby="tab-recent">
+<div class="panel">
+<h2 class="section-title">Hoạt động gần đây <span class="pill">PREVIEW LOG</span></h2>
+<div class="activity-list" id="activity-feed">
+<div class="activity-item"><div class="activity-copy"><strong>Workspace preview initialized</strong><small>Internal dashboard · session-gated</small><div class="activity-meta"><span class="pill">PREVIEW</span><span class="muted">Local demo state</span></div></div></div>
+<div class="activity-item"><div class="activity-copy"><strong>Approval Gate ready for review</strong><small>Human approval required before provider writes</small><div class="activity-meta"><span class="pill pending">PENDING</span><span class="muted">PR #15</span></div></div></div>
+<div class="activity-item"><div class="activity-copy"><strong>Production publishing is disabled</strong><small>All changes remain in the Preview environment</small><div class="activity-meta"><span class="pill">UNPUBLISHED</span></div></div></div>
+</div>
+</div>
+<div class="panel" id="projects-view">
+<h2 class="section-title">Dự án <span class="pill" id="project-count">0 LOADED</span></h2>
+<div class="project-list" id="project-list"><div class="empty">Kết nối GitHub hoặc GitLab để tải danh sách repository. Dữ liệu hiển thị là Preview, không phải deployment Production.</div></div>
+</div>
+</div>
+<div class="dashboard-view hidden" id="usage-view" role="tabpanel" aria-labelledby="tab-usage">
+<div class="panel"><h2 class="section-title">Cách sử dụng <span class="pill">DEMO / NO LIVE USERS</span></h2>
+<div class="stat-grid"><div class="stat-cell"><strong>0</strong><small>Người dùng thực</small></div><div class="stat-cell"><strong>0</strong><small>Lượt xem thực</small></div><div class="stat-cell"><strong>—</strong><small>Tiêu thụ tài nguyên</small></div></div>
+<p class="hint">Chưa có dữ liệu analytics từ người dùng cuối. Các chỉ số trên chỉ biểu thị trạng thái khởi tạo, không phải số liệu vận hành.</p></div>
+</div>
+<div class="dashboard-view hidden" id="notifications-view" role="tabpanel" aria-labelledby="tab-notifications">
+<div class="panel"><h2 class="section-title">Thông báo <span class="pill">SYSTEM</span></h2><div class="activity-list"><div class="activity-item"><div class="activity-copy"><strong>Preview environment only</strong><small>Build and repository operations require review. No production release is enabled.</small></div><span class="pill">INFO</span></div></div></div>
+</div>
+</section>
 <div class="layout">
-<aside class="sidebar">
+<aside class="sidebar" id="connections-panel">
 <h2 class="section-title">01 / Connections <span class="status" id="connection-count">—</span></h2>
 <div class="row stack-mobile"><button id="connect-github">CONNECT GITHUB</button><button id="connect-gitlab">CONNECT GITLAB</button></div>
 <div id="connections" class="stack" style="margin-top:12px"><div class="empty">No connections loaded.</div></div>
@@ -154,6 +269,35 @@ $('#approvals').addEventListener('click',async e=>{
   if(x){if(!confirm('Execute this exact approved provider operation?'))return;const r=await api('/api/v1/workflows/'+encodeURIComponent(x.dataset.execute)+'/execute',{method:'POST',body:'{}'});say(r.idempotent?'Execution already completed.':'Provider operation completed.');await refresh();}
  }catch(err){say(err.message);await refresh()}
 });
+
+const overlay=$('#nav-overlay'),menuOpen=$('#menu-open'),menuClose=$('#menu-close');
+function closeNav(){overlay.classList.remove('open');overlay.setAttribute('aria-hidden','true');menuOpen.setAttribute('aria-expanded','false');document.body.style.overflow=''}
+menuOpen.addEventListener('click',()=>{overlay.classList.add('open');overlay.setAttribute('aria-hidden','false');menuOpen.setAttribute('aria-expanded','true');document.body.style.overflow='hidden'});
+menuClose.addEventListener('click',closeNav);
+overlay.addEventListener('click',e=>{if(e.target===overlay)closeNav()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNav()});
+overlay.querySelectorAll('[data-nav-target]').forEach(b=>b.addEventListener('click',()=>{const target=document.getElementById(b.dataset.navTarget);closeNav();target?.scrollIntoView({behavior:'smooth',block:'start'})}));
+document.querySelectorAll('[data-view]').forEach(tab=>tab.addEventListener('click',()=>{
+ const view=tab.dataset.view;
+ document.querySelectorAll('[data-view]').forEach(t=>t.setAttribute('aria-selected',String(t===tab)));
+ ['recent','usage','notifications'].forEach(name=>$('#'+name+'-view').classList.toggle('hidden',name!==view));
+}));
+$('#new-project').addEventListener('click',()=>$('#new-approval-panel').scrollIntoView({behavior:'smooth',block:'start'}));
+$('#project-filter').addEventListener('click',()=>{
+ const query=$('#project-search');query.focus();query.placeholder='Filter repositories by name…';
+});
+$('#project-search').addEventListener('input',()=>{
+ const q=$('#project-search').value.trim().toLowerCase();
+ document.querySelectorAll('#project-list [data-project-name]').forEach(item=>item.classList.toggle('hidden',!item.dataset.projectName.includes(q)));
+});
+const renderProjectCards=()=>{
+ $('#project-count').textContent=state.repositories.length+' LOADED';
+ $('#project-list').innerHTML=state.repositories.length?state.repositories.map(r=>'<article class="project-item" data-project-name="'+esc(r.full_name.toLowerCase())+'"><div class="project-mark">'+esc((r.name||r.full_name).slice(0,1).toUpperCase())+'</div><div class="project-copy"><strong>'+esc(r.full_name)+'</strong><small>'+esc(r.provider)+' · '+esc(r.default_branch)+' · '+esc(r.visibility)+' · Preview source</small></div><div class="project-actions"><button type="button" data-project-open="'+esc(r.id)+'" aria-label="Open repository">OPEN</button></div></article>').join(''):'<div class="empty">Chưa tải repository nào. Kết nối GitHub/GitLab để xem các dự án Preview.</div>';
+};
+$('#project-list').addEventListener('click',e=>{const b=e.target.closest('[data-project-open]');if(b){browseRepository(b.dataset.projectOpen);$('#repository-panel').scrollIntoView({behavior:'smooth',block:'start'})}});
+const originalRenderRepositories=renderRepositories;
+renderRepositories=function(){originalRenderRepositories();renderProjectCards()};
+
 refresh();
 </script>
 </body>

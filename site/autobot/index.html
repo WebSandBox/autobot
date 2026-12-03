@@ -88,7 +88,110 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 
 </style>
 <script>
-(()=>{const setWorkspaceIdentity=session=>{const user=session?.user||null;const identity=user?(String(user.displayName||'').trim()||String(user.email||'').trim()):'Guest Workspace';const name=document.getElementById('workspace-name-label');const current=document.getElementById('workspace-current-label');if(name)name.textContent=identity;if(current)current.textContent=identity};const reveal=(session=null)=>{window.__AUTOBOT_SESSION__=session;window.__AUTOBOT_GUEST__=!session;setWorkspaceIdentity(session);document.documentElement.style.visibility='visible';if(!session){const bar=document.querySelector('header .workspace-bar');if(bar&&!document.getElementById('dashboard-signin')){const link=document.createElement('a');link.id='dashboard-signin';link.href='./login/';link.textContent='SIGN IN';link.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 11px;border:1px solid #52606d;color:#f5f7fa;font:10px ui-monospace,monospace;white-space:nowrap';bar.append(link)}}};fetch('/api/v1/auth/session',{credentials:'include',cache:'no-store'}).then(async response=>{if(response.status===401||response.status===403){reveal();return}if(!response.ok){reveal();return}const session=await response.json();reveal(session.authenticated&&session.user?session:null)}).catch(()=>reveal())})();
+(()=>{
+  const SESSION_TIMEOUT_MS=6000;
+  const RETRY_DELAYS=[1500,3000];
+  let retryCount=0;
+  let retryTimer=null;
+
+  const setWorkspaceIdentity=session=>{
+    const user=session?.user||null;
+    const identity=user?(String(user.displayName||'').trim()||String(user.email||'').trim()):'Guest Workspace';
+    const name=document.getElementById('workspace-name-label');
+    const current=document.getElementById('workspace-current-label');
+    if(name)name.textContent=identity;
+    if(current)current.textContent=identity;
+  };
+
+  const actionBar=()=>document.querySelector('header .workspace-bar[aria-label="Workspace actions"]');
+
+  const ensureSignIn=()=>{
+    const bar=actionBar();
+    if(!bar||document.getElementById('dashboard-signin'))return;
+    const link=document.createElement('a');
+    link.id='dashboard-signin';
+    link.href='./login/';
+    link.textContent='SIGN IN';
+    link.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 11px;border:1px solid #52606d;color:#f5f7fa;font:10px ui-monospace,monospace;white-space:nowrap';
+    bar.append(link);
+  };
+
+  const ensureRetry=()=>{
+    const bar=actionBar();
+    if(!bar||document.getElementById('dashboard-session-retry'))return;
+    const button=document.createElement('button');
+    button.id='dashboard-session-retry';
+    button.type='button';
+    button.textContent='RETRY SESSION';
+    button.style.cssText='min-height:38px;padding:0 11px;font:10px ui-monospace,monospace';
+    button.addEventListener('click',()=>checkSession());
+    bar.append(button);
+  };
+
+  const removeRetry=()=>document.getElementById('dashboard-session-retry')?.remove();
+
+  const reveal=(session=null)=>{
+    window.__AUTOBOT_SESSION__=session;
+    window.__AUTOBOT_GUEST__=!session;
+    setWorkspaceIdentity(session);
+    document.documentElement.style.visibility='visible';
+    if(!session)ensureSignIn();
+    else removeRetry();
+  };
+
+  const transientFailure=()=>{
+    reveal(null);
+    ensureRetry();
+    if(retryCount<RETRY_DELAYS.length){
+      const delay=RETRY_DELAYS[retryCount++];
+      clearTimeout(retryTimer);
+      retryTimer=setTimeout(()=>checkSession(),delay);
+    }
+  };
+
+  async function checkSession(){
+    clearTimeout(retryTimer);
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),SESSION_TIMEOUT_MS);
+    try{
+      const response=await fetch('/api/v1/auth/session',{
+        credentials:'include',
+        cache:'no-store',
+        signal:controller.signal
+      });
+      if(response.status===401||response.status===403){
+        retryCount=0;
+        removeRetry();
+        reveal();
+        return;
+      }
+      if(!response.ok){
+        transientFailure();
+        return;
+      }
+      const session=await response.json();
+      if(session.authenticated&&session.user){
+        retryCount=0;
+        reveal(session);
+      }else{
+        retryCount=0;
+        removeRetry();
+        reveal();
+      }
+    }catch(error){
+      transientFailure();
+    }finally{
+      clearTimeout(timeout);
+    }
+  }
+
+  const start=()=>{
+    setWorkspaceIdentity(null);
+    checkSession();
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
+  else start();
+})();
 </script>
 </head>
 <body>

@@ -73,6 +73,15 @@ function validateStep(step, index) {
     return { error: { code: "AUTOBOT_CODE_1002", message: "depends_on must be an array of valid step ids", path: path + ".depends_on" } };
   }
   const input = step.input;
+  const inputKeys = {
+    "repository.inspect": ["repository_id"],
+    "repository.list_tree": ["repository_id", "ref", "path"],
+    "repository.read_file": ["repository_id", "ref", "path"],
+    "plan.summarize": ["text"]
+  }[step.tool];
+  for (const key of Object.keys(input)) {
+    if (!inputKeys.includes(key)) return { error: { code: "AUTOBOT_CODE_1002", message: "Unknown tool input property: " + key, path: path + ".input." + key } };
+  }
   if (step.tool === "repository.inspect" && (typeof input.repository_id !== "string" || !input.repository_id || input.repository_id.length > 128)) {
     return { error: { code: "AUTOBOT_CODE_1002", message: "repository.inspect requires repository_id", path: path + ".input.repository_id" } };
   }
@@ -103,7 +112,7 @@ function validateIntent(intent) {
   if (typeof intent.repository_id !== "string" || !intent.repository_id || intent.repository_id.length > 128) return { error: { code: "AUTOBOT_CODE_1002", message: "intent.repository_id is required", path: "$.intent.repository_id" } };
   if (!ALLOWED_ACTIONS.has(intent.action)) return { error: { code: "AUTOBOT_CODE_1003", message: "Intent action is not supported", path: "$.intent.action" } };
   if (typeof intent.summary !== "string" || !intent.summary.trim() || intent.summary.length > 1000) return { error: { code: "AUTOBOT_CODE_1002", message: "intent.summary is required (maximum 1,000 characters)", path: "$.intent.summary" } };
-  if (intent.target_branch !== undefined && (typeof intent.target_branch !== "string" || !SAFE_BRANCH.test(intent.target_branch))) return { error: { code: "AUTOBOT_CODE_1002", message: "A safe non-default target_branch is required", path: "$.intent.target_branch" } };
+  if (typeof intent.target_branch !== "string" || !SAFE_BRANCH.test(intent.target_branch)) return { error: { code: "AUTOBOT_CODE_1002", message: "A safe non-default target_branch is required", path: "$.intent.target_branch" } };
   if (intent.title !== undefined && (typeof intent.title !== "string" || !intent.title.trim() || intent.title.length > 200)) return { error: { code: "AUTOBOT_CODE_1002", message: "title must be 1–200 characters", path: "$.intent.title" } };
   if (intent.action === "write_files") {
     if (!Array.isArray(intent.files) || intent.files.length < 1 || intent.files.length > 20) return { error: { code: "AUTOBOT_CODE_1002", message: "write_files intent requires 1–20 files", path: "$.intent.files" } };

@@ -78,7 +78,7 @@ jobs:
           const sessionBody = await session.json();
           assert.equal(sessionBody.authenticated, true);
           assert.equal(typeof sessionBody.csrfToken, 'string');
-          assert.equal(sessionBody.csrfToken, csrf, 'Configured CSRF secret must match the session token');
+          assert.equal(sessionBody.csrfToken === csrf, true, 'Configured CSRF secret must match the session token');
 
           const source = JSON.stringify({
             version: 1,

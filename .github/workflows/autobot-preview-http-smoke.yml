@@ -1,0 +1,135 @@
+name: AutoBot Preview Auth and Callscript HTTP Smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autobot-preview-http-smoke
+  cancel-in-progress: false
+
+jobs:
+  preview-http-smoke:
+    name: Preview HTTP safety checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      API_ORIGIN: https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev
+      PREVIEW_SESSION_COOKIE: ${{ secrets.AUTOBOT_PREVIEW_SESSION_COOKIE }}
+      PREVIEW_CSRF_TOKEN: ${{ secrets.AUTOBOT_PREVIEW_CSRF_TOKEN }}
+
+    steps:
+      - name: Verify required Preview credentials are configured
+        shell: bash
+        run: |
+          if [[ -z "$PREVIEW_SESSION_COOKIE" || -z "$PREVIEW_CSRF_TOKEN" ]]; then
+            echo "::error::Configure AUTOBOT_PREVIEW_SESSION_COOKIE and AUTOBOT_PREVIEW_CSRF_TOKEN in GitHub Actions Secrets."
+            exit 1
+          fi
+
+      - name: Run read-only HTTP smoke tests
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+
+          const base = process.env.API_ORIGIN;
+          const cookie = process.env.PREVIEW_SESSION_COOKIE;
+          const csrf = process.env.PREVIEW_CSRF_TOKEN;
+          const timeout = AbortSignal.timeout(15000);
+
+          async function request(path, init = {}) {
+            return fetch(new URL(path, base), {
+              redirect: 'manual',
+              ...init,
+              signal: timeout
+            });
+          }
+
+          async function expectStatus(label, response, expected) {
+            assert.equal(
+              response.status,
+              expected,
+              `${label}: expected HTTP ${expected}, received ${response.status}`
+            );
+            console.log(`PASS ${label}: HTTP ${response.status}`);
+          }
+
+          // Public health check.
+          const health = await request('/api/health');
+          await expectStatus('GET /api/health', health, 200);
+          const healthBody = await health.json();
+          assert.equal(healthBody.ok, true);
+          assert.equal(healthBody.service, 'autobot-cloud-api-preview');
+
+          // Anonymous callers must not obtain a session or protected data.
+          const anonymousSession = await request('/api/v1/auth/session');
+          await expectStatus('GET anonymous auth session', anonymousSession, 401);
+          assert.equal((await anonymousSession.json()).authenticated, false);
+
+          const anonymousConnections = await request('/api/v1/connections');
+          await expectStatus('GET protected connections without session', anonymousConnections, 401);
+
+          // A pre-provisioned Preview session is read only; no account is created here.
+          const session = await request('/api/v1/auth/session', {
+            headers: { cookie }
+          });
+          await expectStatus('GET authenticated Preview session', session, 200);
+          const sessionBody = await session.json();
+          assert.equal(sessionBody.authenticated, true);
+          assert.equal(typeof sessionBody.csrfToken, 'string');
+          assert.equal(sessionBody.csrfToken, csrf, 'Configured CSRF secret must match the session token');
+
+          const source = JSON.stringify({
+            version: 1,
+            steps: [{
+              id: 'inspect',
+              tool: 'repository.inspect',
+              input: { repository_id: 'preview-smoke-placeholder' }
+            }],
+            intent: {
+              repository_id: 'preview-smoke-placeholder',
+              action: 'open_pull_request',
+              summary: 'Preview smoke proposal only; do not execute',
+              target_branch: 'feat/preview-smoke',
+              title: 'Preview-only plan smoke test'
+            }
+          });
+          const body = JSON.stringify({ source });
+
+          // A bad CSRF token must be rejected before plan processing.
+          const csrfRejected = await request('/api/v1/code/plan', {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              cookie,
+              'x-csrf-token': 'deliberately-invalid-preview-csrf'
+            },
+            body
+          });
+          await expectStatus('POST plan with invalid CSRF token', csrfRejected, 403);
+
+          // Valid CSRF permits validation only. It must never invoke tools or bypass approval.
+          const planResponse = await request('/api/v1/code/plan', {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              cookie,
+              'x-csrf-token': csrf
+            },
+            body
+          });
+          await expectStatus('POST authenticated plan-only request', planResponse, 200);
+          const result = await planResponse.json();
+          assert.equal(result.status, 'plan_only');
+          assert.equal(result.plan.execution.mode, 'disabled');
+          assert.equal(result.plan.execution.executable, false);
+          assert.equal(result.plan.execution.tools_invoked, 0);
+          assert.equal(result.plan.approval_gate.required, true);
+          assert.equal(result.plan.approval_gate.status, 'not_requested');
+
+          console.log('PASS: Preview auth, CSRF, and plan-only checks completed.');
+          console.log('PASS: no account registration, D1 writes, provider calls, or tool execution were requested.');
+          NODE

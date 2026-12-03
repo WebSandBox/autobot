@@ -31,3 +31,11 @@ Before a UI change is ready for review:
 3. Verify the SDK assets resolve locally and custom elements upgrade without console errors.
 4. Test keyboard operation, Escape/outside dismissal, focus return, touch behavior, narrow iPhone widths, and reduced motion.
 5. Deploy Preview only. Do not merge or publish Production without explicit approval.
+
+## Current adoption
+
+- The workspace header now uses UI SDK Menu.
+- The hamburger navigation uses UI SDK Drawer.
+- The Recent / Usage / Notifications views use UI SDK Tabs.
+- Session recovery actions use UI SDK Button wrappers.
+- First rollout is tracked in PR #15; runtime files are locally vendored under `site/autobot/vendor/ui-sdk/`.

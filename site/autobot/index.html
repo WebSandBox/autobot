@@ -28,7 +28,7 @@
 .nav-links button:hover,.nav-links button[aria-current="page"]{background:#14191e;border-color:var(--line);color:var(--fg)}
 .nav-foot{margin-top:auto;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:10px;line-height:1.7}
 .dashboard{display:grid;gap:14px;margin:14px 0 20px}
-.dashboard-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.dashboard-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;position:relative}#project-filter-menu{position:absolute;right:50px;top:calc(100% + 6px);z-index:20;width:min(220px,70vw);box-shadow:0 12px 28px rgba(0,0,0,.55)}
 .search-wrap{position:relative;min-width:0}
 .search-wrap .search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
 .search-wrap input{padding-left:38px}
@@ -104,7 +104,7 @@
 <section class="dashboard" id="dashboard" aria-label="Workspace overview">
 <div class="dashboard-tools">
 <div class="search-wrap"><span class="search-icon">⌕</span><input id="project-search" type="search" placeholder="Tìm kiếm Dự án" aria-label="Tìm kiếm Dự án"></div>
-<button class="tool-button" id="project-filter" type="button" aria-label="Filter projects" title="Filter projects">☷</button>
+<button class="tool-button" id="project-filter" type="button" aria-label="Filter projects" aria-expanded="false" title="Filter projects">☷</button><select id="project-filter-menu" class="hidden" aria-label="Filter by provider"><option value="all">All providers</option><option value="github">GitHub</option><option value="gitlab">GitLab</option></select>
 <button class="tool-button primary" id="new-project" type="button" aria-label="Create approval" title="Create new">＋</button>
 </div>
 <div class="dashboard-tabs" role="tablist" aria-label="Workspace views">
@@ -283,16 +283,15 @@ document.querySelectorAll('[data-view]').forEach(tab=>tab.addEventListener('clic
  ['recent','usage','notifications'].forEach(name=>$('#'+name+'-view').classList.toggle('hidden',name!==view));
 }));
 $('#new-project').addEventListener('click',()=>$('#new-approval-panel').scrollIntoView({behavior:'smooth',block:'start'}));
-$('#project-filter').addEventListener('click',()=>{
- const query=$('#project-search');query.focus();query.placeholder='Filter repositories by name…';
-});
+$('#project-filter').addEventListener('click',()=>{const menu=$('#project-filter-menu');menu.classList.toggle('hidden');$('#project-filter').setAttribute('aria-expanded',String(!menu.classList.contains('hidden')));if(!menu.classList.contains('hidden'))menu.focus()});
+$('#project-filter-menu').addEventListener('change',()=>$('#project-search').dispatchEvent(new Event('input')));
 $('#project-search').addEventListener('input',()=>{
  const q=$('#project-search').value.trim().toLowerCase();
- document.querySelectorAll('#project-list [data-project-name]').forEach(item=>item.classList.toggle('hidden',!item.dataset.projectName.includes(q)));
+ const provider=$('#project-filter-menu').value;document.querySelectorAll('#project-list [data-project-name]').forEach(item=>item.classList.toggle('hidden',!item.dataset.projectName.includes(q)||(provider!=='all'&&item.dataset.projectProvider!==provider)));
 });
 const renderProjectCards=()=>{
  $('#project-count').textContent=state.repositories.length+' LOADED';
- $('#project-list').innerHTML=state.repositories.length?state.repositories.map(r=>'<article class="project-item" data-project-name="'+esc(r.full_name.toLowerCase())+'"><div class="project-mark">'+esc((r.name||r.full_name).slice(0,1).toUpperCase())+'</div><div class="project-copy"><strong>'+esc(r.full_name)+'</strong><small>'+esc(r.provider)+' · '+esc(r.default_branch)+' · '+esc(r.visibility)+' · Preview source</small></div><div class="project-actions"><button type="button" data-project-open="'+esc(r.id)+'" aria-label="Open repository">OPEN</button></div></article>').join(''):'<div class="empty">Chưa tải repository nào. Kết nối GitHub/GitLab để xem các dự án Preview.</div>';
+ $('#project-list').innerHTML=state.repositories.length?state.repositories.map(r=>'<article class="project-item" data-project-name="'+esc(r.full_name.toLowerCase())+'" data-project-provider="'+esc(String(r.provider||'').toLowerCase())+'"><div class="project-mark">'+esc((r.name||r.full_name).slice(0,1).toUpperCase())+'</div><div class="project-copy"><strong>'+esc(r.full_name)+'</strong><small>'+esc(r.provider)+' · '+esc(r.default_branch)+' · '+esc(r.visibility)+' · Preview source</small></div><div class="project-actions"><button type="button" data-project-open="'+esc(r.id)+'" aria-label="Open repository">OPEN</button></div></article>').join(''):'<div class="empty">Chưa tải repository nào. Kết nối GitHub/GitLab để xem các dự án Preview.</div>';
 };
 $('#project-list').addEventListener('click',e=>{const b=e.target.closest('[data-project-open]');if(b){browseRepository(b.dataset.projectOpen);$('#repository-panel').scrollIntoView({behavior:'smooth',block:'start'})}});
 const originalRenderRepositories=renderRepositories;

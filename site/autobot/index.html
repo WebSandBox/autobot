@@ -50,8 +50,6 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 .icon-button{width:42px;min-width:42px;padding:0;font-size:18px}
 .account-switch{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:7px 11px;background:#0b0d0f;border:1px solid var(--line);color:var(--fg);font-size:11px}
 .account-switch .chevrons{color:var(--muted);font-size:10px}
-.brand-grid{display:grid;grid-template-columns:repeat(3,4px);gap:3px;margin-left:auto;padding:5px}
-.brand-grid i{width:4px;height:4px;background:#dce3e8;display:block}
 .dashboard{display:grid;gap:14px;margin:14px 0 20px}
 .dashboard-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;position:relative}#project-filter-menu{position:absolute;right:50px;top:calc(100% + 6px);z-index:20;width:min(220px,70vw);box-shadow:0 12px 28px rgba(0,0,0,.55)}
 .search-wrap{position:relative;min-width:0}
@@ -125,7 +123,7 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 </ui-menu-content>
 </ui-menu>
 </div>
-<div class="workspace-bar"><div class="brand-grid" aria-label="AutoBot"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="meta">PREVIEW / DRAFT</span></div>
+<div class="workspace-bar" aria-label="Workspace actions"></div>
 </header>
 <div class="intro"><div class="eyebrow">DEVELOPER AUTOMATION / HUMAN CONTROL</div><h1>Plan. Review. Execute with control.</h1><p>Connect a repository, create a hash-bound change proposal, review the exact approval context, and execute only allowlisted provider operations. Merge and arbitrary shell execution are disabled.</p></div>
 <p id="message" role="status" aria-live="polite">Loading workspace…</p>

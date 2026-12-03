@@ -509,6 +509,9 @@ async function route(req,env) {
     const approval=await env.DB.prepare("SELECT a.*,i.provider,i.repository_full_name,i.base_ref,i.base_sha,i.target_branch,i.payload_json,i.payload_sha256 AS intent_sha,r.default_branch,c.access_token_ciphertext,c.access_token_iv,c.revoked_at FROM workflow_approvals a JOIN approval_execution_intents i ON i.approval_id=a.id JOIN connected_repositories r ON r.id=i.repository_id JOIN provider_connections c ON c.id=r.connection_id WHERE a.workflow_id=? AND a.workspace_id=? ORDER BY a.requested_at DESC LIMIT 1")
       .bind(executeMatch[1],workspaceId).first();
     if(!approval)return err("Approved workflow not found",404);
+    const priorRun=await env.DB.prepare("SELECT id,state,operation_url,result_json FROM approval_execution_runs WHERE approval_id=? AND workspace_id=?")
+      .bind(approval.id,workspaceId).first();
+    if(priorRun?.state==="succeeded")return json({executed:true,idempotent:true,approval_id:approval.id,workflow_id:approval.workflow_id,operation_url:priorRun.operation_url,result:JSON.parse(priorRun.result_json||"{}")});
     if(approval.status!=="approved")return err("Workflow must have an approved decision before execution",409);
     if(approval.expires_at<=stamp())return err("Approval expired; create a new approval",409);
     if(approval.payload_sha256!==approval.intent_sha||await sha256Hex(approval.payload_json)!==approval.payload_sha256)
@@ -521,12 +524,7 @@ async function route(req,env) {
       :await api("gitlab",`/projects/${encodeURIComponent(approval.repository_full_name)}/repository/commits/${encodeURIComponent(approval.base_ref)}`,token);
     const currentSha=String(baseCommit.sha||baseCommit.id||"");
     if(currentSha!==approval.base_sha)return err("Base commit changed after approval; request approval again",409);
-    const priorRun=await env.DB.prepare("SELECT id,state,operation_url,result_json FROM approval_execution_runs WHERE approval_id=? AND workspace_id=?")
-      .bind(approval.id,workspaceId).first();
-    if(priorRun){
-      if(priorRun.state==="succeeded")return json({executed:true,idempotent:true,approval_id:approval.id,workflow_id:approval.workflow_id,operation_url:priorRun.operation_url,result:JSON.parse(priorRun.result_json||"{}")});
-      return err("Execution has already been claimed; inspect the execution ledger before retrying",409);
-    }
+    if(priorRun)return err("Execution has already been claimed; inspect the execution ledger before retrying",409);
     const intent=JSON.parse(approval.payload_json);
     const action=approval.action;
     const payload=intent.payload||{};
@@ -575,12 +573,8 @@ async function route(req,env) {
           providerResult=await api("github",`/repos/${approval.repository_full_name}/git/refs/heads/${approval.target_branch.split("/").map(encodeURIComponent).join("/")}`,token,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({sha:commit.sha,force:false})});
           operationUrl=providerResult?.url||null;
         }else{
-          const form=new URLSearchParams();
-          form.set("branch",approval.target_branch);
-          form.set("commit_message",String(payload.message||"AutoBot approved changes").slice(0,200));
-          form.set("start_branch",approval.target_branch);
-          for(const file of payload.files)form.append("actions[]",JSON.stringify({action:"create",file_path:file.path,content:file.content}));
-          providerResult=await api("gitlab",`/projects/${project}/repository/commits`,token,{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
+          const actions=payload.files.map(file=>({action:"create",file_path:file.path,content:file.content}));
+          providerResult=await api("gitlab",`/projects/${project}/repository/commits`,token,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({branch:approval.target_branch,commit_message:String(payload.message||"AutoBot approved changes").slice(0,200),actions})});
           operationUrl=providerResult?.web_url||null;
         }
       }else if(action==="open_pull_request"){

@@ -2,7 +2,7 @@ name: AutoBot Worker Tests
 
 on:
   pull_request:
-    branches: [main, feat/autobot-premium-dashboard]
+    branches: [main, feat/autobot-premium-dashboard, feat/approval-gate-d1-0007]
     paths:
       - "worker/**"
       - "test/**"
@@ -14,7 +14,7 @@ on:
       - "docs/architecture/**"
       - ".github/workflows/autobot-worker-tests.yml"
   push:
-    branches: [feat/autobot-oauth-ai-runtime, feat/autobot-login-register-oauth, feat/autobot-cloud-api]
+    branches: [feat/autobot-oauth-ai-runtime, feat/autobot-login-register-oauth, feat/autobot-cloud-api, feat/callscript-diagnostics-0001]
     paths:
       - "worker/**"
       - "test/**"

@@ -518,6 +518,8 @@ async function route(req,env) {
       return err("Immutable approval payload integrity check failed",409);
     if(approval.revoked_at)return err("Repository connection has been revoked",409);
     if(approval.target_branch===approval.default_branch)return err("Default branch writes are prohibited",409);
+    if(approval.provider==="gitlab"&&!String(approval.scopes||"").split(/[ ,]+/).includes("api"))
+      return err("GitLab write actions require a connection authorized with the api OAuth scope; reconnect after configuring that scope",403);
     const token=await decrypt(approval.access_token_ciphertext,approval.access_token_iv,env);
     const baseCommit=approval.provider==="github"
       ?await api("github",`/repos/${approval.repository_full_name}/commits/${encodeURIComponent(approval.base_ref)}`,token)

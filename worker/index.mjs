@@ -1,9 +1,12 @@
+import { diagnosticFields } from "./lib/diagnostics.mjs";
+import { compileCallscriptPlan } from "./lib/callscript-plan.mjs";
+
 const P = {
   github: { authorize: "https://github.com/login/oauth/authorize", token: "https://github.com/login/oauth/access_token", api: "https://api.github.com", scopes: "read:user user:email repo" },
   gitlab: { authorize: "https://gitlab.com/oauth/authorize", token: "https://gitlab.com/oauth/token", api: "https://gitlab.com/api/v4", scopes: "api" }
 };
 const json = (x, status=200) => new Response(JSON.stringify(x), {status, headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
-const err = (message,status=400) => json({error:message},status);
+const err = (message,status=400,code) => json({error:message,...diagnosticFields(message,status,code)},status);
 const enc = x => new TextEncoder().encode(x);
 const dec = x => new TextDecoder().decode(x);
 const b64 = x => btoa(String.fromCharCode(...new Uint8Array(x))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
@@ -379,6 +382,17 @@ async function route(req,env) {
   if(!apiAuthorized&&!userSession)return err("Unauthorized",401);
   const workspaceId=userSession?`user:${userSession.user_id}`:ws(env);
   if(userSession&&!["GET","HEAD","OPTIONS"].includes(method)&&req.headers.get("x-csrf-token")!==userSession.csrf_token)return err("CSRF validation failed",403);
+  // Callscript-inspired Code Mode: validate an inert plan only; never execute tools here.
+  if(path==="/api/v1/code/plan"&&method==="POST"){
+    let body;
+    try{body=await req.json();}catch{return err("Valid JSON body required",400,"INVALID_JSON");}
+    const compiled=compileCallscriptPlan(body?.source);
+    if(!compiled.ok){
+      return json({error:compiled.error.message,diagnostic:{code:compiled.error.code,title:"Code Mode plan rejected",status:400,retryable:false,path:compiled.error.path}},400);
+    }
+    const planSha256=await sha256Hex(stableJson(compiled.plan));
+    return json({status:"plan_only",plan_sha256:planSha256,plan:compiled.plan,limits:compiled.limits});
+  }
   const start=path.match(/^\/api\/v1\/oauth\/(github|gitlab)\/start$/);
   if(start&&method==="POST")return startOAuth(start[1],env,workspaceId);
   if(path==="/api/v1/connections"&&method==="GET"){
@@ -648,5 +662,5 @@ export default { async fetch(req,env) {
   if(allowed){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-methods","GET,POST,DELETE,OPTIONS");headers.set("access-control-allow-headers","authorization,content-type,x-csrf-token");headers.set("access-control-allow-credentials","true");headers.set("vary","Origin");}
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
   try{const r=await route(req,env);r.headers.forEach((v,k)=>headers.set(k,v));return new Response(r.body,{status:r.status,headers});}
-  catch(_){return json({error:"Internal service error"},500);}
+  catch(_){return json({error:"Internal service error",...diagnosticFields("Internal service error",500,"INTERNAL_ERROR")},500);}
 }};

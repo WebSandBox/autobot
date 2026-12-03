@@ -212,3 +212,9 @@ test("approval browser mutations require CSRF",async()=>{
  const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals",{method:"POST",headers:{cookie:"autobot_session=browser-token","content-type":"application/json"},body:JSON.stringify({repository_id:"repo",action:"create_branch",base_ref:"main",target_branch:"feature/test",payload:{}})}),configured);
  assert.equal(r.status,403);
 });
+
+
+test("service bearer tokens cannot make human approval decisions",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals/approval-1/decision",{method:"POST",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({decision:"approve"})}),env);
+ assert.equal(r.status,403);
+});

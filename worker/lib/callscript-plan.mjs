@@ -53,9 +53,15 @@ function validateJsonValue(value, path = "$", depth = 0) {
   return { ok: true };
 }
 
+function safeRef(value) {
+  return typeof value === "string" && SAFE_REF.test(value) &&
+    !value.includes("..") && !value.includes("//") && !value.includes("@{") &&
+    !value.endsWith("/") && !value.endsWith(".") && !value.endsWith(".lock");
+}
+
 function safePath(value) {
   return typeof value === "string" && value.length > 0 && value.length <= 240 &&
-    !value.startsWith("/") && !value.includes("\\") &&
+    !value.startsWith("/") && !value.includes("\\") && !/[\\u0000-\\u001f\\u007f]/.test(value) &&
     value.split("/").every(part => part && part !== "." && part !== "..");
 }
 

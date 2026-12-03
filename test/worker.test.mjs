@@ -189,3 +189,26 @@ test("admin API rejects unlisted Pages Preview origins even with the service tok
  const r=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/status",{headers:{authorization:"Bearer test-token",origin:"https://random-branch.autobot-staging-preview.pages.dev"}}),env);
  assert.equal(r.status,401);
 });
+
+
+test("approval routes reject unauthenticated requests",async()=>{
+ const cases=[
+  ["/api/v1/approvals",{repository_id:"repo",action:"create_branch",base_ref:"main",target_branch:"feature/test",payload:{}}],
+  ["/api/v1/approvals/approval-1/decision",{decision:"approve"}],
+  ["/api/v1/workflows/workflow-1/execute",{}]
+ ];
+ for(const [path,body] of cases){
+  const r=await worker.fetch(new Request("https://worker.test"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}),env);
+  assert.equal(r.status,401);
+ }
+});
+test("approval creation rejects the disabled merge action before database access",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals",{method:"POST",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({repository_id:"repo",action:"merge",base_ref:"main",target_branch:"main",payload:{}})}),env);
+ assert.equal(r.status,400);
+});
+test("approval browser mutations require CSRF",async()=>{
+ const db={prepare(){return {bind(){return {first:async()=>({id:"s1",user_id:"u1",csrf_token:"valid",expires_at:"2099-01-01T00:00:00.000Z"})}}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals",{method:"POST",headers:{cookie:"autobot_session=browser-token","content-type":"application/json"},body:JSON.stringify({repository_id:"repo",action:"create_branch",base_ref:"main",target_branch:"feature/test",payload:{}})}),configured);
+ assert.equal(r.status,403);
+});

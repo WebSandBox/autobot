@@ -121,6 +121,37 @@ test("generic API errors preserve legacy error strings and add stable diagnostic
   assert.equal(body.diagnostic.code, "AUTOBOT_AUTH_1001");
 });
 
+
+test("Callscript plan compiler rejects undeclared tool input properties", () => {
+  const result = compileCallscriptPlan(JSON.stringify({
+    version: 1,
+    steps: [{ id: "inspect", tool: "repository.inspect", input: { repository_id: "repo", command: "cat /etc/passwd" } }]
+  }));
+  assert.equal(result.ok, false);
+  assert.match(result.error.message, /Unknown tool input property/);
+});
+
+test("Callscript plan compiler rejects unsafe Git refs", () => {
+  const result = compileCallscriptPlan(JSON.stringify({
+    version: 1,
+    steps: [{ id: "tree", tool: "repository.list_tree", input: { repository_id: "repo", ref: "main..secret" } }]
+  }));
+  assert.equal(result.ok, false);
+});
+
+test("Callscript plan compiler rejects duplicate proposed file paths", () => {
+  const result = compileCallscriptPlan(JSON.stringify({
+    version: 1,
+    steps: [{ id: "inspect", tool: "repository.inspect", input: { repository_id: "repo" } }],
+    intent: {
+      repository_id: "repo", action: "write_files", summary: "Duplicate path test", target_branch: "feat/test",
+      files: [{ path: "README.md", content: "one" }, { path: "README.md", content: "two" }]
+    }
+  }));
+  assert.equal(result.ok, false);
+  assert.match(result.error.message, /paths must be unique/);
+});
+
 test("diagnostic classifier maps common API failure classes", () => {
   assert.equal(diagnosticFor("CSRF validation failed", 403).code, "AUTOBOT_AUTH_1002");
   assert.equal(diagnosticFor("Approval expired", 409).code, "AUTOBOT_STATE_1001");

@@ -4,7 +4,7 @@
 
 `Dashboard → Connect repository → Ask AI chat workflows → Approval gate → branch → PR/MR`
 
-The Worker currently exposes browser identity authentication, provider-connection OAuth start/callback routes, connection and repository read APIs, and a plan-only AI endpoint. Repository writes, branch creation, pull-request creation, approval execution, and automated merge are not implemented. The AI endpoint returns HTTP 503 until a Workers AI binding is configured.
+The Worker exposes browser identity authentication, provider-connection OAuth, repository read APIs, plan-only AI, and the Approval Gate. After a human approves an immutable intent, deterministic provider adapters can create a feature branch, commit approved files to an existing non-default branch, or open a draft PR/MR. There is no shell-command runner and no automated merge. The AI endpoint returns HTTP 503 until a Workers AI binding is configured.
 
 ## OAuth and token vault
 
@@ -36,7 +36,7 @@ Use short-lived GitHub App installation tokens where possible. Refresh/rotation 
 
 ### D1 migration
 
-`migrations/0002_repository_oauth_vault.sql` through `0006_admin_sessions.sql` were recorded as applied on the isolated Preview D1 database `autobot-cloud-api-preview`. Migration `0007_approval_gate_immutable_intents.sql` is now applied there as well. It adds `approval_execution_intents` (the canonical action payload, repository/base/branch context and SHA-256 binding) and `approval_audit_events` (append-only lifecycle events). Triggers reject intent mutation/deletion, audit mutation/deletion, and inserts whose workspace/workflow/repository/action/hash do not match the parent approval. The existing `workflow_approvals` table and rows are preserved. The Preview migration ledger records migration `0007` with source blob SHA `a919c169ddaed31b71f3e9ed57e9ff49bf386919`. The legacy `websandbox-autobot-staging` D1 database is a separate resource with an older schema; do not apply these migrations there as part of Preview work. Migration `0004` contains `ALTER TABLE` statements and is not safe to replay manually without checking the migration ledger.
+`migrations/0002_repository_oauth_vault.sql` through `0008_approval_execution_runs.sql` are recorded as applied on the isolated Preview D1 database `autobot-cloud-api-preview`. Migration `0007` adds immutable `approval_execution_intents` and append-only `approval_audit_events`. Migration `0008` adds `approval_execution_runs`, a unique one-run-per-approval ledger with immutable identity, constrained state transitions and no-delete protection. Migration `0008` source blob SHA: `19d31774325462b7096d38ed80bc0f2402b9085a`. The existing `workflow_approvals` table and rows are preserved. The legacy `websandbox-autobot-staging` D1 database is a separate resource with an older schema; do not apply these migrations there. Migration `0004` contains `ALTER TABLE` statements and is not safe to replay manually without checking the migration ledger.
 
 ## Tenant isolation and request security
 
@@ -61,18 +61,18 @@ Provider adapters expose a common interface:
 - `openPullRequest(connection, repositoryId, head, base, title, body, draft)`
 - `openMergeRequest(connection, repositoryId, sourceBranch, targetBranch, title, description, draft)`
 
-Read operations are available after OAuth connection. Write operations require a pending approval bound to an immutable SHA-256 hash of the exact action payload, repository, branch and base commit. If any payload field changes, approval is invalidated and must be requested again.
+Read operations are available after OAuth connection. Write operations require a human-approved intent bound to the canonical payload SHA-256, repository, branch and provider-verified base commit. The execution adapter rechecks the base SHA immediately before acting. GitHub uses the Git Data API for branch creation and atomic file commits; GitLab uses repository branch/commit APIs and requires an `api` OAuth scope. PR/MR creation is draft-only. Any failure is recorded and the approval is locked against automatic replay; reconcile provider state before creating a new approval.
 
 ## Approval gate and branch policy
 
 - Never write to the default branch.
 - Create a unique feature branch from the verified base commit.
-- Require explicit approval for branch creation, file writes and PR/MR creation.
+- Require explicit human approval for branch creation, file writes and PR/MR creation; service bearer tokens cannot make the decision.
 - PR/MR opens as draft by default.
 - No automatic merge. Merge is a separate disabled action requiring a new explicit approval.
 - Re-read the base and head SHAs immediately before write operations; reject stale approvals.
 - Keep an append-only audit trail for request, approval, execution, provider response and failure.
-- Do not execute arbitrary shell commands from chat prompts. Use allowlisted build/test adapters in isolated runners.
+- Do not execute arbitrary shell commands from chat prompts. The current write adapters are deterministic provider API calls only; isolated build/test runners are not implemented.
 
 ## Ask AI chat workflows
 
@@ -105,4 +105,4 @@ Model provider secrets stay server-side. The browser sends prompts and workflow 
 - `POST /api/v1/approvals/:id/decision`
 - `POST /api/v1/workflows/:id/execute`
 
-Current implementation status: `/api/v1/oauth/:provider/start`, `/oauth/:provider/callback`, `/api/v1/connections`, `/api/v1/connections/:id`, `/api/v1/connections/:id/repositories`, `/api/v1/repositories/:id/tree`, `/api/v1/repositories/:id/file`, `/api/v1/auth/*`, `/api/v1/admin/runtime-secrets/*`, and `/api/v1/ai/plan` are implemented in the Worker. Migration `0007` prepares the Preview database schema. The Worker now exposes `POST /api/v1/approvals`, `POST /api/v1/approvals/:id/decision`, and `POST /api/v1/workflows/:id/execute` on the authenticated API path. Approval creation snapshots the provider-verified base SHA and canonical action payload, hashes it with SHA-256, stores the immutable intent and appends a request audit event. Decisions require a human browser session (service bearer tokens cannot approve), `approve` or `reject`, enforce pending/expiry state and append an audit event. Execute rechecks workspace ownership, approval state, expiry, immutable payload hash, repository connection status, default-branch policy and current base SHA. It deliberately returns HTTP 501 after successful preflight because provider-specific write adapters and isolated execution are not yet enabled; no repository writes, branch creation, PR/MR creation, or merge are performed by this Preview build. Merge requests are not accepted by the approval API.
+Current implementation status: browser auth, OAuth connection/read routes, repository tree/file reads, runtime-secret administration and plan-only AI routes are implemented. The Approval Gate exposes `POST /api/v1/approvals`, `POST /api/v1/approvals/:id/decision`, and `POST /api/v1/workflows/:id/execute`. Creation snapshots the provider-verified base SHA and canonical action payload; decisions require a human browser session, CSRF, pending state, expiry and hash checks. Execute rechecks workspace ownership, connection revocation, immutable intent, default-branch policy and current base SHA. It then claims a unique execution-ledger row before making provider calls. Supported actions are GitHub branch creation, GitHub/GitLab file commits on an existing branch, GitHub draft PR creation and GitLab draft MR creation. GitLab write actions fail closed unless the stored connection scope includes `api`. Successful repeats return the stored result; failed or interrupted runs are not replayed automatically. Merge remains disabled. The Worker has no general-purpose isolated shell/build runner, and the Preview Worker has not been deployed in this work.

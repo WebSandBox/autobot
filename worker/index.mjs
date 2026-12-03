@@ -426,6 +426,18 @@ async function route(req,env) {
     return json({path:p,ref,content:dec(bytes),size:bytes.length});
   }
 
+  // Approval Gate: workspace-scoped approval inbox.
+  if(path==="/api/v1/approvals"&&method==="GET"){
+    const rows=await env.DB.prepare(`SELECT a.id,a.workflow_id,a.repository_id,r.full_name AS repository_full_name,a.action,a.status,a.payload_sha256,a.requested_at,a.expires_at,a.decided_at,a.executed_at,a.decision_note,i.provider,i.base_ref,i.base_sha,i.target_branch,e.state AS execution_state,e.operation_url
+      FROM workflow_approvals a
+      JOIN approval_execution_intents i ON i.approval_id=a.id
+      JOIN connected_repositories r ON r.id=a.repository_id
+      LEFT JOIN approval_execution_runs e ON e.approval_id=a.id
+      WHERE a.workspace_id=?
+      ORDER BY a.requested_at DESC LIMIT 100`).bind(workspaceId).all();
+    return json({approvals:rows.results||[]});
+  }
+
   // Approval Gate: persist an immutable action proposal, never execute on creation.
   if(path==="/api/v1/approvals"&&method==="POST"){
     let body;try{body=await req.json();}catch{return err("Valid JSON body required");}

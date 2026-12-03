@@ -15,7 +15,7 @@ const validSource = JSON.stringify({
 
 test("Callscript plan compiler returns a bounded inert plan", () => {
   const result = compileCallscriptPlan(validSource);
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
   assert.equal(result.plan.execution.mode, "disabled");
   assert.equal(result.plan.execution.executable, false);
   assert.equal(result.plan.execution.tools_invoked, 0);

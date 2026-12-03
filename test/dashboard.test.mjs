@@ -13,7 +13,7 @@ test("authenticated AutoBot workspace exposes repository and approval controls",
   assert.match(html, /id="approvals"/);
   assert.match(html, /id="connect-github"/);
   assert.match(html, /id="connect-gitlab"/);
-  assert.match(html, /No merge/);
+  assert.match(html, /Merge and arbitrary shell execution are disabled/);
 });
 
 test("workspace UI parses all inline JavaScript and has no remote script dependency", () => {

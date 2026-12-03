@@ -90,7 +90,7 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 
 </style>
 <script>
-(()=>{const reveal=(session=null)=>{window.__AUTOBOT_SESSION__=session;window.__AUTOBOT_GUEST__=!session;document.documentElement.style.visibility='visible';if(!session){const bar=document.querySelector('header .workspace-bar');if(bar&&!document.getElementById('dashboard-signin')){const link=document.createElement('a');link.id='dashboard-signin';link.href='./login/';link.textContent='SIGN IN';link.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 11px;border:1px solid #52606d;color:#f5f7fa;font:10px ui-monospace,monospace;white-space:nowrap';bar.append(link)}}};fetch('/api/v1/auth/session',{credentials:'include',cache:'no-store'}).then(async response=>{if(response.status===401||response.status===403){reveal();return}if(!response.ok){reveal();return}const session=await response.json();reveal(session.authenticated?session:null)}).catch(()=>reveal())})();
+(()=>{const setWorkspaceIdentity=session=>{const user=session?.user||null;const identity=user?(String(user.displayName||'').trim()||String(user.email||'').trim()):'Guest Workspace';const name=document.getElementById('workspace-name-label');const current=document.getElementById('workspace-current-label');if(name)name.textContent=identity;if(current)current.textContent=identity};const reveal=(session=null)=>{window.__AUTOBOT_SESSION__=session;window.__AUTOBOT_GUEST__=!session;setWorkspaceIdentity(session);document.documentElement.style.visibility='visible';if(!session){const bar=document.querySelector('header .workspace-bar');if(bar&&!document.getElementById('dashboard-signin')){const link=document.createElement('a');link.id='dashboard-signin';link.href='./login/';link.textContent='SIGN IN';link.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 11px;border:1px solid #52606d;color:#f5f7fa;font:10px ui-monospace,monospace;white-space:nowrap';bar.append(link)}}};fetch('/api/v1/auth/session',{credentials:'include',cache:'no-store'}).then(async response=>{if(response.status===401||response.status===403){reveal();return}if(!response.ok){reveal();return}const session=await response.json();reveal(session.authenticated&&session.user?session:null)}).catch(()=>reveal())})();
 </script>
 </head>
 <body>
@@ -117,9 +117,9 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 </ui-drawer-content>
 </ui-drawer>
 <ui-menu id="workspace-context">
-<ui-menu-trigger><button class="account-switch" type="button" aria-label="Workspace context">huynhthuongg <span class="chevrons">⌃⌄</span></button></ui-menu-trigger>
+<ui-menu-trigger><button class="account-switch" type="button" aria-label="Workspace context"><span id="workspace-name-label">Guest Workspace</span> <span class="chevrons">⌃⌄</span></button></ui-menu-trigger>
 <ui-menu-content>
-<ui-menu-group><ui-menu-group-label>Current workspace</ui-menu-group-label><ui-menu-item value="workspace-current">huynhthuongg</ui-menu-item></ui-menu-group>
+<ui-menu-group><ui-menu-group-label>Current workspace</ui-menu-group-label><ui-menu-item value="workspace-current" id="workspace-current-label">Guest Workspace</ui-menu-item></ui-menu-group>
 <ui-menu-separator></ui-menu-separator>
 <ui-menu-group><ui-menu-group-label>Environment</ui-menu-group-label><ui-menu-item value="environment-preview">Preview / Draft</ui-menu-item><ui-menu-item value="environment-production" disabled>Production · disabled</ui-menu-item></ui-menu-group>
 </ui-menu-content>
@@ -309,7 +309,7 @@ document.querySelector('.nav-links').addEventListener('click',e=>{
 });
 $('#workspace-context').addEventListener('action',e=>{
  const value=e.detail.value;
- if(value==='workspace-current')say('Workspace: huynhthuongg · Preview');
+ if(value==='workspace-current')say('Workspace: '+($('#workspace-name-label')?.textContent||'Guest Workspace')+' · Preview');
  if(value==='environment-preview')say('Environment: Preview / Draft. Production remains disabled.');
 });
 

@@ -139,6 +139,12 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
     else removeRetry();
   };
 
+  window.__AUTOBOT_SESSION_EXPIRED__=()=>{
+    retryCount=0;
+    removeRetry();
+    reveal();
+  };
+
   const transientFailure=()=>{
     reveal(null);
     ensureRetry();
@@ -312,7 +318,7 @@ const api=async(path,options={})=>{
  if(window.__AUTOBOT_GUEST__)throw Error('Sign in to enable repository and approval actions.');
  const response=await fetch(path,{...options,headers,credentials:'include',cache:'no-store'});
  const data=await response.json().catch(()=>({error:'Invalid server response'}));
- if(!response.ok)throw Error(response.status===401?'Session expired. Sign in to continue.':(data.error||('HTTP '+response.status)));
+ if(!response.ok){if(response.status===401){window.__AUTOBOT_SESSION_EXPIRED__?.();throw Error('Session expired. Sign in to continue.')}throw Error(data.error||('HTTP '+response.status));}
  return data;
 };
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

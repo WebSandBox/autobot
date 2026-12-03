@@ -477,6 +477,7 @@ async function route(req,env) {
   }
   const decisionMatch=path.match(/^\/api\/v1\/approvals\/([^/]+)\/decision$/);
   if(decisionMatch&&method==="POST"){
+    if(!userSession)return err("A human browser session is required to approve or reject",403);
     let body;try{body=await req.json();}catch{return err("Valid JSON body required");}
     const decision=String(body.decision||"");
     if(!["approve","reject"].includes(decision))return err("decision must be approve or reject");

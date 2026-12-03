@@ -87,14 +87,14 @@ function validateStep(step, index) {
   }
   if (step.tool === "repository.list_tree") {
     if (typeof input.repository_id !== "string" || !input.repository_id || input.repository_id.length > 128 ||
-        typeof input.ref !== "string" || !SAFE_REF.test(input.ref) ||
+        !safeRef(input.ref) ||
         (input.path !== undefined && !safePath(input.path))) {
       return { error: { code: "AUTOBOT_CODE_1002", message: "repository.list_tree requires repository_id, a safe ref, and an optional safe relative path", path: path + ".input" } };
     }
   }
   if (step.tool === "repository.read_file") {
     if (typeof input.repository_id !== "string" || !input.repository_id || input.repository_id.length > 128 ||
-        typeof input.ref !== "string" || !SAFE_REF.test(input.ref) || !safePath(input.path)) {
+        !safeRef(input.ref) || !safePath(input.path)) {
       return { error: { code: "AUTOBOT_CODE_1002", message: "repository.read_file requires repository_id, a safe ref, and a safe relative path", path: path + ".input" } };
     }
   }
@@ -114,14 +114,19 @@ function validateIntent(intent) {
   if (typeof intent.summary !== "string" || !intent.summary.trim() || intent.summary.length > 1000) return { error: { code: "AUTOBOT_CODE_1002", message: "intent.summary is required (maximum 1,000 characters)", path: "$.intent.summary" } };
   if (typeof intent.target_branch !== "string" || !SAFE_BRANCH.test(intent.target_branch)) return { error: { code: "AUTOBOT_CODE_1002", message: "A safe non-default target_branch is required", path: "$.intent.target_branch" } };
   if (intent.title !== undefined && (typeof intent.title !== "string" || !intent.title.trim() || intent.title.length > 200)) return { error: { code: "AUTOBOT_CODE_1002", message: "title must be 1–200 characters", path: "$.intent.title" } };
+  if (intent.action !== "write_files" && intent.files !== undefined) return { error: { code: "AUTOBOT_CODE_1002", message: "files is only valid for a write_files intent", path: "$.intent.files" } };
+  if (intent.action !== "open_pull_request" && intent.action !== "open_merge_request" && intent.title !== undefined) return { error: { code: "AUTOBOT_CODE_1002", message: "title is only valid for a PR/MR intent", path: "$.intent.title" } };
   if (intent.action === "write_files") {
     if (!Array.isArray(intent.files) || intent.files.length < 1 || intent.files.length > 20) return { error: { code: "AUTOBOT_CODE_1002", message: "write_files intent requires 1–20 files", path: "$.intent.files" } };
+    const paths = new Set();
     for (let i = 0; i < intent.files.length; i++) {
       const file = intent.files[i];
       if (!isRecord(file) || Object.keys(file).some(key => !["path", "content"].includes(key)) ||
           !safePath(file.path) || typeof file.content !== "string" || file.content.length > 8192) {
         return { error: { code: "AUTOBOT_CODE_1002", message: "Each proposed file needs a safe relative path and content up to 8,192 characters", path: "$.intent.files[" + i + "]" } };
       }
+      if (paths.has(file.path)) return { error: { code: "AUTOBOT_CODE_1002", message: "Proposed file paths must be unique", path: "$.intent.files[" + i + "].path" } };
+      paths.add(file.path);
     }
   }
   if (intent.action === "open_pull_request" || intent.action === "open_merge_request") {

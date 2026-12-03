@@ -90,7 +90,7 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 
 </style>
 <script>
-(()=>{document.documentElement.style.visibility='hidden';const goToSignIn=reason=>{const target=new URL('./login/',location.href);if(reason)target.searchParams.set('reason',reason);location.replace(target.toString())};fetch('/api/v1/auth/session',{credentials:'include',cache:'no-store'}).then(response=>{if(response.status===401||response.status===403){goToSignIn('session-expired');return null}if(!response.ok)throw new Error('session-check-failed');return response.json()}).then(session=>{if(!session)return;if(!session.authenticated){goToSignIn('session-expired');return}window.__AUTOBOT_SESSION__=session;document.documentElement.style.visibility='visible'}).catch(()=>goToSignIn('session-unavailable'))})();
+(()=>{const reveal=(session=null)=>{window.__AUTOBOT_SESSION__=session;window.__AUTOBOT_GUEST__=!session;document.documentElement.style.visibility='visible';if(!session){const bar=document.querySelector('header .workspace-bar');if(bar&&!document.getElementById('dashboard-signin')){const link=document.createElement('a');link.id='dashboard-signin';link.href='./login/';link.textContent='SIGN IN';link.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 11px;border:1px solid #52606d;color:#f5f7fa;font:10px ui-monospace,monospace;white-space:nowrap';bar.append(link)}}};fetch('/api/v1/auth/session',{credentials:'include',cache:'no-store'}).then(async response=>{if(response.status===401||response.status===403){reveal();return}if(!response.ok){reveal();return}const session=await response.json();reveal(session.authenticated?session:null)}).catch(()=>reveal())})();
 </script>
 </head>
 <body>
@@ -208,9 +208,10 @@ const api=async(path,options={})=>{
  const headers=new Headers(options.headers||{});
  if(options.body)headers.set('content-type','application/json');
  if(options.method&&options.method!=='GET')headers.set('x-csrf-token',csrf());
+ if(window.__AUTOBOT_GUEST__)throw Error('Sign in to enable repository and approval actions.');
  const response=await fetch(path,{...options,headers,credentials:'include',cache:'no-store'});
  const data=await response.json().catch(()=>({error:'Invalid server response'}));
- if(!response.ok)throw Error(data.error||('HTTP '+response.status));
+ if(!response.ok)throw Error(response.status===401?'Session expired. Sign in to continue.':(data.error||('HTTP '+response.status)));
  return data;
 };
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

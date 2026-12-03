@@ -18,6 +18,12 @@ test("authenticated AutoBot workspace exposes repository and approval controls",
 
 test("workspace UI parses all inline JavaScript and has no remote script dependency", () => {
   assert.doesNotMatch(html, /<script\b[^>]*\bsrc=/i);
+  assert.match(html, /import\(["']\.\/vendor\/ui-sdk\/web\.js["']\)/);
+  assert.match(html, /href=["']\.\/vendor\/ui-sdk\/web\.css["']/);
+  const sdkLoader = readFileSync(new URL("../site/autobot/vendor/ui-sdk/web.js", import.meta.url), "utf8");
+  const sdkTabs = readFileSync(new URL("../site/autobot/vendor/ui-sdk/web/tabs.js", import.meta.url), "utf8");
+  assert.ok(sdkLoader.length > 500, "expected locally vendored UI SDK loader");
+  assert.ok(sdkTabs.length > 100, "expected locally vendored Tabs component");
   const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
     .map((match) => match[1])
     .filter((source) => source.trim());

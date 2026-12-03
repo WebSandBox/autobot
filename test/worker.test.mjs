@@ -218,3 +218,21 @@ test("service bearer tokens cannot make human approval decisions",async()=>{
  const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals/approval-1/decision",{method:"POST",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({decision:"approve"})}),env);
  assert.equal(r.status,403);
 });
+
+
+test("approval inbox requires authentication",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals"),env);
+ assert.equal(r.status,401);
+});
+
+test("approval inbox is scoped to the authenticated service workspace",async()=>{
+ const observed=[];
+ const db={prepare(sql){return {bind(...args){return {all:async()=>{observed.push({sql,args});return {results:[]};}};}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/approvals",{headers:{authorization:"Bearer test-token"}}),configured);
+ assert.equal(r.status,200);
+ assert.deepEqual(await r.json(),{approvals:[]});
+ assert.equal(observed.length,1);
+ assert.deepEqual(observed[0].args,["test-workspace"]);
+ assert.match(observed[0].sql,/approval_execution_intents/);
+});

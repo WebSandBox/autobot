@@ -236,3 +236,17 @@ test("approval inbox is scoped to the authenticated service workspace",async()=>
  assert.deepEqual(observed[0].args,["test-workspace"]);
  assert.match(observed[0].sql,/approval_execution_intents/);
 });
+
+test("GitLab provider OAuth requests the API scope required by approved writes",async()=>{
+ const db={prepare(){return {bind(){return {run:async()=>({meta:{changes:1}})}}}}};
+ const encryptionKey=btoa("12345678901234567890123456789012");
+ const configured={...env,DB:db,GITLAB_AUTH_CLIENT_ID:"gitlab-preview-client",TOKEN_ENCRYPTION_KEY:encryptionKey,WORKER_ORIGIN:"https://worker-preview.example.invalid"};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/oauth/gitlab/start",{
+  method:"POST",headers:{authorization:"Bearer test-token"}
+ }),configured);
+ assert.equal(r.status,200);
+ const body=await r.json();
+ const authorization=new URL(body.authorization_url);
+ assert.equal(authorization.searchParams.get("scope"),"api");
+ assert.equal(authorization.searchParams.get("code_challenge_method"),"S256");
+});

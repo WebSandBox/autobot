@@ -506,7 +506,7 @@ async function route(req,env) {
   }
   const executeMatch=path.match(/^\/api\/v1\/workflows\/([^/]+)\/execute$/);
   if(executeMatch&&method==="POST"){
-    const approval=await env.DB.prepare("SELECT a.*,i.provider,i.repository_full_name,i.base_ref,i.base_sha,i.target_branch,i.payload_json,i.payload_sha256 AS intent_sha,r.default_branch,c.access_token_ciphertext,c.access_token_iv,c.revoked_at FROM workflow_approvals a JOIN approval_execution_intents i ON i.approval_id=a.id JOIN connected_repositories r ON r.id=i.repository_id JOIN provider_connections c ON c.id=r.connection_id WHERE a.workflow_id=? AND a.workspace_id=? ORDER BY a.requested_at DESC LIMIT 1")
+    const approval=await env.DB.prepare("SELECT a.*,i.provider,i.repository_full_name,i.base_ref,i.base_sha,i.target_branch,i.payload_json,i.payload_sha256 AS intent_sha,r.default_branch,c.scopes,c.access_token_ciphertext,c.access_token_iv,c.revoked_at FROM workflow_approvals a JOIN approval_execution_intents i ON i.approval_id=a.id JOIN connected_repositories r ON r.id=i.repository_id JOIN provider_connections c ON c.id=r.connection_id WHERE a.workflow_id=? AND a.workspace_id=? ORDER BY a.requested_at DESC LIMIT 1")
       .bind(executeMatch[1],workspaceId).first();
     if(!approval)return err("Approved workflow not found",404);
     const priorRun=await env.DB.prepare("SELECT id,state,operation_url,result_json FROM approval_execution_runs WHERE approval_id=? AND workspace_id=?")

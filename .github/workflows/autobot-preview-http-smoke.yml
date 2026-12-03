@@ -38,13 +38,11 @@ jobs:
           const base = process.env.API_ORIGIN;
           const cookie = process.env.PREVIEW_SESSION_COOKIE;
           const csrf = process.env.PREVIEW_CSRF_TOKEN;
-          const timeout = AbortSignal.timeout(15000);
-
           async function request(path, init = {}) {
             return fetch(new URL(path, base), {
               redirect: 'manual',
               ...init,
-              signal: timeout
+              signal: AbortSignal.timeout(15000)
             });
           }
 

@@ -10,6 +10,8 @@ on:
       - "package-lock.json"
       - "wrangler.toml"
       - "wrangler.preview.toml"
+      - "migrations/**"
+      - "docs/architecture/**"
       - ".github/workflows/autobot-worker-tests.yml"
   push:
     branches: [feat/autobot-oauth-ai-runtime, feat/autobot-login-register-oauth, feat/autobot-cloud-api]

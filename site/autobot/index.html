@@ -53,7 +53,7 @@
 .stat-cell small{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 .auth-fallback{position:sticky;top:0;z-index:1000;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px 14px;background:#171719;border-bottom:1px solid #623d42;color:#e8e8e8;font:11px/1.5 ui-monospace,monospace;text-align:center}
 .auth-fallback .auth-copy{color:#d4bfc1}
-.auth-fallback .auth-signin{background:#e6e6e6;color:#111;border-color:#e6e6e6;min-height:36px;padding:7px 12px}
+.auth-fallback .auth-signin{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#e6e6e6;color:#111;border-color:#e6e6e6;min-height:36px;padding:7px 12px}
 .auth-fallback .auth-retry{background:#202124;color:#f5f5f5;border-color:#555;min-height:36px;padding:7px 12px}
 .auth-fallback .auth-signin:hover{background:#fff}
 .auth-fallback .auth-retry:hover{border-color:#aaa;background:#2b2d30}
@@ -73,7 +73,7 @@
 
 </style>
 <script>
-(()=>{const showAccessFallback=()=>{document.documentElement.style.visibility='visible';let notice=document.getElementById('auth-fallback');if(!notice){notice=document.createElement('div');notice.id='auth-fallback';notice.setAttribute('role','alert');notice.style.cssText='position:sticky;top:0;z-index:1000;padding:12px 16px;background:#211b0b;border-bottom:1px solid #e7c879;color:#f5f5f5;font:12px/1.5 ui-monospace,monospace;text-align:center';notice.className='auth-fallback';notice.innerHTML='<span class="auth-copy">Unable to verify your session.</span><a class="auth-signin" href="./login/">Open sign-in</a><button type="button" class="auth-retry" id="auth-retry">Retry</button>';document.body.prepend(notice);document.getElementById('auth-retry').addEventListener('click',()=>location.reload())}};const controller=new AbortController();const fallbackTimer=setTimeout(showAccessFallback,6000);fetch('/api/v1/auth/session',{credentials:'include',cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('unauthenticated');return r.json()}).then(session=>{clearTimeout(fallbackTimer);if(!session.authenticated){location.replace('./login/');return}window.__AUTOBOT_SESSION__=session;document.documentElement.style.visibility='visible'}).catch(()=>{clearTimeout(fallbackTimer);showAccessFallback()})})();
+(()=>{const showAccessFallback=()=>{document.documentElement.style.visibility='visible';let notice=document.getElementById('auth-fallback');if(!notice){notice=document.createElement('div');notice.id='auth-fallback';notice.setAttribute('role','alert');notice.style.cssText='';notice.className='auth-fallback';notice.innerHTML='<span class="auth-copy">Unable to verify your session.</span><a class="auth-signin" href="./login/">Open sign-in</a><button type="button" class="auth-retry" id="auth-retry">Retry</button>';document.body.prepend(notice);document.getElementById('auth-retry').addEventListener('click',()=>location.reload())}};const controller=new AbortController();const fallbackTimer=setTimeout(showAccessFallback,6000);fetch('/api/v1/auth/session',{credentials:'include',cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('unauthenticated');return r.json()}).then(session=>{clearTimeout(fallbackTimer);if(!session.authenticated){location.replace('./login/');return}window.__AUTOBOT_SESSION__=session;document.documentElement.style.visibility='visible'}).catch(()=>{clearTimeout(fallbackTimer);showAccessFallback()})})();
 </script>
 </head>
 <body>

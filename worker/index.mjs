@@ -490,7 +490,7 @@ async function route(req,env) {
     if(approval.expires_at<=now){
       await env.DB.prepare("UPDATE workflow_approvals SET status='expired' WHERE id=? AND workspace_id=? AND status='pending'").bind(approval.id,workspaceId).run();
       await env.DB.prepare("INSERT INTO approval_audit_events (id,workspace_id,approval_id,workflow_id,event_type,actor_type,actor_id,payload_sha256,details_json,occurred_at) VALUES (?,?,?,?,'expired',?,?,?,'{}',?)")
-        .bind(crypto.randomUUID(),workspaceId,approval.id,approval.workflow_id,userSession?"user":"service",userSession?userSession.user_id:"service:"+workspaceId,approval.payload_sha,now).run();
+        .bind(crypto.randomUUID(),workspaceId,approval.id,approval.workflow_id,userSession?"user":"service",userSession?userSession.user_id:"service:"+workspaceId,approval.payload_sha256,now).run();
       return err("Approval expired",409);
     }
     if(approval.payload_sha256!==approval.intent_sha)return err("Approval payload integrity check failed",409);

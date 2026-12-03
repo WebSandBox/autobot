@@ -1,6 +1,6 @@
 const P = {
   github: { authorize: "https://github.com/login/oauth/authorize", token: "https://github.com/login/oauth/access_token", api: "https://api.github.com", scopes: "read:user user:email repo" },
-  gitlab: { authorize: "https://gitlab.com/oauth/authorize", token: "https://gitlab.com/oauth/token", api: "https://gitlab.com/api/v4", scopes: "read_user read_repository" }
+  gitlab: { authorize: "https://gitlab.com/oauth/authorize", token: "https://gitlab.com/oauth/token", api: "https://gitlab.com/api/v4", scopes: "api" }
 };
 const json = (x, status=200) => new Response(JSON.stringify(x), {status, headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const err = (message,status=400) => json({error:message},status);

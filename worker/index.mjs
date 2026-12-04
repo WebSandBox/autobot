@@ -382,6 +382,56 @@ async function route(req,env) {
   if(!apiAuthorized&&!userSession)return err("Unauthorized",401);
   const workspaceId=userSession?`user:${userSession.user_id}`:ws(env);
   if(userSession&&!["GET","HEAD","OPTIONS"].includes(method)&&req.headers.get("x-csrf-token")!==userSession.csrf_token)return err("CSRF validation failed",403);
+  if(path==="/api/v1/deployments/preview/status"&&method==="GET"){
+    if(!userSession)return err("A signed-in browser session is required",401);
+    const branch="feat/autobot-preview-http-smoke-0001";
+    const headers={accept:"application/vnd.github+json","x-github-api-version":"2022-11-28","user-agent":"WebSandBox-AutoBot"};
+    const branchResponse=await fetch("https://api.github.com/repos/WebSandBox/autobot/branches/"+encodeURIComponent(branch),{headers});
+    if(!branchResponse.ok)return err("Unable to verify the Preview branch with GitHub",502);
+    const branchData=await branchResponse.json(),commitSha=String(branchData.commit?.sha||"");
+    if(!/^[a-f0-9]{40}$/i.test(commitSha))return err("GitHub returned an invalid branch commit SHA",502);
+    const checksResponse=await fetch("https://api.github.com/repos/WebSandBox/autobot/commits/"+commitSha+"/check-runs",{headers});
+    if(!checksResponse.ok)return err("Unable to verify GitHub CI checks",502);
+    const checksData=await checksResponse.json(),checks=Array.isArray(checksData.check_runs)?checksData.check_runs:[];
+    const required=["PSScriptAnalyzer","Proof HTML"];
+    const requiredChecks=required.map(name=>{
+      const check=checks.find(item=>item.name===name);
+      return {name,status:check?.status||"missing",conclusion:check?.conclusion||null};
+    });
+    const ciPassed=requiredChecks.every(check=>check.status==="completed"&&check.conclusion==="success");
+    return json({environment:"preview",branch,commit_sha:commitSha,commit_message:String(branchData.commit?.commit?.message||"").split("\n")[0],checks:requiredChecks,ci_passed:ciPassed,deploy_available:Boolean(env.CLOUDFLARE_PAGES_API_TOKEN),production_enabled:false});
+  }
+  if(path==="/api/v1/deployments/preview"&&method==="POST"){
+    if(!userSession)return err("A signed-in browser session is required",401);
+    if(!env.CLOUDFLARE_PAGES_API_TOKEN)return err("Preview deployment is not configured: CLOUDFLARE_PAGES_API_TOKEN is missing from the Worker secret store",503);
+    let body;try{body=await req.json();}catch{return err("Valid JSON body required",400,"INVALID_JSON");}
+    const commitSha=String(body?.commit_sha||"").trim();
+    if(!/^[a-f0-9]{40}$/i.test(commitSha))return err("A full 40-character commit SHA is required",400);
+    const branch="feat/autobot-preview-http-smoke-0001";
+    const ghHeaders={accept:"application/vnd.github+json","x-github-api-version":"2022-11-28","user-agent":"WebSandBox-AutoBot"};
+    const branchResponse=await fetch("https://api.github.com/repos/WebSandBox/autobot/branches/"+encodeURIComponent(branch),{headers:ghHeaders});
+    if(!branchResponse.ok)return err("Unable to verify the Preview branch with GitHub",502);
+    const branchData=await branchResponse.json(),headSha=String(branchData.commit?.sha||"");
+    if(headSha!==commitSha)return err("Commit SHA is no longer the Preview branch HEAD; refresh CI status and try again",409);
+    const checksResponse=await fetch("https://api.github.com/repos/WebSandBox/autobot/commits/"+commitSha+"/check-runs",{headers:ghHeaders});
+    if(!checksResponse.ok)return err("Unable to verify GitHub CI checks",502);
+    const checksData=await checksResponse.json(),checks=Array.isArray(checksData.check_runs)?checksData.check_runs:[];
+    const required=["PSScriptAnalyzer","Proof HTML"];
+    const requiredChecks=required.map(name=>checks.find(item=>item.name===name));
+    if(requiredChecks.some(check=>!check||check.status!=="completed"||check.conclusion!=="success"))return err("Required CI checks are not all successful; no deployment was requested",409);
+    const form=new FormData();
+    form.set("branch",branch);
+    form.set("commit_hash",commitSha);
+    form.set("commit_dirty","false");
+    form.set("commit_message",String(branchData.commit?.commit?.message||"AutoBot Preview deployment").split("\n")[0].slice(0,200));
+    const accountId=env.CLOUDFLARE_ACCOUNT_ID||"a5dceea69760dfd41a3e906bd598a219";
+    const response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+accountId+"/pages/projects/autobot/deployments",{method:"POST",headers:{authorization:"Bearer "+env.CLOUDFLARE_PAGES_API_TOKEN},body:form});
+    const result=await response.json().catch(()=>({success:false}));
+    if(!response.ok||result.success!==true)return err("Cloudflare rejected the Preview deployment request",502);
+    const deployment=result.result||{};
+    console.log(JSON.stringify({event:"preview_deployment_created",actor:userSession.user_id,branch,commit_sha:commitSha,deployment_id:deployment.id||null,environment:"preview",at:stamp()}));
+    return json({created:true,environment:"preview",branch,commit_sha:commitSha,deployment_id:deployment.id||null,url:deployment.url||null});
+  }
   // Callscript-inspired Code Mode: validate an inert plan only; never execute tools here.
   if(path==="/api/v1/code/plan"&&method==="POST"){
     let body;

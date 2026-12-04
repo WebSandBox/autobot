@@ -27,11 +27,10 @@ const SAFE_BRANCH = /^(?![-./])(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
 const RUNTIME_CONFIG_KEYS = new Set(["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","DASHBOARD_ORIGIN","WORKER_ORIGIN"]);
 const CANONICAL_DASHBOARD_ORIGIN="https://autobot.ocodejs.id.vn";
 const DEFAULT_DASHBOARD_ORIGIN=CANONICAL_DASHBOARD_ORIGIN;
-function isAllowedDashboardOrigin(origin,configuredDashboard=DEFAULT_DASHBOARD_ORIGIN) {
+function isAllowedDashboardOrigin(origin) {
   try {
     const candidate=new URL(origin);
     if(candidate.protocol!=="https:"||candidate.origin!==origin)return false;
-    const configured=new URL(configuredDashboard).origin;
     const host=candidate.hostname;
     const isProjectPreview=host==="feat-autobot-preview-http-sm.autobot-8wh.pages.dev"||/^[a-f0-9]{8}\.autobot-8wh\.pages\.dev$/.test(host);
     return candidate.origin===CANONICAL_DASHBOARD_ORIGIN||candidate.origin==="https://ask.autobot.ai"||isProjectPreview;
@@ -77,7 +76,7 @@ async function saveRuntimeValues(env,values) {
 }
 function validAdminOrigin(req,env) {
   const origin=req.headers.get("origin");
-  return !origin||isAllowedDashboardOrigin(origin,env.DASHBOARD_ORIGIN||DEFAULT_DASHBOARD_ORIGIN);
+  return !origin||isAllowedDashboardOrigin(origin);
 }
 
 const ADMIN_SESSION_COOKIE="autobot_admin_session";
@@ -189,7 +188,7 @@ async function authStart(req,env,p) {
   let safeOrigin="";
   try {
     const candidate=new URL(returnOrigin);
-    const allowedOrigin=isAllowedDashboardOrigin(candidate.origin,configuredDashboard);
+    const allowedOrigin=isAllowedDashboardOrigin(candidate.origin);
     if(allowedOrigin)safeOrigin=candidate.origin;
   } catch {}
   if(!safeOrigin)return err("A valid AutoBot staging return origin is required",400);

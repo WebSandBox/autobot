@@ -54,6 +54,10 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 .deploy-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px}
 .deploy-actions button{min-width:150px}
 .deploy-control .hint{margin:7px 0}
+.deploy-execution{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.deploy-execution .hint{flex:1 1 260px}
+.deploy-execution button{min-width:170px}
+@media(max-width:800px){.deploy-execution{display:grid;grid-template-columns:1fr}.deploy-execution button{width:100%}}
 @media(max-width:800px){.deploy-actions{display:grid;grid-template-columns:1fr 1fr}.deploy-actions button{min-width:0;width:100%;padding:8px 6px;font-size:10px}}
 .dashboard{display:grid;gap:14px;margin:14px 0 20px}
 .dashboard-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;position:relative}#project-filter-menu{position:absolute;right:50px;top:calc(100% + 6px);z-index:20;width:min(220px,70vw);box-shadow:0 12px 28px rgba(0,0,0,.55)}
@@ -275,7 +279,11 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 <button type="button" id="deployment-disable" class="primary" aria-pressed="true">NO DEPLOYMENT</button>
 </div>
 <p class="hint" id="deployment-note" aria-live="polite">Safe mode is active. Automatic Cloudflare Pages Preview deployments are disabled; Production deployments remain disabled.</p>
-<p class="hint">DEPLOYMENT changes the workspace intent only. It does not deploy by itself; a protected server-side deploy action with commit verification and explicit confirmation is required.</p>
+<div class="deploy-execution hidden" id="deploy-execution">
+<p class="hint" id="deploy-checks">Check CI and exact branch commit before deploying.</p>
+<button type="button" id="deploy-preview-now" class="primary">DEPLOY PREVIEW</button>
+</div>
+<p class="hint">DEPLOYMENT unlocks a manual Preview request only. The Worker rechecks the branch HEAD and required CI checks; Production remains unavailable.</p>
 </section>
 <section class="panel">
 <h2 class="section-title">03 / New approval request <span class="pill">No write before approval</span></h2>
@@ -331,11 +339,32 @@ function renderDeploymentMode(){
   ?'Deployment intent selected for this browser session. No deployment has started; provider execution remains gated until the protected deploy endpoint is implemented.'
   :'Safe mode is active. Automatic Cloudflare Pages Preview deployments are disabled; Production deployments remain disabled.';
 }
-deploymentEnable.addEventListener('click',()=>{
- if(!confirm('Enable deployment intent for this browser session? This will not deploy anything.'))return;
- deployMode.enabled=true;renderDeploymentMode();
+async function loadPreviewDeployStatus(){
+ const panel=$('#deploy-execution'),checks=$('#deploy-checks'),button=$('#deploy-preview-now');
+ panel.classList.remove('hidden');button.disabled=true;checks.textContent='Checking branch HEAD and required CI checks…';
+ try{
+  const result=await api('/api/v1/deployments/preview/status');
+  deployMode.commitSha=result.commit_sha;
+  const lines=(result.checks||[]).map(x=>x.name+': '+x.conclusion).join(' · ');
+  checks.textContent=result.branch+' @ '+result.commit_sha.slice(0,12)+' · '+lines+' · '+(result.deploy_available?'Cloudflare deploy API configured':'Cloudflare API token missing');
+  button.disabled=!result.ci_passed||!result.deploy_available;
+ }catch(error){checks.textContent=error.message;button.disabled=true}
+}
+deploymentEnable.addEventListener('click',async()=>{
+ if(!confirm('Enable manual Preview deployment for this browser session? No deployment starts until you press DEPLOY PREVIEW.'))return;
+ deployMode.enabled=true;renderDeploymentMode();await loadPreviewDeployStatus();
 });
-deploymentDisable.addEventListener('click',()=>{deployMode.enabled=false;renderDeploymentMode()});
+deploymentDisable.addEventListener('click',()=>{deployMode.enabled=false;$('#deploy-execution').classList.add('hidden');renderDeploymentMode()});
+$('#deploy-preview-now').addEventListener('click',async()=>{
+ if(!deployMode.enabled||!deployMode.commitSha)return;
+ if(!confirm('Deploy this exact verified commit to Cloudflare Pages Preview? Production will remain disabled.'))return;
+ const button=$('#deploy-preview-now');button.disabled=true;say('Submitting Preview deployment request…');
+ try{
+  const result=await api('/api/v1/deployments/preview',{method:'POST',body:JSON.stringify({commit_sha:deployMode.commitSha})});
+  $('#deploy-checks').textContent='Preview deployment queued · '+(result.url||result.deployment_id||result.commit_sha);
+  say('Preview deployment request accepted by Cloudflare.');
+ }catch(error){$('#deploy-checks').textContent=error.message;say(error.message);button.disabled=false}
+});
 renderDeploymentMode();
 
 function say(text){message.textContent=text}

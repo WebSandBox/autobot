@@ -10,6 +10,7 @@ const baseClaims = {
   repository_id: "1479670348",
   repository_owner: "WebSandBox",
   ref: "refs/heads/main",
+  repository_owner_id: "330646471",
   sub: "repo:WebSandBox/autobot:ref:refs/heads/main",
   event_name: "workflow_dispatch",
   workflow_ref: "WebSandBox/autobot/.github/workflows/autobot-v0-preview-smoke.yml@refs/heads/main",
@@ -23,15 +24,16 @@ const baseClaims = {
 const b64url = value => Buffer.from(value).toString("base64url");
 async function signedToken(overrides = {}) {
   const pair = await webcrypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true, ["sign", "verify"]
   );
   const jwk = await webcrypto.subtle.exportKey("jwk", pair.publicKey);
   jwk.kid = "test-key";
-  const header = b64url(JSON.stringify({ alg: "ES256", typ: "JWT", kid: "test-key" }));
+  const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT", kid: "test-key" }));
   const claims = b64url(JSON.stringify({ ...baseClaims, ...overrides }));
   const input = header + "." + claims;
   const signature = await webcrypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" }, pair.privateKey, new TextEncoder().encode(input)
+    { name: "RSASSA-PKCS1-v1_5" }, pair.privateKey, new TextEncoder().encode(input)
   );
   return {
     token: input + "." + b64url(signature),

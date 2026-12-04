@@ -33,7 +33,7 @@ function isAllowedDashboardOrigin(origin,configuredDashboard=DEFAULT_DASHBOARD_O
     if(candidate.protocol!=="https:"||candidate.origin!==origin)return false;
     const configured=new URL(configuredDashboard).origin;
     const host=candidate.hostname;
-    const isProjectPreview=host==="feat-autobot-preview-http-sm.autobot-8wh.pages.dev"||/^[a-f0-9]{8}\\.autobot-8wh\\.pages\\.dev$/.test(host);
+    const isProjectPreview=host==="feat-autobot-preview-http-sm.autobot-8wh.pages.dev"||/^[a-f0-9]{8}\.autobot-8wh\.pages\.dev$/.test(host);
     return candidate.origin===CANONICAL_DASHBOARD_ORIGIN||candidate.origin==="https://ask.autobot.ai"||isProjectPreview;
   } catch { return false; }
 }

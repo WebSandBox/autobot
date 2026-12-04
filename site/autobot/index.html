@@ -50,6 +50,11 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 .icon-button{width:42px;min-width:42px;padding:0;font-size:18px}
 .account-switch{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:7px 11px;background:#0b0d0f;border:1px solid var(--line);color:var(--fg);font-size:11px}
 .account-switch .chevrons{color:var(--muted);font-size:10px}
+.deploy-control{border-color:#46515b}
+.deploy-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px}
+.deploy-actions button{min-width:150px}
+.deploy-control .hint{margin:7px 0}
+@media(max-width:800px){.deploy-actions{display:grid;grid-template-columns:1fr 1fr}.deploy-actions button{min-width:0;width:100%;padding:8px 6px;font-size:10px}}
 .dashboard{display:grid;gap:14px;margin:14px 0 20px}
 .dashboard-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;position:relative}#project-filter-menu{position:absolute;right:50px;top:calc(100% + 6px);z-index:20;width:min(220px,70vw);box-shadow:0 12px 28px rgba(0,0,0,.55)}
 .search-wrap{position:relative;min-width:0}
@@ -98,23 +103,11 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
     const user=session?.user||null;
     const identity=user?(String(user.displayName||'').trim()||String(user.email||'').trim()):'Guest Workspace';
     const name=document.getElementById('workspace-name-label');
-    const current=document.getElementById('workspace-current-label');
-    if(name)name.textContent=identity;
-    if(current)current.textContent=identity;
+    const guestLink=document.getElementById('dashboard-signin');
+    if(guestLink)guestLink.textContent=identity;
   };
 
   const actionBar=()=>document.querySelector('header .workspace-bar[aria-label="Workspace actions"]');
-
-  const ensureSignIn=()=>{
-    const bar=actionBar();
-    if(!bar||document.getElementById('dashboard-signin'))return;
-    const link=document.createElement('a');
-    link.id='dashboard-signin';
-    link.href='./login/';
-    link.textContent='SIGN IN';
-    link.style.cssText='display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 11px;border:1px solid #52606d;color:#f5f7fa;font:10px ui-monospace,monospace;white-space:nowrap';
-    bar.append(link);
-  };
 
   const ensureRetry=()=>{
     const bar=actionBar();
@@ -135,8 +128,7 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
     window.__AUTOBOT_GUEST__=!session;
     setWorkspaceIdentity(session);
     document.documentElement.style.visibility='visible';
-    if(!session)ensureSignIn();
-    else removeRetry();
+    if(session)removeRetry();
   };
 
   window.__AUTOBOT_SESSION_EXPIRED__=()=>{
@@ -223,16 +215,10 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 <div class="nav-foot">INTERNAL PREVIEW<br>Unpublished workspace · no production traffic</div>
 </ui-drawer-content>
 </ui-drawer>
-<ui-menu id="workspace-context">
-<ui-menu-trigger><button class="account-switch" type="button" aria-label="Workspace context"><span id="workspace-name-label">Guest Workspace</span> <span class="chevrons">⌃⌄</span></button></ui-menu-trigger>
-<ui-menu-content>
-<ui-menu-group><ui-menu-group-label>Current workspace</ui-menu-group-label><ui-menu-item value="workspace-current" id="workspace-current-label">Guest Workspace</ui-menu-item></ui-menu-group>
-<ui-menu-separator></ui-menu-separator>
-<ui-menu-group><ui-menu-group-label>Environment</ui-menu-group-label><ui-menu-item value="environment-preview">Preview / Draft</ui-menu-item><ui-menu-item value="environment-production" disabled>Production · disabled</ui-menu-item></ui-menu-group>
-</ui-menu-content>
-</ui-menu>
 </div>
-<div class="workspace-bar" aria-label="Workspace actions"></div>
+<div class="workspace-bar" aria-label="Workspace actions">
+<a id="dashboard-signin" class="account-switch" href="./login/" aria-label="Guest Workspace sign in">Guest Workspace</a>
+</div>
 </header>
 <div class="intro"><div class="eyebrow">DEVELOPER AUTOMATION / HUMAN CONTROL</div><h1>Plan. Review. Execute with control.</h1><p>Connect a repository, create a hash-bound change proposal, review the exact approval context, and execute only allowlisted provider operations. Merge and arbitrary shell execution are disabled.</p></div>
 <p id="message" role="status" aria-live="polite">Loading workspace…</p>
@@ -282,6 +268,15 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 <div id="repositories" class="repo-list"><div class="empty">Load repositories from a connection.</div></div>
 </aside>
 <main class="main">
+<section class="panel deploy-control" id="deployment-control">
+<h2 class="section-title">00 / Deployment control <span class="pill" id="deployment-state">NO DEPLOYMENT · LOCKED</span></h2>
+<div class="deploy-actions" role="group" aria-label="Deployment mode">
+<button type="button" id="deployment-enable">DEPLOYMENT</button>
+<button type="button" id="deployment-disable" class="primary" aria-pressed="true">NO DEPLOYMENT</button>
+</div>
+<p class="hint" id="deployment-note" aria-live="polite">Safe mode is active. Automatic Cloudflare Pages Preview deployments are disabled; Production deployments remain disabled.</p>
+<p class="hint">DEPLOYMENT changes the workspace intent only. It does not deploy by itself; a protected server-side deploy action with commit verification and explicit confirmation is required.</p>
+</section>
 <section class="panel">
 <h2 class="section-title">03 / New approval request <span class="pill">No write before approval</span></h2>
 <form id="approval-form" class="stack">
@@ -323,6 +318,26 @@ const api=async(path,options={})=>{
 };
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const state={connections:[],repositories:[],approvals:[],selected:null};
+const deployMode={enabled:false};
+const deploymentEnable=$('#deployment-enable'),deploymentDisable=$('#deployment-disable');
+function renderDeploymentMode(){
+ const state=$('#deployment-state'),note=$('#deployment-note');
+ state.textContent=deployMode.enabled?'DEPLOYMENT · REQUEST MODE':'NO DEPLOYMENT · LOCKED';
+ deploymentEnable.classList.toggle('primary',deployMode.enabled);
+ deploymentEnable.setAttribute('aria-pressed',String(deployMode.enabled));
+ deploymentDisable.classList.toggle('primary',!deployMode.enabled);
+ deploymentDisable.setAttribute('aria-pressed',String(!deployMode.enabled));
+ note.textContent=deployMode.enabled
+  ?'Deployment intent selected for this browser session. No deployment has started; provider execution remains gated until the protected deploy endpoint is implemented.'
+  :'Safe mode is active. Automatic Cloudflare Pages Preview deployments are disabled; Production deployments remain disabled.';
+}
+deploymentEnable.addEventListener('click',()=>{
+ if(!confirm('Enable deployment intent for this browser session? This will not deploy anything.'))return;
+ deployMode.enabled=true;renderDeploymentMode();
+});
+deploymentDisable.addEventListener('click',()=>{deployMode.enabled=false;renderDeploymentMode()});
+renderDeploymentMode();
+
 function say(text){message.textContent=text}
 function renderConnections(){
  $('#connection-count').textContent=state.connections.length+' CONNECTED';
@@ -414,11 +429,7 @@ document.querySelector('.nav-links').addEventListener('click',e=>{
  const target=document.getElementById(button.dataset.navTarget);
  target?.scrollIntoView({behavior:'smooth',block:'start'});
 });
-$('#workspace-context').addEventListener('action',e=>{
- const value=e.detail.value;
- if(value==='workspace-current')say('Workspace: '+($('#workspace-name-label')?.textContent||'Guest Workspace')+' · Preview');
- if(value==='environment-preview')say('Environment: Preview / Draft. Production remains disabled.');
-});
+
 
 $('#new-project').addEventListener('click',()=>$('#new-approval-panel').scrollIntoView({behavior:'smooth',block:'start'}));
 $('#project-filter').addEventListener('click',()=>{const menu=$('#project-filter-menu');menu.classList.toggle('hidden');$('#project-filter').setAttribute('aria-expanded',String(!menu.classList.contains('hidden')));if(!menu.classList.contains('hidden'))menu.focus()});

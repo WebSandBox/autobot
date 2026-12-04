@@ -401,7 +401,24 @@ async function route(req,env) {
   if(!apiAuthorized&&!userSession)return err("Unauthorized",401);
   const workspaceId=userSession?`user:${userSession.user_id}`:ws(env);
   if(userSession&&!["GET","HEAD","OPTIONS"].includes(method)&&req.headers.get("x-csrf-token")!==userSession.csrf_token)return err("CSRF validation failed",403);
-  if(path==="/api/v1/integrations"&&method==="GET")return json({version:1,integrations:listIntegrations()});
+  if(path==="/api/v1/integrations"&&method==="GET"){
+    const integrations=listIntegrations().map(item=>{
+      const credentials=item.credentialNames.map(name=>({name,configured:typeof env[name]==="string"&&env[name].length>0}));
+      const missing=credentials.filter(item=>!item.configured).map(item=>item.name);
+      const hasAdapter=item.status==="adapter-ready";
+      const blocked=item.status==="disabled-until-approved";
+      return {
+        ...item,
+        credentials,
+        credentialsReady:missing.length===0,
+        missingCredentials:missing,
+        enabled:false,
+        canToggle:false,
+        connectionStatus:blocked?"disabled":hasAdapter?(missing.length?"needs-credentials":"available"):"adapter-required",
+      };
+    });
+    return json({version:1,integrations});
+  }
   if(path==="/api/v1/deployments/preview/status"&&method==="GET"){
     if(!userSession)return err("A signed-in browser session is required",401);
     const branch="feat/autobot-preview-http-smoke-0001";

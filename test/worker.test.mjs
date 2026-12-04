@@ -16,6 +16,21 @@ test("authenticated workspace can read integration catalog metadata",async()=>{
  assert.ok(body.integrations.some(item=>item.id==="ai-sdk-starter-xai"));
  assert.ok(body.integrations.some(item=>item.id==="vercel-multi-project-platform"));
  assert.equal(body.integrations.find(item=>item.id==="vercel-multi-project-platform").safety.productionEnabled,false);
+ assert.ok(body.integrations.some(item=>item.id==="personal-agent-template"));
+ assert.ok(body.integrations.some(item=>item.id==="paseo-vercel-sandbox"));
+ assert.ok(body.integrations.some(item=>item.id==="coding-agent-template"));
+ assert.ok(body.integrations.some(item=>item.id==="fx0"));
+});
+test("integration readiness reports credential presence without returning secret values",async()=>{
+ const configured={...env,XAI_API_KEY:"do-not-return-this-secret"};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/integrations",{headers:{authorization:"Bearer test-token"}}),configured);
+ assert.equal(r.status,200);
+ const body=await r.json();
+ const xai=body.integrations.find(item=>item.id==="ai-sdk-starter-xai");
+ assert.equal(xai.credentials.find(item=>item.name==="XAI_API_KEY").configured,true);
+ assert.equal(xai.enabled,false);
+ assert.equal(xai.canToggle,false);
+ assert.equal(JSON.stringify(body).includes("do-not-return-this-secret"),false);
 });
 test("connections requires bearer auth",async()=>{const r=await worker.fetch(new Request("https://worker.test/api/v1/connections"),env);assert.equal(r.status,401)});
 test("invalid bearer token is rejected",async()=>{const r=await worker.fetch(new Request("https://worker.test/api/v1/connections",{headers:{authorization:"Bearer bad"}}),env);assert.equal(r.status,401)});

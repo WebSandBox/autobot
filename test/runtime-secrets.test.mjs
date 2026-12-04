@@ -11,7 +11,7 @@ function vaultEnv(){
  };}};statement.all=async()=>({results:[...values.values()].map(({name,updated_at})=>({name,updated_at}))});statement.first=async()=>null;return statement;}};
  return {env:{AUTOBOT_API_TOKEN:"test-token",DB:db},values};
 }
-const adminHeaders={"authorization":"Bearer test-token","origin":"https://feat-autobot-login-register.autobot-staging-preview.pages.dev","content-type":"application/json"};
+const adminHeaders={"authorization":"Bearer test-token","origin":"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev","x-forwarded-host":"feat-autobot-preview-http-sm.autobot-8wh.pages.dev","content-type":"application/json"};
 
 test("runtime secrets status requires the staging admin token",async()=>{
  const {env}=vaultEnv();
@@ -29,7 +29,7 @@ test("runtime secrets are encrypted at rest and never returned to the client",as
  const {env,values}=vaultEnv();
  const secret="re_test_sensitive_value_123";
  const encryptionKey=btoa("12345678901234567890123456789012");
- const configValues={GITHUB_AUTH_CLIENT_ID:"github-client",GITHUB_AUTH_CLIENT_SECRET:secret,TOKEN_ENCRYPTION_KEY:encryptionKey,DASHBOARD_ORIGIN:"https://feat-autobot-login-register.autobot-staging-preview.pages.dev",WORKER_ORIGIN:"https://worker.autobot-staging-preview.workers.dev"};
+ const configValues={GITHUB_AUTH_CLIENT_ID:"github-client",GITHUB_AUTH_CLIENT_SECRET:secret,TOKEN_ENCRYPTION_KEY:encryptionKey,DASHBOARD_ORIGIN:"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev",WORKER_ORIGIN:"https://worker.autobot-staging-preview.workers.dev"};
  const save=await worker.fetch(new Request("https://worker.test/api/v1/admin/runtime-secrets/save",{method:"POST",headers:adminHeaders,body:JSON.stringify({values:configValues})}),env);
  assert.equal(save.status,200);
  const saved=await save.json();
@@ -41,17 +41,17 @@ test("runtime secrets are encrypted at rest and never returned to the client",as
  const statusBody=await status.json();
  assert.deepEqual(statusBody.configured.map(x=>x.name).sort(),["DASHBOARD_ORIGIN","GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","WORKER_ORIGIN"]);
  assert.doesNotMatch(JSON.stringify(statusBody),/re_test_sensitive_value_123/);
- const origin="https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
+ const origin="https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev";
  const oauth=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to="+encodeURIComponent(origin),{headers:{origin}}),env);
  assert.equal(oauth.status,302);
  assert.equal(new URL(oauth.headers.get("location")).searchParams.get("client_id"),"github-client");
- assert.equal(new URL(oauth.headers.get("location")).searchParams.get("redirect_uri"),origin+"/auth/github/callback");
+ assert.equal(new URL(oauth.headers.get("location")).searchParams.get("redirect_uri"),"https://autobot.ocodejs.id.vn/auth/github/callback");
  const connectionOAuth=await worker.fetch(new Request("https://worker.test/api/v1/oauth/github/start",{method:"POST",headers:adminHeaders}),env);
  assert.equal(connectionOAuth.status,200);
  const connectionOAuthBody=await connectionOAuth.json();
  const connectionAuthorization=new URL(connectionOAuthBody.authorization_url);
  assert.equal(connectionAuthorization.searchParams.get("client_id"),"github-client");
- assert.equal(connectionAuthorization.searchParams.get("redirect_uri"),"https://worker.autobot-staging-preview.workers.dev/oauth/github/callback");
+ assert.equal(connectionAuthorization.searchParams.get("redirect_uri"),"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev/oauth/github/callback");
 });
 
 test("runtime secrets API rejects unsupported keys and empty payloads",async()=>{

@@ -50,8 +50,15 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 .icon-button{width:42px;min-width:42px;padding:0;font-size:18px}
 .account-switch{display:inline-flex;align-items:center;gap:9px;min-height:40px;padding:7px 11px;background:#0b0d0f;border:1px solid var(--line);color:var(--fg);font-size:11px}
 .account-switch .chevrons{color:var(--muted);font-size:10px}
-.brand-grid{display:grid;grid-template-columns:repeat(3,4px);gap:3px;margin-left:auto;padding:5px}
-.brand-grid i{width:4px;height:4px;background:#dce3e8;display:block}
+.deploy-control{border-color:#46515b}
+.deploy-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px}
+.deploy-actions button{min-width:150px}
+.deploy-control .hint{margin:7px 0}
+.deploy-execution{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.deploy-execution .hint{flex:1 1 260px}
+.deploy-execution button{min-width:170px}
+@media(max-width:800px){.deploy-execution{display:grid;grid-template-columns:1fr}.deploy-execution button{width:100%}}
+@media(max-width:800px){.deploy-actions{display:grid;grid-template-columns:1fr 1fr}.deploy-actions button{min-width:0;width:100%;padding:8px 6px;font-size:10px}}
 .dashboard{display:grid;gap:14px;margin:14px 0 20px}
 .dashboard-tools{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;position:relative}#project-filter-menu{position:absolute;right:50px;top:calc(100% + 6px);z-index:20;width:min(220px,70vw);box-shadow:0 12px 28px rgba(0,0,0,.55)}
 .search-wrap{position:relative;min-width:0}
@@ -76,12 +83,21 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 .stat-cell{border:1px solid var(--line);background:#0b0e11;padding:14px;display:grid;gap:5px}
 .stat-cell strong{font-size:20px;letter-spacing:-.04em}
 .stat-cell small{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
-.auth-fallback{position:sticky;top:0;z-index:1000;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px 14px;background:#171719;border-bottom:1px solid #623d42;color:#e8e8e8;font:11px/1.5 ui-monospace,monospace;text-align:center}
-.auth-fallback .auth-copy{color:#d4bfc1}
-.auth-fallback .auth-signin{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#e6e6e6;color:#111;border-color:#e6e6e6;min-height:36px;padding:7px 12px}
-.auth-fallback .auth-retry{background:#202124;color:#f5f5f5;border-color:#555;min-height:36px;padding:7px 12px}
-.auth-fallback .auth-signin:hover{background:#fff}
-.auth-fallback .auth-retry:hover{border-color:#aaa;background:#2b2d30}
+.integration-list{display:grid;gap:0;margin-top:12px}
+.integration-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:15px 0;border-top:1px solid var(--line)}
+.integration-copy{min-width:0;display:grid;gap:6px}
+.integration-copy strong{font-size:12px;overflow-wrap:anywhere}
+.integration-copy small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.integration-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.integration-credentials{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.credential-chip{border:1px solid var(--line);padding:5px 7px;font-size:9px;color:var(--muted);overflow-wrap:anywhere}
+.credential-chip.configured{border-color:#526b37;color:var(--accent)}
+.integration-controls{display:grid;align-content:start;gap:6px;min-width:112px}
+.integration-controls button{min-height:36px;font-size:9px;padding:7px}
+.integration-controls button:disabled{opacity:.55}
+.integration-notice{font-size:10px;color:var(--warn);line-height:1.55}
+@media(max-width:800px){.integration-card{grid-template-columns:1fr}.integration-controls{grid-template-columns:1fr 1fr;min-width:0}.integration-controls button{width:100%}}
+
 @media(max-width:800px){
  .dashboard{margin:10px 0 14px;gap:11px}
  .dashboard-tools{grid-template-columns:minmax(0,1fr) 44px 44px}
@@ -91,13 +107,107 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
  .project-item .project-actions{gap:5px}
  .project-item .project-actions button{width:38px;min-width:38px;padding:0}
  .stat-grid{grid-template-columns:1fr}
- .auth-fallback{gap:8px;padding:11px 10px}
 }
 @media(prefers-reduced-motion:reduce){ui-drawer-content.nav-drawer{transition:none!important}}
 
 </style>
 <script>
-(()=>{const showAccessFallback=()=>{document.documentElement.style.visibility='visible';let notice=document.getElementById('auth-fallback');if(!notice){notice=document.createElement('div');notice.id='auth-fallback';notice.setAttribute('role','alert');notice.style.cssText='';notice.className='auth-fallback';notice.innerHTML='<span class="auth-copy">Unable to verify your session.</span><ui-button><a class="auth-signin" href="./login/">Open sign-in</a></ui-button><ui-button><button type="button" class="auth-retry" id="auth-retry">Retry</button></ui-button>';document.body.prepend(notice);document.getElementById('auth-retry').addEventListener('click',()=>location.reload())}};const controller=new AbortController();const fallbackTimer=setTimeout(showAccessFallback,6000);fetch('/api/v1/auth/session',{credentials:'include',cache:'no-store',signal:controller.signal}).then(r=>{if(!r.ok)throw Error('unauthenticated');return r.json()}).then(session=>{clearTimeout(fallbackTimer);if(!session.authenticated){location.replace('./login/');return}window.__AUTOBOT_SESSION__=session;document.documentElement.style.visibility='visible'}).catch(()=>{clearTimeout(fallbackTimer);showAccessFallback()})})();
+(()=>{
+  const SESSION_TIMEOUT_MS=6000;
+  const RETRY_DELAYS=[1500,3000];
+  let retryCount=0;
+  let retryTimer=null;
+
+  const setWorkspaceIdentity=session=>{
+    const user=session?.user||null;
+    const identity=user?(String(user.displayName||'').trim()||String(user.email||'').trim()):'Guest Workspace';
+    const guestLink=document.getElementById('dashboard-signin');
+    if(guestLink)guestLink.textContent=identity;
+  };
+
+  const actionBar=()=>document.querySelector('header .workspace-bar[aria-label="Workspace actions"]');
+
+  const ensureRetry=()=>{
+    const bar=actionBar();
+    if(!bar||document.getElementById('dashboard-session-retry'))return;
+    const button=document.createElement('button');
+    button.id='dashboard-session-retry';
+    button.type='button';
+    button.textContent='RETRY SESSION';
+    button.style.cssText='min-height:38px;padding:0 11px;font:10px ui-monospace,monospace';
+    button.addEventListener('click',()=>checkSession());
+    bar.append(button);
+  };
+
+  const removeRetry=()=>document.getElementById('dashboard-session-retry')?.remove();
+
+  const reveal=(session=null)=>{
+    window.__AUTOBOT_SESSION__=session;
+    window.__AUTOBOT_GUEST__=!session;
+    setWorkspaceIdentity(session);
+    document.documentElement.style.visibility='visible';
+    if(session)removeRetry();
+  };
+
+  window.__AUTOBOT_SESSION_EXPIRED__=()=>{
+    retryCount=0;
+    removeRetry();
+    reveal();
+  };
+
+  const transientFailure=()=>{
+    reveal(null);
+    ensureRetry();
+    if(retryCount<RETRY_DELAYS.length){
+      const delay=RETRY_DELAYS[retryCount++];
+      clearTimeout(retryTimer);
+      retryTimer=setTimeout(()=>checkSession(),delay);
+    }
+  };
+
+  async function checkSession(){
+    clearTimeout(retryTimer);
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),SESSION_TIMEOUT_MS);
+    try{
+      const response=await fetch('/api/v1/auth/session',{
+        credentials:'include',
+        cache:'no-store',
+        signal:controller.signal
+      });
+      if(response.status===401||response.status===403){
+        retryCount=0;
+        removeRetry();
+        reveal();
+        return;
+      }
+      if(!response.ok){
+        transientFailure();
+        return;
+      }
+      const session=await response.json();
+      if(session.authenticated&&session.user){
+        retryCount=0;
+        reveal(session);
+      }else{
+        retryCount=0;
+        removeRetry();
+        reveal();
+      }
+    }catch(error){
+      transientFailure();
+    }finally{
+      clearTimeout(timeout);
+    }
+  }
+
+  const start=()=>{
+    setWorkspaceIdentity(null);
+    checkSession();
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});
+  else start();
+})();
 </script>
 </head>
 <body>
@@ -123,16 +233,10 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 <div class="nav-foot">INTERNAL PREVIEW<br>Unpublished workspace · no production traffic</div>
 </ui-drawer-content>
 </ui-drawer>
-<ui-menu id="workspace-context">
-<ui-menu-trigger><button class="account-switch" type="button" aria-label="Workspace context">huynhthuongg <span class="chevrons">⌃⌄</span></button></ui-menu-trigger>
-<ui-menu-content>
-<ui-menu-group><ui-menu-group-label>Current workspace</ui-menu-group-label><ui-menu-item value="workspace-current">huynhthuongg</ui-menu-item></ui-menu-group>
-<ui-menu-separator></ui-menu-separator>
-<ui-menu-group><ui-menu-group-label>Environment</ui-menu-group-label><ui-menu-item value="environment-preview">Preview / Draft</ui-menu-item><ui-menu-item value="environment-production" disabled>Production · disabled</ui-menu-item></ui-menu-group>
-</ui-menu-content>
-</ui-menu>
 </div>
-<div class="workspace-bar"><div class="brand-grid" aria-label="AutoBot"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span class="meta">PREVIEW / DRAFT</span></div>
+<div class="workspace-bar" aria-label="Workspace actions">
+<a id="dashboard-signin" class="account-switch" href="./login/" aria-label="Guest Workspace sign in">Guest Workspace</a>
+</div>
 </header>
 <div class="intro"><div class="eyebrow">DEVELOPER AUTOMATION / HUMAN CONTROL</div><h1>Plan. Review. Execute with control.</h1><p>Connect a repository, create a hash-bound change proposal, review the exact approval context, and execute only allowlisted provider operations. Merge and arbitrary shell execution are disabled.</p></div>
 <p id="message" role="status" aria-live="polite">Loading workspace…</p>
@@ -147,6 +251,7 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 <ui-tabs-tab value="recent"><button type="button">Gần đây</button></ui-tabs-tab>
 <ui-tabs-tab value="usage"><button type="button">Cách sử dụng</button></ui-tabs-tab>
 <ui-tabs-tab value="notifications"><button type="button">Thông báo</button></ui-tabs-tab>
+<ui-tabs-tab value="integrations"><button type="button">Integrations</button></ui-tabs-tab>
 </ui-tabs-list>
 <ui-tabs-panel class="dashboard-view" id="recent-view" value="recent">
 <div class="panel">
@@ -170,6 +275,14 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 <ui-tabs-panel class="dashboard-view" id="notifications-view" value="notifications">
 <div class="panel"><h2 class="section-title">Thông báo <span class="pill">SYSTEM</span></h2><div class="activity-list"><div class="activity-item"><div class="activity-copy"><strong>Preview environment only</strong><small>Build and repository operations require review. No production release is enabled.</small></div><span class="pill">INFO</span></div></div></div>
 </ui-tabs-panel>
+<ui-tabs-panel class="dashboard-view" id="integrations-view" value="integrations">
+<div class="panel">
+<h2 class="section-title">Integration Center <span class="pill" id="integration-count">LOADING</span></h2>
+<p class="hint">Provider readiness and credential names only. Secret values are never returned to this page. Adapters remain disabled until implementation, tenant-scoped persistence and security review are complete.</p>
+<div class="stat-grid" id="integration-summary"><div class="stat-cell"><strong>—</strong><small>Integrations</small></div><div class="stat-cell"><strong>—</strong><small>Ready adapters</small></div><div class="stat-cell"><strong>—</strong><small>Enabled adapters</small></div></div>
+<div id="integration-list" class="integration-list"><div class="empty">Loading integration catalog…</div></div>
+</div>
+</ui-tabs-panel>
 </ui-tabs>
 </section>
 <div class="layout">
@@ -182,6 +295,19 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 <div id="repositories" class="repo-list"><div class="empty">Load repositories from a connection.</div></div>
 </aside>
 <main class="main">
+<section class="panel deploy-control" id="deployment-control">
+<h2 class="section-title">00 / Deployment control <span class="pill" id="deployment-state">NO DEPLOYMENT · LOCKED</span></h2>
+<div class="deploy-actions" role="group" aria-label="Deployment mode">
+<button type="button" id="deployment-enable">DEPLOYMENT</button>
+<button type="button" id="deployment-disable" class="primary" aria-pressed="true">NO DEPLOYMENT</button>
+</div>
+<p class="hint" id="deployment-note" aria-live="polite">Safe mode is active. Automatic Cloudflare Pages Preview deployments are disabled; Production deployments remain disabled.</p>
+<div class="deploy-execution hidden" id="deploy-execution">
+<p class="hint" id="deploy-checks">Check CI and exact branch commit before deploying.</p>
+<button type="button" id="deploy-preview-now" class="primary">DEPLOY PREVIEW</button>
+</div>
+<p class="hint">DEPLOYMENT unlocks a manual Preview request only. The Worker rechecks the branch HEAD and required CI checks; Production remains unavailable.</p>
+</section>
 <section class="panel">
 <h2 class="section-title">03 / New approval request <span class="pill">No write before approval</span></h2>
 <form id="approval-form" class="stack">
@@ -215,14 +341,84 @@ const api=async(path,options={})=>{
  const headers=new Headers(options.headers||{});
  if(options.body)headers.set('content-type','application/json');
  if(options.method&&options.method!=='GET')headers.set('x-csrf-token',csrf());
+ if(window.__AUTOBOT_GUEST__)throw Error('Sign in to enable repository and approval actions.');
  const response=await fetch(path,{...options,headers,credentials:'include',cache:'no-store'});
  const data=await response.json().catch(()=>({error:'Invalid server response'}));
- if(!response.ok)throw Error(data.error||('HTTP '+response.status));
+ if(!response.ok){if(response.status===401){window.__AUTOBOT_SESSION_EXPIRED__?.();throw Error('Session expired. Sign in to continue.')}throw Error(data.error||('HTTP '+response.status));}
  return data;
 };
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state={connections:[],repositories:[],approvals:[],selected:null};
+const state={connections:[],repositories:[],approvals:[],integrations:[],selected:null};
+const deployMode={enabled:false};
+const deploymentEnable=$('#deployment-enable'),deploymentDisable=$('#deployment-disable');
+function renderDeploymentMode(){
+ const state=$('#deployment-state'),note=$('#deployment-note');
+ state.textContent=deployMode.enabled?'DEPLOYMENT · REQUEST MODE':'NO DEPLOYMENT · LOCKED';
+ deploymentEnable.classList.toggle('primary',deployMode.enabled);
+ deploymentEnable.setAttribute('aria-pressed',String(deployMode.enabled));
+ deploymentDisable.classList.toggle('primary',!deployMode.enabled);
+ deploymentDisable.setAttribute('aria-pressed',String(!deployMode.enabled));
+ note.textContent=deployMode.enabled
+  ?'Deployment intent selected for this browser session. No deployment has started; provider execution remains gated until the protected deploy endpoint is implemented.'
+  :'Safe mode is active. Automatic Cloudflare Pages Preview deployments are disabled; Production deployments remain disabled.';
+}
+async function loadPreviewDeployStatus(){
+ const panel=$('#deploy-execution'),checks=$('#deploy-checks'),button=$('#deploy-preview-now');
+ panel.classList.remove('hidden');button.disabled=true;checks.textContent='Checking branch HEAD and required CI checks…';
+ try{
+  const result=await api('/api/v1/deployments/preview/status');
+  deployMode.commitSha=result.commit_sha;
+  const lines=(result.checks||[]).map(x=>x.name+': '+x.conclusion).join(' · ');
+  checks.textContent=result.branch+' @ '+result.commit_sha.slice(0,12)+' · '+lines+' · '+(result.deploy_available?'Cloudflare deploy API configured':'Cloudflare API token missing');
+  button.disabled=!result.ci_passed||!result.deploy_available;
+ }catch(error){checks.textContent=error.message;button.disabled=true}
+}
+deploymentEnable.addEventListener('click',async()=>{
+ if(!confirm('Enable manual Preview deployment for this browser session? No deployment starts until you press DEPLOY PREVIEW.'))return;
+ deployMode.enabled=true;renderDeploymentMode();await loadPreviewDeployStatus();
+});
+deploymentDisable.addEventListener('click',()=>{deployMode.enabled=false;$('#deploy-execution').classList.add('hidden');renderDeploymentMode()});
+$('#deploy-preview-now').addEventListener('click',async()=>{
+ if(!deployMode.enabled||!deployMode.commitSha)return;
+ if(!confirm('Deploy this exact verified commit to Cloudflare Pages Preview? Production will remain disabled.'))return;
+ const button=$('#deploy-preview-now');button.disabled=true;say('Submitting Preview deployment request…');
+ try{
+  const result=await api('/api/v1/deployments/preview',{method:'POST',body:JSON.stringify({commit_sha:deployMode.commitSha})});
+  $('#deploy-checks').textContent='Preview deployment queued · '+(result.url||result.deployment_id||result.commit_sha);
+  say('Preview deployment request accepted by Cloudflare.');
+ }catch(error){$('#deploy-checks').textContent=error.message;say(error.message);button.disabled=false}
+});
+renderDeploymentMode();
+
 function say(text){message.textContent=text}
+const integrationStatusLabel=status=>({
+  disabled:'DISABLED BY POLICY',
+  'needs-credentials':'NEEDS CREDENTIALS',
+  available:'AVAILABLE · NOT ENABLED',
+  'adapter-required':'ADAPTER REQUIRED',
+}[status]||String(status||'UNKNOWN').replaceAll('-',' ').toUpperCase());
+function renderIntegrations(){
+ const items=state.integrations;
+ const ready=items.filter(item=>item.connectionStatus==='available').length;
+ const enabled=items.filter(item=>item.enabled===true).length;
+ $('#integration-count').textContent=items.length+' CATALOGED';
+ $('#integration-summary').innerHTML=[
+  [''+items.length,'Integrations'],
+  [''+ready,'Ready adapters'],
+  [''+enabled,'Enabled adapters']
+ ].map(([value,label])=>'<div class="stat-cell"><strong>'+esc(value)+'</strong><small>'+esc(label)+'</small></div>').join('');
+ $('#integration-list').innerHTML=items.length?items.map(item=>{
+  const status=item.connectionStatus||item.status;
+  const credentials=(item.credentials||[]).map(credential=>'<span class="credential-chip '+(credential.configured?'configured':'')+'">'+esc(credential.name)+' · '+(credential.configured?'CONFIGURED':'MISSING')+'</span>').join('');
+  const source='<a href="'+esc(item.source)+'" target="_blank" rel="noopener">SOURCE ↗</a>';
+  const reason=item.canToggle?'Adapter activation requires an approved workspace policy.':'Execution adapter and tenant-scoped activation storage are not implemented yet.';
+  return '<article class="integration-card"><div class="integration-copy"><strong>'+esc(item.name)+'</strong><small>'+esc(item.category)+' · '+esc(item.runtime)+'</small><div class="integration-meta"><span class="pill '+(status==='available'?'approved':status==='disabled'?'rejected':'pending')+'">'+esc(integrationStatusLabel(status))+'</span><span class="pill">'+esc(item.status)+'</span>'+source+'</div><div class="integration-credentials">'+(credentials||'<span class="credential-chip">NO CREDENTIAL REQUIRED</span>')+'</div><small>'+esc((item.capabilities||[]).join(' · '))+'</small><div class="integration-notice">'+esc(item.notes||reason)+'</div></div><div class="integration-controls"><button type="button" disabled title="'+esc(reason)+'">'+(item.enabled?'DISABLE':'ENABLE')+'</button><button type="button" disabled title="Credential values are managed in the server-side secret store.">CONFIGURE</button></div></article>';
+ }).join(''):'<div class="empty">No integration metadata available.</div>';
+}
+async function loadIntegrations(){
+ try{const result=await api('/api/v1/integrations');state.integrations=result.integrations||[];renderIntegrations();}
+ catch(error){$('#integration-count').textContent='UNAVAILABLE';$('#integration-list').innerHTML='<div class="empty">'+esc(error.message)+'</div>';}
+}
 function renderConnections(){
  $('#connection-count').textContent=state.connections.length+' CONNECTED';
  $('#connections').innerHTML=state.connections.length?state.connections.map(c=>'<div class="provider"><strong>'+esc(c.provider_username)+' · '+esc(c.provider.toUpperCase())+'</strong><small>'+esc(c.scopes||'Scopes unavailable')+'</small><button data-load="'+esc(c.id)+'">LOAD REPOSITORIES</button> <button data-disconnect="'+esc(c.id)+'">DISCONNECT</button></div>').join(''):'<div class="empty">No provider connections. Connect GitHub or GitLab to continue.</div>';
@@ -313,11 +509,7 @@ document.querySelector('.nav-links').addEventListener('click',e=>{
  const target=document.getElementById(button.dataset.navTarget);
  target?.scrollIntoView({behavior:'smooth',block:'start'});
 });
-$('#workspace-context').addEventListener('action',e=>{
- const value=e.detail.value;
- if(value==='workspace-current')say('Workspace: huynhthuongg · Preview');
- if(value==='environment-preview')say('Environment: Preview / Draft. Production remains disabled.');
-});
+
 
 $('#new-project').addEventListener('click',()=>$('#new-approval-panel').scrollIntoView({behavior:'smooth',block:'start'}));
 $('#project-filter').addEventListener('click',()=>{const menu=$('#project-filter-menu');menu.classList.toggle('hidden');$('#project-filter').setAttribute('aria-expanded',String(!menu.classList.contains('hidden')));if(!menu.classList.contains('hidden'))menu.focus()});
@@ -335,6 +527,7 @@ const originalRenderRepositories=renderRepositories;
 renderRepositories=function(){originalRenderRepositories();renderProjectCards()};
 
 refresh();
+loadIntegrations();
 </script>
 </body>
 </html>

@@ -46,7 +46,7 @@ test("GitHub identity OAuth callback stays on the Pages origin for first-party c
  const db={prepare(){return {bind(){return {run:async()=>({meta:{changes:1}})}}}}};
  const key=btoa("12345678901234567890123456789012");
  const configured={...env,DB:db,GITHUB_AUTH_CLIENT_ID:"test-client-id",GITHUB_AUTH_CLIENT_SECRET:"test-client-secret",TOKEN_ENCRYPTION_KEY:key};
- const origin="https://feat-autobot-preview-http-smoke-0001.autobot-8wh.pages.dev";
+ const origin="https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev";
  const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to="+encodeURIComponent(origin),{headers:{origin}}),configured);
  assert.equal(r.status,302);
  const target=new URL(r.headers.get("location"));
@@ -57,7 +57,7 @@ test("GitHub identity OAuth callback stays on the Pages origin for first-party c
 test("custom AutoBot domain uses oauth.autobot.ai callback and allows ask.autobot.ai return",async()=>{
  const db={prepare(){return {bind(){return {run:async()=>({meta:{changes:1}})}}}}};
  const key=btoa("12345678901234567890123456789012");
- const configured={...env,DB:db,DASHBOARD_ORIGIN:"https://feat-autobot-preview-http-smoke-0001.autobot-8wh.pages.dev",GITHUB_AUTH_CLIENT_ID:"test-client-id",GITHUB_AUTH_CLIENT_SECRET:"test-client-secret",TOKEN_ENCRYPTION_KEY:key};
+ const configured={...env,DB:db,DASHBOARD_ORIGIN:"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev",GITHUB_AUTH_CLIENT_ID:"test-client-id",GITHUB_AUTH_CLIENT_SECRET:"test-client-secret",TOKEN_ENCRYPTION_KEY:key};
  const r=await worker.fetch(new Request("https://oauth.autobot.ai/auth/github/start?return_to=https%3A%2F%2Fask.autobot.ai"),configured);
  assert.equal(r.status,302);
  const target=new URL(r.headers.get("location"));
@@ -187,7 +187,7 @@ test("browser OAuth rejects unlisted Pages Preview origins",async()=>{
 });
 
 test("CORS allows only the configured Dashboard and first-party Ask origins",async()=>{
- const allowedOrigin="https://feat-autobot-preview-http-smoke-0001.autobot-8wh.pages.dev";
+ const allowedOrigin="https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev";
  const allowed=await worker.fetch(new Request("https://worker.test/api/health",{headers:{origin:allowedOrigin}}),env);
  assert.equal(allowed.headers.get("access-control-allow-origin"),allowedOrigin);
  const denied=await worker.fetch(new Request("https://worker.test/api/health",{headers:{origin:"https://random-branch.autobot-staging-preview.pages.dev"}}),env);
@@ -267,13 +267,13 @@ test("Preview deployment status requires a signed-in browser session",async()=>{
 test("Preview deployment execution fails closed when Cloudflare token is not configured",async()=>{
  const db={prepare(sql){return {bind(){return {first:async()=>({id:"session-1",user_id:"user-1",csrf_token:"csrf-1",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null})}}}}};
  const configured={...env,DB:db};
- const r=await worker.fetch(new Request("https://worker.test/api/v1/deployments/preview",{method:"POST",headers:{cookie:"autobot_session=preview-session",origin:"https://feat-autobot-preview-http-smoke-0001.autobot-8wh.pages.dev","x-csrf-token":"csrf-1","content-type":"application/json"},body:JSON.stringify({commit_sha:"a".repeat(40)})}),configured);
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/deployments/preview",{method:"POST",headers:{cookie:"autobot_session=preview-session",origin:"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev","x-csrf-token":"csrf-1","content-type":"application/json"},body:JSON.stringify({commit_sha:"a".repeat(40)})}),configured);
  assert.equal(r.status,503);
  assert.match((await r.json()).error,/CLOUDFLARE_PAGES_API_TOKEN/);
 });
 test("Preview deployment execution rejects invalid commit SHA before any provider request",async()=>{
  const db={prepare(sql){return {bind(){return {first:async()=>({id:"session-1",user_id:"user-1",csrf_token:"csrf-1",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null})}}}}};
  const configured={...env,DB:db,CLOUDFLARE_PAGES_API_TOKEN:"configured-only-for-test"};
- const r=await worker.fetch(new Request("https://worker.test/api/v1/deployments/preview",{method:"POST",headers:{cookie:"autobot_session=preview-session",origin:"https://feat-autobot-preview-http-smoke-0001.autobot-8wh.pages.dev","x-csrf-token":"csrf-1","content-type":"application/json"},body:JSON.stringify({commit_sha:"invalid"})}),configured);
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/deployments/preview",{method:"POST",headers:{cookie:"autobot_session=preview-session",origin:"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev","x-csrf-token":"csrf-1","content-type":"application/json"},body:JSON.stringify({commit_sha:"invalid"})}),configured);
  assert.equal(r.status,400);
 });

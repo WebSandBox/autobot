@@ -2,7 +2,7 @@ name: AutoBot Worker Tests
 
 on:
   pull_request:
-    branches: [main, feat/autobot-premium-dashboard, feat/approval-gate-d1-0007]
+    branches: [main, feat/autobot-premium-dashboard, feat/approval-gate-d1-0007, feat/autobot-ui-spec-v1]
     paths:
       - "worker/**"
       - "test/**"

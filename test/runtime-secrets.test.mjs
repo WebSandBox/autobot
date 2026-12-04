@@ -45,7 +45,7 @@ test("runtime secrets are encrypted at rest and never returned to the client",as
  const oauth=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to="+encodeURIComponent(origin),{headers:{origin}}),env);
  assert.equal(oauth.status,302);
  assert.equal(new URL(oauth.headers.get("location")).searchParams.get("client_id"),"github-client");
- assert.equal(new URL(oauth.headers.get("location")).searchParams.get("redirect_uri"),origin+"/auth/github/callback");
+ assert.equal(new URL(oauth.headers.get("location")).searchParams.get("redirect_uri"),"https://autobot.ocodejs.id.vn/auth/github/callback");
  const connectionOAuth=await worker.fetch(new Request("https://worker.test/api/v1/oauth/github/start",{method:"POST",headers:adminHeaders}),env);
  assert.equal(connectionOAuth.status,200);
  const connectionOAuthBody=await connectionOAuth.json();

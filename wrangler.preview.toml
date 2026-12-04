@@ -7,7 +7,6 @@ account_id = "a5dceea69760dfd41a3e906bd598a219"
 
 [vars]
 WORKER_ORIGIN = "https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev"
-OAUTH_CALLBACK_ORIGIN = "https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev"
 
 [[d1_databases]]
 binding = "DB"

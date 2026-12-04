@@ -718,7 +718,7 @@ async function route(req,env) {
   return err("Not found",404);
 }
 export default { async fetch(req,env) {
-  const origin=req.headers.get("origin")||"", allowed=origin===(env.DASHBOARD_ORIGIN||DEFAULT_DASHBOARD_ORIGIN)||origin==="https://ask.autobot.ai";
+  const origin=req.headers.get("origin")||"", allowed=isAllowedDashboardOrigin(origin,env.DASHBOARD_ORIGIN||DEFAULT_DASHBOARD_ORIGIN);
   const headers=new Headers();
   if(allowed){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-methods","GET,POST,DELETE,OPTIONS");headers.set("access-control-allow-headers","authorization,content-type,x-csrf-token");headers.set("access-control-allow-credentials","true");headers.set("vary","Origin");}
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers});

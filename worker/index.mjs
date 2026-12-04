@@ -107,7 +107,12 @@ async function adminAuthorized(req,env) {
 }
 
 const ws = env => env.AUTOBOT_WORKSPACE_ID || "staging-default";
-const callback = async (p,env) => `${(await getRuntimeValue(env,"WORKER_ORIGIN")) || "https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev"}/oauth/${p}/callback`;
+const callback = async (p,env) => {
+  const configured=env.OAUTH_CALLBACK_ORIGIN||CANONICAL_DASHBOARD_ORIGIN;
+  const origin=new URL(configured).origin;
+  if(!isAllowedDashboardOrigin(origin))throw Error("OAuth callback origin is not an approved AutoBot origin");
+  return `${origin}/oauth/${p}/callback`;
+};
 async function aesKey(env) {
   const configured=await getRuntimeValue(env,"TOKEN_ENCRYPTION_KEY");
   if(!configured)throw Error("Encryption key missing");

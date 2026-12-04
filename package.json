@@ -1,14 +1,14 @@
 {
-  "name": "websandbox-autobot",
-  "private": true,
+  "name": "autobot-staging",
   "version": "0.3.0",
+  "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
-    "check": "node --check worker/index.mjs && node --test"
+    "test": "node --test tests/*.test.mjs",
+    "check:worker": "node --check worker/worker.js && node --check worker/policy.mjs"
   },
-  "engines": {
-    "node": ">=22"
+  "dependencies": {
+    "@primer/css": "17.0.1"
   },
   "license": "MIT",
   "dependencies": {

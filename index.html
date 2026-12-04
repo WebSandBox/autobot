@@ -49,6 +49,104 @@ input[type=text],input[type=password],input[type=url]{width:100%;padding:11px;bo
 @media(max-width:520px){textarea,input[type=text],input[type=password],input[type=url]{font-size:16px!important;-webkit-text-size-adjust:100%}}
 @media(max-width:520px){header{height:56px;min-height:56px;padding:0 12px;padding-top:env(safe-area-inset-top)}.brand{gap:8px;font-size:10px}.brandmark{width:26px;height:26px}main{width:100%;padding:10px 10px max(10px,env(safe-area-inset-bottom));gap:0}.welcome{min-height:0;padding:16px 12px}.welcome h1{font-size:22px}.sub{font-size:12px}.composer{width:100%;flex:none;padding:8px}.composer-tools{gap:8px}.tool-left{flex:1;min-width:0;gap:6px}.tool-right{flex:none;gap:6px}.hint{font-size:9px}.tool-left .hint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}.icon-button{padding:8px}#upload{width:82px;min-width:82px;height:30px;min-height:30px;padding:0 7px;font-size:9px}#upload svg{width:12px;height:12px}#send{width:48px;min-width:48px;height:32px;min-height:32px;margin-left:2px;padding:0;font-size:16px}.suggestions{gap:6px}.suggest{padding:8px 9px}}@media(max-height:520px){main{padding-top:6px;padding-bottom:max(6px,env(safe-area-inset-bottom))}.welcome{padding:8px}.hero-mark{width:38px;height:38px;margin-bottom:8px}.welcome h1{font-size:19px}.sub{margin-top:5px}.composer textarea{min-height:44px;max-height:96px}}
 </style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+<a class="brand" href="#overview"><span class="mark">A</span><span><b>AGENT AUTORUN</b><small>WEBSANDBOX / WORKSPACE</small></span></a>
+<div class="navlabel">WORKSPACE</div>
+<nav class="nav"><a class="active" href="#overview"><span>◫</span>Overview</a><a href="#markdown"><span>⌘</span>Markdown tasks</a><a href="#runs"><span>≋</span>Run logs</a><a href="#agents"><span>◇</span>Agents</a><a href="#policy"><span>⊞</span>Execution policy</a></nav>
+<div class="sidefoot" id="backend-indicator"><i></i>API DISCONNECTED<br><br>SAFE SANDBOX · TOKEN AUTH</div>
+</aside>
+<main class="main">
+<header class="top"><div class="crumb">WebSandBox / <b>Agent Autorun</b></div><span class="env" id="runtime-badge">PREVIEW · API DISCONNECTED</span></header>
+<div class="content" id="overview">
+<div class="head"><div><div class="eyebrow">Markdown-first autonomous workflow</div><h1>Agent control center</h1><p>Viết yêu cầu bằng Markdown, chọn agent, kiểm tra quyền và theo dõi từng bước thực thi.</p></div><div class="actions"><button class="btn" id="reset">RESET DEMO</button><button class="btn primary" id="queue">＋ QUEUE TASK</button></div></div>
+<div class="notice" id="runtime-notice"><b>STATIC PREVIEW</b> Dashboard tĩnh được host riêng. Kết nối Cloudflare Worker staging để lưu task, lập kế hoạch validation và theo dõi audit events. GitHub Actions runner chỉ chạy bộ kiểm tra cố định; không thực thi prompt như shell. Không nhập token vào URL hoặc chia sẻ token.</div>
+<section class="panel" style="margin-bottom:18px;padding:13px">
+<div class="eyebrow">BACKEND CONNECTION</div>
+<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:9px">
+<input id="api-url" aria-label="Worker API URL" value="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev" placeholder="https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
+<input id="api-token" aria-label="API Token" type="password" autocomplete="off" placeholder="Bearer token (not stored)" style="min-width:0;background:#090e14;border:1px solid #354252;color:var(--text);padding:9px;font:10px var(--mono)">
+<button class="btn" id="connect-api">CONNECT API</button><button class="btn" id="orchestrate">RUN 3 AGENTS</button>
+</div>
+<p class="hint" id="api-status" style="margin-top:8px">Disconnected · Token chỉ lưu trong bộ nhớ tab hiện tại. Worker giữ secret AUTOBOT_API_TOKEN phía server; không gửi token qua chat.</p>
+</section>
+<section class="panel" id="approval-panel" style="margin-bottom:18px;padding:13px"><div class="panelhead"><b>APPROVAL GATE</b><small id="approval-count">NO ACTIVE TASK</small></div><div id="approval-list" class="hint">Run an orchestration task to review proposed changes. No patch is applied automatically.</div><div class="eyebrow" style="margin-top:12px">PROPOSED UNIFIED DIFF</div><pre id="diff-preview" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;background:#080b10;border:1px solid var(--line);padding:12px;color:var(--muted);font:10px/1.6 var(--mono)">No diff artifact available.</pre></section>
+<div class="stats"><div class="stat"><label>TASKS TODAY</label><strong id="tasks">08</strong><small>Markdown task queue</small></div><div class="stat"><label>SUCCESSFUL RUNS</label><strong>06</strong><small>Demo telemetry</small></div><div class="stat"><label>REGISTERED AGENTS</label><strong>03</strong><small>Planner · Coder · Reviewer</small></div><div class="stat"><label>APPROVAL GATES</label><strong>02</strong><small>Write access · deploy</small></div></div>
+<div class="section" id="markdown"><h2>01 / MARKDOWN TASK WORKSPACE</h2><span>task.md · source + live preview</span></div>
+<div class="workspace">
+<section class="panel"><div class="panelhead"><b>NEW TASK / SPECIFICATION</b><small>MARKDOWN · UTF-8</small></div>
+<div class="tabs"><button class="tab active" id="edit-tab">EDITOR</button><button class="tab" id="preview-tab">PREVIEW</button><div class="tabtools"><button id="copy">COPY</button><button id="format">FORMAT</button></div></div>
+<div class="editorgrid"><div class="pane" id="source-pane"><div class="panetitle">TASK.MD / SOURCE</div><textarea id="md" spellcheck="false">---
+title: "Audit project and run tests"
+agent: coder
+mode: manual
+repository: WebSandBox/autobot
+ref: main
+risk: low
+permissions:
+  - read
+  - test
+  - build
+---
+
+# Objective
+
+Review the repository and validate the current application state.
+
+## Tasks
+
+- [ ] Inspect project structure
+- [ ] Run the existing test suite
+- [ ] Run the production build
+- [ ] Summarize failures and recommended fixes
+
+## Execution rules
+
+- Do not modify production resources.
+- Do not expose secrets or environment variables.
+- Stop and request approval before destructive actions.
+
+## Expected output
+
+Return a Markdown report with:
+- Summary
+- Test and build results
+- Relevant log excerpts
+- Follow-up actions</textarea></div><div class="pane" id="render-pane"><div class="panetitle">RENDERED MARKDOWN / LIVE</div><div class="preview" id="rendered"></div></div></div>
+<div class="editorfoot"><span id="words">0 WORDS · 0 LINES</span><span>FRONTMATTER + GFM SUBSET</span></div></section>
+<section class="panel"><div class="panelhead"><b>RUN CONFIGURATION</b><small>POLICY CONTROL</small></div><div class="controls">
+<div class="field"><label>ASSIGNED AGENT</label><select id="agent"><option value="planner">Planner — task decomposition</option><option value="coder" selected>Coder — code & tests</option><option value="reviewer">Reviewer — audit & report</option></select></div>
+<div class="field"><label>EXECUTION MODE</label><select id="mode"><option value="manual">Manual approval</option><option value="autorun" selected>Autorun — allowed commands</option><option value="plan">Plan only — no execution</option></select></div>
+<div class="field"><label>SAFE COMMAND CATALOG</label><select id="command-id"><option value="node-version">Node.js version · node --version</option><option value="npm-version">npm version · npm --version</option><option value="git-version">Git version · git --version</option><option value="workspace-list">Sandbox file listing</option></select></div>\n<div class="field"><label>WORKSPACE TARGET</label><select id="target"><option>Current repository / feature branch</option><option>Isolated temporary workspace</option><option>Markdown only / no repository</option></select></div>
+<div class="policy" id="policy"><div class="eyebrow">ACTIVE GUARDRAILS</div><div class="policyrow"><span>Read repository files</span><b>ALLOW</b></div><div class="policyrow"><span>Run tests / lint</span><b>ALLOW</b></div><div class="policyrow"><span>Build artifacts</span><b>ALLOW</b></div><div class="policyrow"><span>Write / delete files</span><b class="warn">APPROVAL</b></div><div class="policyrow"><span>Secrets / production / deploy</span><b class="warn">DENY</b></div></div>
+<div class="runbuttons"><button class="btn" id="plan">GENERATE PLAN</button><button class="btn primary" id="run">QUEUE RUN →</button></div>
+<p class="hint">Autorun chỉ chạy command thuộc allowlist phía backend. Ghi/xóa file, truy cập secret, deploy hoặc thay đổi production cần approval gate hoặc bị từ chối.</p>
+</div></section></div>
+<div class="section" id="runs"><h2>02 / EXECUTION STREAM</h2><span id="log-count">4 EVENTS</span></div>
+<div class="lower"><section class="panel"><div class="panelhead"><b>RUN LOGS / EVENT FEED</b><div class="filters"><button class="filter active" data-filter="all">ALL</button><button class="filter" data-filter="info">INFO</button><button class="filter" data-filter="ok">OK</button><button class="filter" data-filter="warn">WARN</button></div></div><div class="logs" id="logs">
+<div class="log" data-level="info"><span class="logtime">03:12:04</span><span class="loglevel info">INFO</span><span class="logmsg">Workspace initialized · preview session</span></div>
+<div class="log" data-level="ok"><span class="logtime">03:12:05</span><span class="loglevel ok">SUCCESS</span><span class="logmsg">Markdown parser ready · task loaded</span></div>
+<div class="log" data-level="warn"><span class="logtime">03:12:06</span><span class="loglevel warn">NOTICE</span><span class="logmsg">Runner not connected · execution simulated</span></div>
+<div class="log" data-level="info"><span class="logtime">03:12:07</span><span class="loglevel info">INFO</span><span class="logmsg">Policy loaded · read, test, build allowed in preview</span></div>
+</div></section>
+<section class="panel" id="agents"><div class="panelhead"><b>AGENT POOL</b><small>3 REGISTERED</small></div><div style="padding:5px 13px">
+<div class="agent"><div class="agenticon">P</div><div class="agentinfo"><b>Planner</b><small>Decompose · prioritize · plan</small></div><span class="ready">READY</span></div>
+<div class="agent"><div class="agenticon">C</div><div class="agentinfo"><b>Coder</b><small>Implement · test · build</small></div><span class="ready">READY</span></div>
+<div class="agent"><div class="agenticon">R</div><div class="agentinfo"><b>Reviewer</b><small>Audit · security · report</small></div><span class="ready">READY</span></div>
+<p class="hint">Agent adapters, model providers and isolated execution workers are not connected in this static preview.</p></div></section></div>
+<div class="section"><h2>03 / MARKDOWN + AGENT CAPABILITIES</h2><span>AUTHOR · RUN · INSPECT · EXPORT</span></div>
+<div class="features">
+<article class="feature"><b>01 / AUTHOR</b><h3>Markdown + Frontmatter</h3><p>Task metadata, headings, checklists, code fences, tables and expected output.</p></article>
+<article class="feature"><b>02 / ORCHESTRATE</b><h3>Multi-agent routing</h3><p>Planner → Coder → Reviewer with ownership and handoff events.</p></article>
+<article class="feature"><b>03 / EXECUTE</b><h3>Allowlisted commands</h3><p>Policy-based runner with timeout, workspace isolation and approval gates.</p></article>
+<article class="feature"><b>04 / OBSERVE</b><h3>Structured run logs</h3><p>Timestamp, severity, agent, command, exit code and expandable output.</p></article>
+<article class="feature"><b>05 / REVIEW</b><h3>Diff & artifacts</h3><p>Inspect file changes, test reports and generated Markdown before accepting.</p></article>
+<article class="feature"><b>06 / CONTROL</b><h3>Audit & permissions</h3><p>Run cancellation, approval history, secret redaction and audit trail.</p></article>
+</div>
+<footer class="footer"><span>WEBSANDBOX / AGENT AUTORUN · AGENT RUNTIME / PREVIEW</span><span>ISOLATED RUNNER REQUIRED · NO PRODUCTION ACCESS</span></footer>
+</div></main></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
 (()=>{const API='';document.documentElement.style.visibility='hidden';fetch(API+'/api/v1/auth/session',{credentials:'include',cache:'no-store'}).then(r=>{if(!r.ok)throw Error('unauthenticated');return r.json()}).then(session=>{if(!session.authenticated)throw Error('unauthenticated');document.documentElement.style.visibility='visible';window.__AUTOBOT_SESSION__=session}).catch(()=>location.replace('./login/'))})();
 </script>

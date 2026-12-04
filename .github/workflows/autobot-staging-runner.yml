@@ -4,8 +4,13 @@ on:
   push:
     branches:
       - preview/autobot-staging
+      - feat/task-reliability-v2
     paths:
       - index.html
+      - worker/**
+      - migrations/**
+      - tests/**
+      - package.json
       - .github/workflows/autobot-staging-runner.yml
 
 permissions:
@@ -13,49 +18,26 @@ permissions:
   id-token: write
 
 concurrency:
-  group: autobot-staging-runner
+  group: autobot-staging-reliability
   cancel-in-progress: false
 
 jobs:
-  validate-and-claim:
-    name: Validate dashboard and claim staging task
+  validate-and-exercise:
+    name: Validate code and exercise staging Task reliability
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
-      - name: Checkout staging branch
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Check inline JavaScript syntax
-        shell: bash
+      - name: Run policy tests and syntax checks
         run: |
-          node <<'NODE'
-          const fs = require('node:fs');
-          const os = require('node:os');
-          const path = require('node:path');
-          const { spawnSync } = require('node:child_process');
-          const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-            .map(match => match[1])
-            .filter(source => source.trim());
-          if (!scripts.length) throw new Error('No inline JavaScript found in index.html');
-          for (let i = 0; i < scripts.length; i++) {
-            const file = path.join(os.tmpdir(), `autobot-inline-${i + 1}.js`);
-            fs.writeFileSync(file, scripts[i]);
-            const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
-            if (result.status !== 0) {
-              process.stderr.write(result.stderr || result.stdout);
-              process.exit(result.status || 1);
-            }
-          }
-          console.log(`JavaScript syntax OK: ${scripts.length} inline script(s)`);
-          NODE
-
-      - name: Authenticate with GitHub OIDC and claim one staging task
+          npm test
+          npm run check:worker
+          grep -q "ALTER TABLE tasks ADD COLUMN lease_token" migrations/0002_task_reliability_v2.sql
+          grep -q "CREATE INDEX idx_tasks_lease_expiry" migrations/0002_task_reliability_v2.sql
+      - name: Exercise staging API, lease fencing, retry and reaper
         uses: actions/github-script@v7
         env:
           AUTOBOT_STAGING_URL: https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev
@@ -63,265 +45,96 @@ jobs:
         with:
           script: |
             const base = process.env.AUTOBOT_STAGING_URL;
-            const apiToken = process.env.AUTOBOT_API_TOKEN;
-            if (!apiToken) {
-              throw new Error('Missing repository secret AUTOBOT_API_TOKEN. Add it in Settings > Secrets and variables > Actions.');
-            }
-            const apiResponse = await fetch(`${base}/api/v1/tasks`, {
-              headers: { authorization: `Bearer ${apiToken}` }
-            });
-            if (!apiResponse.ok) {
-              throw new Error(`Worker API token check failed: HTTP ${apiResponse.status}. Response body intentionally omitted.`);
-            }
-            const apiPayload = await apiResponse.json();
-            if (!apiPayload || !Array.isArray(apiPayload.tasks)) {
-              throw new Error('Worker API returned an unexpected task-list payload.');
-            }
-            if (apiPayload.tasks.some(task => ['queued', 'running'].includes(task.status))) {
-              throw new Error('Staging queue already contains a pending task; refusing to claim unrelated work.');
-            }
-            core.info('Repository secret accepted; staging queue is clear for an isolated smoke test.');
+            const token = process.env.AUTOBOT_API_TOKEN;
+            if (!token) throw new Error('Missing AUTOBOT_API_TOKEN repository secret.');
+            const apiHeaders = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
+            const bad = await fetch(`${base}/api/v1/tasks`, { headers: { authorization: 'Bearer invalid-staging-token' } });
+            if (bad.status !== 401) throw new Error(`Invalid token expected 401, got ${bad.status}`);
+            const missing = await fetch(`${base}/api/v1/tasks/00000000-0000-4000-8000-000000000000`, { headers: apiHeaders });
+            if (missing.status !== 404) throw new Error(`Unknown Task expected 404, got ${missing.status}`);
+            const health = await fetch(`${base}/health`);
+            if (!health.ok) throw new Error(`Worker health failed: ${health.status}`);
+            const healthBody = await health.json();
+            if (healthBody.reliability !== 'lease-heartbeat-retry-v2') throw new Error('Staging Worker is not running reliability v2.');
 
-            const apiHeaders = {
-              authorization: `Bearer ${apiToken}`,
-              'content-type': 'application/json'
+            const oidc = await core.getIDToken('websandbox-autobot-staging');
+            const oidcClaims = JSON.parse(Buffer.from(oidc.split('.')[1], 'base64url').toString('utf8'));
+            core.info('OIDC claim diagnostics: ' + JSON.stringify({ iss: oidcClaims.iss, aud: oidcClaims.aud, repository: oidcClaims.repository, ref: oidcClaims.ref, workflow_ref: oidcClaims.workflow_ref, event_name: oidcClaims.event_name, exp: oidcClaims.exp, nbf: oidcClaims.nbf }));
+            const runnerId = `github-actions-${context.runId}`;
+            const runnerHeaders = { authorization: `Bearer ${oidc}`, 'content-type': 'application/json', 'x-runner-id': runnerId };
+            const create = async title => {
+              const r = await fetch(`${base}/api/v1/tasks`, { method: 'POST', headers: apiHeaders, body: JSON.stringify({ title, prompt: 'Reliability integration probe only. Do not execute prompt text as code.' }) });
+              const t = await r.json(); if (!r.ok || !t.id) throw new Error(`Create Task failed: HTTP ${r.status}`);
+              const q = await fetch(`${base}/api/v1/tasks/${t.id}/run`, { method: 'POST', headers: apiHeaders, body: '{}' });
+              if (!q.ok) throw new Error(`Queue Task failed: HTTP ${q.status}`);
+              return t.id;
             };
-            const prompt = 'Staging lifecycle smoke test only: verify task creation, queue, runner claim and completion. Do not execute shell commands, modify repository files, deploy, or run the prompt as code.';
-            const createResponse = await fetch(`${base}/api/v1/tasks`, {
-              method: 'POST',
-              headers: apiHeaders,
-              body: JSON.stringify({ title: `Staging lifecycle smoke test ${context.runId}`, prompt })
-            });
-            const createText = await createResponse.text();
-            if (!createResponse.ok) {
-              throw new Error(`Staging task create failed: HTTP ${createResponse.status} ${createText}`);
-            }
-            const created = JSON.parse(createText);
-            if (!created.id || created.status !== 'created') {
-              throw new Error('Worker did not return a newly created task.');
-            }
-            core.info(`Created isolated staging task ${created.id}`);
-
-            const queueResponse = await fetch(`${base}/api/v1/tasks/${created.id}/run`, {
-              method: 'POST',
-              headers: apiHeaders,
-              body: '{}'
-            });
-            const queueText = await queueResponse.text();
-            if (!queueResponse.ok) {
-              throw new Error(`Staging task queue failed: HTTP ${queueResponse.status} ${queueText}`);
-            }
-            const queued = JSON.parse(queueText);
-            if (queued.id !== created.id || queued.status !== 'queued') {
-              throw new Error('Task was not queued as expected.');
-            }
-            core.info(`Queued staging task ${created.id}`);
-
-            const token = await core.getIDToken('websandbox-autobot-staging');
-            const runnerHeaders = {
-              authorization: `Bearer ${token}`,
-              'content-type': 'application/json',
-              'x-runner-id': `github-actions-${context.runId}`
+            const claim = async taskId => {
+              const r = await fetch(`${base}/internal/runner/claim`, { method: 'POST', headers: runnerHeaders, body: JSON.stringify(taskId ? { taskId } : {}) });
+              if (!r.ok) throw new Error(`Claim failed: HTTP ${r.status}`);
+              return r.json();
             };
-            const claimResponse = await fetch(`${base}/internal/runner/claim`, {
-              method: 'POST',
-              headers: runnerHeaders,
-              body: '{}'
-            });
-            const claimText = await claimResponse.text();
-            if (!claimResponse.ok) {
-              throw new Error(`Staging OIDC claim failed: HTTP ${claimResponse.status} ${claimText}`);
+            const complete = async (id, leaseToken, status, extra = {}) =>
+              fetch(`${base}/internal/runner/complete`, { method: 'POST', headers: runnerHeaders, body: JSON.stringify({ id, leaseToken, status, ...extra }) });
+
+            const lifecycleId = await create(`Reliability lifecycle ${context.runId}`);
+            const firstClaim = await claim(lifecycleId);
+            if (firstClaim.job?.id !== lifecycleId || !firstClaim.leaseToken) throw new Error('Claim did not return Task + lease token.');
+            const duplicate = await claim(lifecycleId);
+            if (duplicate.job) throw new Error('Sequential duplicate claim returned an already-running Task.');
+            const heartbeat = await fetch(`${base}/internal/runner/heartbeat`, { method: 'POST', headers: runnerHeaders, body: JSON.stringify({ id: lifecycleId, leaseToken: firstClaim.leaseToken }) });
+            if (!heartbeat.ok) throw new Error(`Valid heartbeat failed: HTTP ${heartbeat.status}`);
+            const done = await complete(lifecycleId, firstClaim.leaseToken, 'succeeded', { output: 'Lease lifecycle passed.' });
+            if (!done.ok) throw new Error(`Lease completion failed: HTTP ${done.status}`);
+            core.info('PASS: claim, duplicate claim guard, heartbeat and completion.');
+
+            const retryId = await create(`Retry/backoff probe ${context.runId}`);
+            const retryFirst = await claim(retryId);
+            if (retryFirst.job?.id !== retryId) throw new Error('Retry probe was not claimed.');
+            const failed = await complete(retryId, retryFirst.leaseToken, 'failed', { error: 'Intentional staging retry probe.', errorCode: 'TEST_RETRY' });
+            if (!failed.ok) throw new Error(`Failure completion failed: HTTP ${failed.status}`);
+            const failedBody = await failed.json();
+            if (failedBody.status !== 'queued' || !failedBody.next_retry_at) throw new Error('Failure did not schedule a delayed retry.');
+            const tooSoon = await claim(retryId);
+            if (tooSoon.job) throw new Error('Backoff was bypassed; retry was claimable too early.');
+            await new Promise(resolve => setTimeout(resolve, 7000));
+            const retrySecond = await claim(retryId);
+            if (retrySecond.job?.id !== retryId || retrySecond.job.attempt_count !== 2) throw new Error('Task did not become claimable after backoff.');
+            const staleCompletion = await complete(retryId, retryFirst.leaseToken, 'succeeded', { output: 'stale runner must be rejected' });
+            if (staleCompletion.status !== 409) throw new Error(`Stale lease expected 409, got ${staleCompletion.status}`);
+            const retryDone = await complete(retryId, retrySecond.leaseToken, 'succeeded', { output: 'Retry attempt succeeded.' });
+            if (!retryDone.ok) throw new Error('Second attempt completion failed.');
+            core.info('PASS: bounded retry, backoff and stale-token fencing.');
+
+            const permanentId = await create(`Permanent failure probe ${context.runId}`);
+            const permanentClaim = await claim(permanentId);
+            if (permanentClaim.job?.id !== permanentId) throw new Error('Permanent failure probe was not claimed.');
+            const permanentFail = await complete(permanentId, permanentClaim.leaseToken, 'failed', { error: 'Invalid credential probe.', errorCode: 'AUTH_INVALID' });
+            if (!permanentFail.ok) throw new Error(`Permanent failure completion failed: HTTP ${permanentFail.status}`);
+            const permanentBody = await permanentFail.json();
+            if (permanentBody.status !== 'failed' || permanentBody.next_retry_at !== null) throw new Error('Permanent error class should not be retried.');
+            if ((await claim(permanentId)).job) throw new Error('Non-retryable Task became claimable again.');
+            core.info('PASS: permanent auth/configuration failures bypass retry.');
+
+            const timeoutId = await create(`Lease expiry/reaper probe ${context.runId}`);
+            const expiredClaim = await claim(timeoutId);
+            if (expiredClaim.job?.id !== timeoutId) throw new Error('Lease expiry probe was not claimed.');
+            await new Promise(resolve => setTimeout(resolve, 32000));
+            const sweepClaim = await claim(timeoutId);
+            if (sweepClaim.job) throw new Error('Expired Task should be scheduled for backoff before reclaim.');
+            await new Promise(resolve => setTimeout(resolve, 7000));
+            const reclaimed = await claim(timeoutId);
+            if (reclaimed.job?.id !== timeoutId || reclaimed.job.attempt_count !== 2) throw new Error('Reaper did not requeue expired lease for retry.');
+            const expiredToken = await complete(timeoutId, expiredClaim.leaseToken, 'succeeded', { output: 'expired runner must be rejected' });
+            if (expiredToken.status !== 409) throw new Error(`Expired lease completion expected 409, got ${expiredToken.status}`);
+            const final = await complete(timeoutId, reclaimed.leaseToken, 'succeeded', { output: 'Reclaimed Task completed.' });
+            if (!final.ok) throw new Error('Reclaimed Task completion failed.');
+            core.info('PASS: lease expiry, reaper reclamation and expired-token fencing.');
+
+            const expectedFinalStates = [[lifecycleId, 'succeeded'], [retryId, 'succeeded'], [permanentId, 'failed'], [timeoutId, 'succeeded']];
+            for (const [id, expectedStatus] of expectedFinalStates) {
+              const r = await fetch(`${base}/api/v1/tasks/${id}`, { headers: apiHeaders });
+              const body = await r.json();
+              if (!r.ok || body.task?.status !== expectedStatus) throw new Error(`Task ${id} final state expected ${expectedStatus}, got ${body.task?.status}.`);
             }
-            const claim = JSON.parse(claimText);
-            if (!claim.job || claim.job.id !== created.id) {
-              throw new Error('Runner did not claim the smoke-test task created by this run.');
-            }
-            core.info(`Runner claimed staging task ${created.id}`);
-
-            const completion = await fetch(`${base}/internal/runner/complete`, {
-              method: 'POST',
-              headers: runnerHeaders,
-              body: JSON.stringify({
-                id: created.id,
-                status: 'succeeded',
-                output: 'Lifecycle smoke test passed. Fixed repository validation completed; prompt content was not executed.'
-              })
-            });
-            const completionText = await completion.text();
-            if (!completion.ok) {
-              throw new Error(`Staging task completion failed: HTTP ${completion.status} ${completionText}`);
-            }
-            const completed = JSON.parse(completionText);
-            if (completed.id !== created.id || completed.status !== 'succeeded') {
-              throw new Error('Worker did not mark the smoke-test task succeeded.');
-            }
-
-            const [taskResponse, eventsResponse] = await Promise.all([
-              fetch(`${base}/api/v1/tasks/${created.id}`, { headers: apiHeaders }),
-              fetch(`${base}/api/v1/tasks/${created.id}/events`, { headers: apiHeaders })
-            ]);
-            if (!taskResponse.ok || !eventsResponse.ok) {
-              throw new Error(`Task read-back failed: task HTTP ${taskResponse.status}, events HTTP ${eventsResponse.status}`);
-            }
-            const taskPayload = await taskResponse.json();
-            const eventsPayload = await eventsResponse.json();
-            const events = (eventsPayload.events || []).map(item => item.event);
-            const expected = ['task.created', 'task.queued', 'runner.claimed', 'runner.completed'];
-            if (taskPayload.task?.status !== 'succeeded' ||
-                expected.some((event, index) => events[index] !== event)) {
-              throw new Error(`Lifecycle read-back mismatch: status=${taskPayload.task?.status}; events=${events.join(',')}`);
-            }
-            core.info(`PASS: ${created.id} created → queued → claimed → succeeded; 4 lifecycle events verified.`);
-            
-            const badTokenResponse = await fetch(`${base}/api/v1/tasks`, {
-              headers: { authorization: 'Bearer intentionally-invalid-staging-token' }
-            });
-            if (![401, 403].includes(badTokenResponse.status)) {
-              throw new Error(`Invalid API token should be rejected with 401/403, received HTTP ${badTokenResponse.status}`);
-            }
-            core.info(`PASS: invalid API token rejected with HTTP ${badTokenResponse.status}`);
-
-            const missingTaskResponse = await fetch(`${base}/api/v1/tasks/00000000-0000-4000-8000-000000000000`, {
-              headers: apiHeaders
-            });
-            if (missingTaskResponse.status !== 404) {
-              throw new Error(`Missing Task should return HTTP 404, received ${missingTaskResponse.status}`);
-            }
-            core.info('PASS: unknown Task ID returns HTTP 404');
-
-            const duplicateClaimResponse = await fetch(`${base}/internal/runner/claim`, {
-              method: 'POST',
-              headers: runnerHeaders,
-              body: '{}'
-            });
-            if (!duplicateClaimResponse.ok) {
-              throw new Error(`Second claim request failed: HTTP ${duplicateClaimResponse.status}`);
-            }
-            const duplicateClaim = await duplicateClaimResponse.json();
-            if (duplicateClaim.job) {
-              throw new Error('Duplicate claim unexpectedly returned a job after the only task was already claimed.');
-            }
-            core.info('PASS: second claim did not return the already-claimed task');
-
-            const retryCreateResponse = await fetch(`${base}/api/v1/tasks`, {
-              method: 'POST',
-              headers: apiHeaders,
-              body: JSON.stringify({
-                title: `Staging failed-task retry probe ${context.runId}`,
-                prompt: 'Failure/retry state-machine probe only. Do not execute commands or modify files.'
-              })
-            });
-            const retryCreateText = await retryCreateResponse.text();
-            if (!retryCreateResponse.ok) throw new Error(`Retry probe create failed: HTTP ${retryCreateResponse.status} ${retryCreateText}`);
-            const retryTask = JSON.parse(retryCreateText);
-            if (!retryTask.id || retryTask.status !== 'created') throw new Error('Retry probe Task was not created.');
-
-            const retryQueueResponse = await fetch(`${base}/api/v1/tasks/${retryTask.id}/run`, {
-              method: 'POST', headers: apiHeaders, body: '{}'
-            });
-            if (!retryQueueResponse.ok) throw new Error(`Retry probe initial queue failed: HTTP ${retryQueueResponse.status}`);
-            const retryQueued = await retryQueueResponse.json();
-            if (retryQueued.status !== 'queued') throw new Error('Retry probe did not enter queued state.');
-
-            const retryClaimResponse = await fetch(`${base}/internal/runner/claim`, {
-              method: 'POST', headers: runnerHeaders, body: '{}'
-            });
-            if (!retryClaimResponse.ok) throw new Error(`Retry probe claim failed: HTTP ${retryClaimResponse.status}`);
-            const retryClaim = await retryClaimResponse.json();
-            if (retryClaim.job?.id !== retryTask.id) throw new Error('Runner did not claim the failure/retry probe Task.');
-
-            const failResponse = await fetch(`${base}/internal/runner/complete`, {
-              method: 'POST',
-              headers: runnerHeaders,
-              body: JSON.stringify({ id: retryTask.id, status: 'failed', output: '', error: 'Intentional staging failure probe; no execution performed.' })
-            });
-            if (!failResponse.ok) throw new Error(`Intentional failure completion failed: HTTP ${failResponse.status}`);
-            const failed = await failResponse.json();
-            if (failed.status !== 'failed') throw new Error('Worker did not persist failed status.');
-
-            const retryResponse = await fetch(`${base}/api/v1/tasks/${retryTask.id}/run`, {
-              method: 'POST', headers: apiHeaders, body: '{}'
-            });
-            let retryOutcome = 'rejected';
-            if (retryResponse.ok) {
-              const retryQueuedAgain = await retryResponse.json();
-              if (retryQueuedAgain.status !== 'queued') throw new Error('Retry accepted but Task did not return to queued.');
-              const secondClaimResponse = await fetch(`${base}/internal/runner/claim`, {
-                method: 'POST', headers: runnerHeaders, body: '{}'
-              });
-              if (!secondClaimResponse.ok) throw new Error(`Second attempt claim failed: HTTP ${secondClaimResponse.status}`);
-              const secondClaim = await secondClaimResponse.json();
-              if (secondClaim.job?.id !== retryTask.id) throw new Error('Retry did not produce a second claim for the same Task.');
-              const secondCompleteResponse = await fetch(`${base}/internal/runner/complete`, {
-                method: 'POST',
-                headers: runnerHeaders,
-                body: JSON.stringify({ id: retryTask.id, status: 'succeeded', output: 'Staging retry attempt completed successfully.' })
-              });
-              if (!secondCompleteResponse.ok) throw new Error(`Retry completion failed: HTTP ${secondCompleteResponse.status}`);
-              retryOutcome = 'accepted';
-            } else if (![400, 409, 422].includes(retryResponse.status)) {
-              throw new Error(`Unexpected retry response HTTP ${retryResponse.status}`);
-            }
-            core.info(`Retry after failure: ${retryOutcome} (HTTP ${retryResponse.status}) for Task ${retryTask.id}`);
-
-            const retryReadResponse = await fetch(`${base}/api/v1/tasks/${retryTask.id}`, { headers: apiHeaders });
-            const retryEventsResponse = await fetch(`${base}/api/v1/tasks/${retryTask.id}/events`, { headers: apiHeaders });
-            if (!retryReadResponse.ok || !retryEventsResponse.ok) throw new Error('Could not read back retry probe Task/events.');
-            const retryRead = await retryReadResponse.json();
-            const retryEventPayload = await retryEventsResponse.json();
-            core.info(`Retry probe final status: ${retryRead.task?.status}; events: ${(retryEventPayload.events || []).map(e => e.event).join(',')}`);
-            core.setOutput('retry_supported', retryOutcome === 'accepted' ? 'true' : 'false');
-
-            const timeoutCreateResponse = await fetch(`${base}/api/v1/tasks`, {
-              method: 'POST',
-              headers: apiHeaders,
-              body: JSON.stringify({
-                title: `Staging runner timeout probe ${context.runId}`,
-                prompt: 'Bounded timeout probe only. Do not execute commands or modify files.'
-              })
-            });
-            const timeoutCreateText = await timeoutCreateResponse.text();
-            if (!timeoutCreateResponse.ok) throw new Error(`Timeout probe create failed: HTTP ${timeoutCreateResponse.status} ${timeoutCreateText}`);
-            const timeoutTask = JSON.parse(timeoutCreateText);
-            const timeoutQueueResponse = await fetch(`${base}/api/v1/tasks/${timeoutTask.id}/run`, {
-              method: 'POST', headers: apiHeaders, body: '{}'
-            });
-            if (!timeoutQueueResponse.ok) throw new Error(`Timeout probe queue failed: HTTP ${timeoutQueueResponse.status}`);
-            const timeoutClaimResponse = await fetch(`${base}/internal/runner/claim`, {
-              method: 'POST', headers: runnerHeaders, body: '{}'
-            });
-            if (!timeoutClaimResponse.ok) throw new Error(`Timeout probe claim failed: HTTP ${timeoutClaimResponse.status}`);
-            const timeoutClaim = await timeoutClaimResponse.json();
-            if (timeoutClaim.job?.id !== timeoutTask.id) throw new Error('Runner did not claim timeout probe Task.');
-
-            core.info('Holding one claimed Task for a bounded 30-second timeout probe.');
-            await new Promise(resolve => setTimeout(resolve, 30000));
-            const timeoutReadResponse = await fetch(`${base}/api/v1/tasks/${timeoutTask.id}`, { headers: apiHeaders });
-            if (!timeoutReadResponse.ok) throw new Error(`Timeout probe read failed: HTTP ${timeoutReadResponse.status}`);
-            const timeoutRead = await timeoutReadResponse.json();
-            let timeoutOutcome;
-            if (timeoutRead.task?.status === 'running') {
-              timeoutOutcome = 'no-auto-timeout-within-30s';
-              const cleanupResponse = await fetch(`${base}/internal/runner/complete`, {
-                method: 'POST',
-                headers: runnerHeaders,
-                body: JSON.stringify({
-                  id: timeoutTask.id,
-                  status: 'failed',
-                  output: '',
-                  error: 'Timeout probe cleanup: no automatic timeout was observed within the 30-second probe window.'
-                })
-              });
-              if (!cleanupResponse.ok) throw new Error(`Timeout probe cleanup failed: HTTP ${cleanupResponse.status}`);
-            } else if (timeoutRead.task?.status === 'failed') {
-              timeoutOutcome = 'auto-failed-within-30s';
-            } else {
-              throw new Error(`Unexpected timeout probe state after 30 seconds: ${timeoutRead.task?.status}`);
-            }
-            const timeoutEventsResponse = await fetch(`${base}/api/v1/tasks/${timeoutTask.id}/events`, { headers: apiHeaders });
-            if (!timeoutEventsResponse.ok) throw new Error('Could not read timeout probe event history.');
-            const timeoutEvents = await timeoutEventsResponse.json();
-            core.info(`Timeout probe result: ${timeoutOutcome}; final status after cleanup: ${timeoutOutcome === 'no-auto-timeout-within-30s' ? 'failed' : timeoutRead.task.status}; events: ${(timeoutEvents.events || []).map(e => e.event).join(',')}`);
-            core.setOutput('timeout_probe', timeoutOutcome);
-
-
+            core.info('PASS: all three staging Task probes completed and read back successfully.');

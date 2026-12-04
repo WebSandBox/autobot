@@ -33,15 +33,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate a lockfile including newly pinned SDK dependencies
-        run: npm install --package-lock-only --ignore-scripts
       - run: npm ci
-      - name: Export generated lockfile for repository update
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: autobot-v0-sdk-lockfile
-          path: package-lock.json
-          if-no-files-found: error
       - run: node --check worker/index.mjs
       - run: npm test

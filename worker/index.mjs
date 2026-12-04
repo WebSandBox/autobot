@@ -25,7 +25,18 @@ const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
 const SAFE_BRANCH = /^(?![-./])(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
 
 const RUNTIME_CONFIG_KEYS = new Set(["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","DASHBOARD_ORIGIN","WORKER_ORIGIN"]);
-const DEFAULT_DASHBOARD_ORIGIN="https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
+const CANONICAL_DASHBOARD_ORIGIN="https://autobot.ocodejs.id.vn";
+const DEFAULT_DASHBOARD_ORIGIN=CANONICAL_DASHBOARD_ORIGIN;
+function isAllowedDashboardOrigin(origin,configuredDashboard=DEFAULT_DASHBOARD_ORIGIN) {
+  try {
+    const candidate=new URL(origin);
+    if(candidate.protocol!=="https:"||candidate.origin!==origin)return false;
+    const configured=new URL(configuredDashboard).origin;
+    const host=candidate.hostname;
+    const isProjectPreview=host==="autobot-8wh.pages.dev"||host.endsWith(".autobot-8wh.pages.dev");
+    return candidate.origin===configured||candidate.origin===CANONICAL_DASHBOARD_ORIGIN||candidate.origin==="https://ask.autobot.ai"||isProjectPreview;
+  } catch { return false; }
+}
 async function runtimeVaultKey(env) {
   if(!env.AUTOBOT_API_TOKEN)throw Error("Runtime vault root key is unavailable");
   const material=await crypto.subtle.importKey("raw",enc(env.AUTOBOT_API_TOKEN),"HKDF",false,["deriveKey"]);
@@ -66,7 +77,7 @@ async function saveRuntimeValues(env,values) {
 }
 function validAdminOrigin(req,env) {
   const origin=req.headers.get("origin");
-  return !origin||origin===(env.DASHBOARD_ORIGIN||DEFAULT_DASHBOARD_ORIGIN)||origin==="https://ask.autobot.ai";
+  return !origin||isAllowedDashboardOrigin(origin,env.DASHBOARD_ORIGIN||DEFAULT_DASHBOARD_ORIGIN);
 }
 
 const ADMIN_SESSION_COOKIE="autobot_admin_session";
@@ -178,8 +189,8 @@ async function authStart(req,env,p) {
   let safeOrigin="";
   try {
     const candidate=new URL(returnOrigin);
-    const allowedOrigin=candidate.origin===new URL(configuredDashboard).origin || candidate.origin==="https://ask.autobot.ai";
-    if(candidate.protocol==="https:" && allowedOrigin)safeOrigin=candidate.origin;
+    const allowedOrigin=isAllowedDashboardOrigin(candidate.origin,configuredDashboard);
+    if(allowedOrigin)safeOrigin=candidate.origin;
   } catch {}
   if(!safeOrigin)return err("A valid AutoBot staging return origin is required",400);
   const client=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID");

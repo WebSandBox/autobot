@@ -33,8 +33,8 @@ function isAllowedDashboardOrigin(origin,configuredDashboard=DEFAULT_DASHBOARD_O
     if(candidate.protocol!=="https:"||candidate.origin!==origin)return false;
     const configured=new URL(configuredDashboard).origin;
     const host=candidate.hostname;
-    const isProjectPreview=host==="autobot-8wh.pages.dev"||host.endsWith(".autobot-8wh.pages.dev");
-    return candidate.origin===configured||candidate.origin===CANONICAL_DASHBOARD_ORIGIN||candidate.origin==="https://ask.autobot.ai"||isProjectPreview;
+    const isProjectPreview=host==="feat-autobot-preview-http-sm.autobot-8wh.pages.dev"||/^[a-f0-9]{8}\\.autobot-8wh\\.pages\\.dev$/.test(host);
+    return candidate.origin===CANONICAL_DASHBOARD_ORIGIN||candidate.origin==="https://ask.autobot.ai"||isProjectPreview;
   } catch { return false; }
 }
 async function runtimeVaultKey(env) {
@@ -184,7 +184,7 @@ const sessionCookie = (value,maxAge=604800,shareDomain=false) => `autobot_sessio
 const sharesAutoBotCookie = req => ["oauth.autobot.ai","ask.autobot.ai"].includes((req.headers.get("x-forwarded-host")||new URL(req.url).hostname).split(":")[0]);
 async function authStart(req,env,p) {
   if(!P[p])return err("Unsupported provider",404);
-  const configuredDashboard=(await getRuntimeValue(env,"DASHBOARD_ORIGIN"))||DEFAULT_DASHBOARD_ORIGIN;
+  const configuredDashboard=CANONICAL_DASHBOARD_ORIGIN;
   const returnOrigin=new URL(req.url).searchParams.get("return_to")||configuredDashboard;
   let safeOrigin="";
   try {

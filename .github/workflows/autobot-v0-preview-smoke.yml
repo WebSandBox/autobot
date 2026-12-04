@@ -17,14 +17,39 @@ concurrency:
   group: autobot-v0-preview-smoke
   cancel-in-progress: false
 
+env:
+  API_ORIGIN: https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev
+
 jobs:
+  preview-preflight:
+    name: Non-billable Preview endpoint preflight
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify the OIDC endpoint exists and rejects unauthenticated requests
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const response = await fetch(new URL('/api/v1/v0/smoke', process.env.API_ORIGIN), {
+            method: 'POST',
+            headers: { authorization: 'Bearer preflight-invalid-token' },
+            signal: AbortSignal.timeout(15000)
+          });
+          const body = await response.json().catch(() => ({}));
+          assert.equal(response.status, 401, `Expected the protected endpoint to reject an invalid token with 401; got ${response.status}: ${body.error || 'no error body'}`);
+          console.log('PASS: Preview endpoint is reachable and rejects unauthenticated calls.');
+          console.log('No v0 generation request was made.');
+          NODE
+
   v0-preview-smoke:
     name: One v0 chat (Preview only, GitHub OIDC)
-    if: ${{ inputs.confirm_billable_generation == true && github.ref == 'refs/heads/main' }}
+    needs: preview-preflight
+    if: ${{ needs.preview-preflight.result == 'success' && inputs.confirm_billable_generation == true && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      API_ORIGIN: https://feat-autobot-v0-oidc-smoke-autobot.websandbox-autobot-staging.workers.dev
       OIDC_AUDIENCE: autobot-v0-preview-smoke
 
     steps:
@@ -51,28 +76,32 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
-          import { readFile } from 'node:fs/promises';
+          import { readFile, unlink } from 'node:fs/promises';
 
-          const token = await readFile(process.env.RUNNER_TEMP + '/autobot-oidc-token', 'utf8');
-          const response = await fetch(new URL('/api/v1/v0/smoke', process.env.API_ORIGIN), {
-            method: 'POST',
-            headers: { authorization: `Bearer ${token}` },
-            signal: AbortSignal.timeout(45000)
-          });
-          const result = await response.json().catch(() => ({}));
-          assert.equal(response.status, 200, `Preview smoke endpoint failed: ${response.status} ${result.error || ''}`);
-          assert.equal(result.created, true);
-          assert.equal(result.provider, 'v0');
-          assert.equal(typeof result.chatId, 'string');
-          assert.ok(result.chatId.length > 0);
-          console.log('PASS: one v0 chat created through GitHub OIDC');
-          console.log('chatId:', result.chatId);
-          if (typeof result.previewUrl === 'string' && result.previewUrl) {
-            const preview = new URL(result.previewUrl);
-            assert.equal(preview.protocol, 'https:');
-            console.log('previewUrl:', preview.href);
-          } else {
-            console.log('previewUrl: pending');
+          const tokenPath = process.env.RUNNER_TEMP + '/autobot-oidc-token';
+          try {
+            const token = await readFile(tokenPath, 'utf8');
+            const response = await fetch(new URL('/api/v1/v0/smoke', process.env.API_ORIGIN), {
+              method: 'POST',
+              headers: { authorization: `Bearer ${token}` },
+              signal: AbortSignal.timeout(45000)
+            });
+            const result = await response.json().catch(() => ({}));
+            assert.equal(response.status, 200, `Preview smoke endpoint failed: ${response.status} ${result.error || ''}`);
+            assert.equal(result.created, true);
+            assert.equal(result.provider, 'v0');
+            assert.equal(typeof result.chatId, 'string');
+            assert.ok(result.chatId.length > 0);
+            console.log('PASS: one v0 chat created through GitHub OIDC');
+            console.log('chatId:', result.chatId);
+            if (typeof result.previewUrl === 'string' && result.previewUrl) {
+              const preview = new URL(result.previewUrl);
+              assert.equal(preview.protocol, 'https:');
+              console.log('previewUrl:', preview.href);
+            } else {
+              console.log('previewUrl: pending');
+            }
+          } finally {
+            await unlink(tokenPath).catch(() => {});
           }
           NODE
-          rm -f "$RUNNER_TEMP/autobot-oidc-token"

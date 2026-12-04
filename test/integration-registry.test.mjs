@@ -24,6 +24,10 @@ test("integration catalog exposes all requested source projects", () => {
     "ai-cli",
     "workflow-builder-template",
     "vercel-multi-project-platform",
+    "personal-agent-template",
+    "paseo-vercel-sandbox",
+    "coding-agent-template",
+    "fx0",
   ]) {
     assert.ok(findIntegration(id), `missing integration: ${id}`);
   }

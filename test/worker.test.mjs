@@ -53,6 +53,12 @@ test("v0 chat creation requires V0_API_KEY and a CSRF-protected browser session"
  assert.equal(r.status,503);
  assert.match((await r.json()).error,/V0_API_KEY/);
 });
+test("v0 chat creation validates the message before loading the SDK",async()=>{
+ const db={prepare(){return {bind(){return {first:async()=>({id:"session-1",user_id:"user-1",csrf_token:"csrf-valid",expires_at:"2099-01-01T00:00:00.000Z"})}}}}};
+ const configured={...env,DB:db,V0_API_KEY:"configured"};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/v0/chats",{method:"POST",headers:{cookie:"autobot_session=browser-token","x-csrf-token":"csrf-valid","content-type":"application/json"},body:JSON.stringify({message:"   "})}),configured);
+ assert.equal(r.status,400);
+});
 test("connections requires bearer auth",async()=>{const r=await worker.fetch(new Request("https://worker.test/api/v1/connections"),env);assert.equal(r.status,401)});
 test("invalid bearer token is rejected",async()=>{const r=await worker.fetch(new Request("https://worker.test/api/v1/connections",{headers:{authorization:"Bearer bad"}}),env);assert.equal(r.status,401)});
 test("AI endpoint requires a browser session before checking provider binding",async()=>{const r=await worker.fetch(new Request("https://worker.test/api/v1/ai/plan",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({prompt:"Plan a feature"})}),env);assert.equal(r.status,401)});

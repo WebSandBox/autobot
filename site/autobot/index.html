@@ -106,7 +106,6 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
   const setWorkspaceIdentity=session=>{
     const user=session?.user||null;
     const identity=user?(String(user.displayName||'').trim()||String(user.email||'').trim()):'Guest Workspace';
-    const name=document.getElementById('workspace-name-label');
     const guestLink=document.getElementById('dashboard-signin');
     if(guestLink)guestLink.textContent=identity;
   };

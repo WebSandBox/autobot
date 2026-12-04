@@ -205,9 +205,10 @@ async function authStart(req,env,p) {
   if(!env.DB)return Response.redirect(safeOrigin+"/login/?error=auth_database_unavailable",302);
   const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
   const v=await encrypt(verifier,env), id=crypto.randomUUID();
-  const customOAuthHost=new URL(req.url).hostname==="oauth.autobot.ai";
-  const callbackPath=customOAuthHost?`/oauth/callback/${p}` : `/auth/${p}/callback`;
-  const redirect=customOAuthHost?`https://oauth.autobot.ai${callbackPath}` : `${safeOrigin}${callbackPath}`;
+  const callbackPath=`/auth/${p}/callback`;
+  const callbackOrigin=env.OAUTH_CALLBACK_ORIGIN||CANONICAL_DASHBOARD_ORIGIN;
+  if(!isAllowedDashboardOrigin(new URL(callbackOrigin).origin))return err("OAuth callback origin is not an approved AutoBot origin",500);
+  const redirect=`${new URL(callbackOrigin).origin}${callbackPath}`;
   const expires=new Date(Date.now()+600000).toISOString();
   await env.DB.prepare("INSERT INTO auth_oauth_states (id,provider,state_hash,verifier_ciphertext,verifier_iv,redirect_uri,return_origin,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
     .bind(id,p,await digest(state),v.ciphertext,v.iv,redirect,safeOrigin,stamp(),expires).run();

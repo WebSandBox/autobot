@@ -17,6 +17,9 @@ concurrency:
   group: autobot-v0-preview-smoke
   cancel-in-progress: false
 
+env:
+  API_ORIGIN: https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev
+
 jobs:
   preview-preflight:
     name: Non-billable Preview endpoint preflight
@@ -43,12 +46,10 @@ jobs:
   v0-preview-smoke:
     name: One v0 chat (Preview only, GitHub OIDC)
     needs: preview-preflight
-    name: One v0 chat (Preview only, GitHub OIDC)
     if: ${{ needs.preview-preflight.result == 'success' && inputs.confirm_billable_generation == true && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      API_ORIGIN: https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev
       OIDC_AUDIENCE: autobot-v0-preview-smoke
 
     steps:

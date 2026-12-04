@@ -14,10 +14,19 @@ test("browser session endpoint fails closed without a session cookie",async()=>{
  assert.equal(r.status,401);
  assert.equal((await r.json()).authenticated,false);
 });
-test("GitHub browser OAuth start requires provider credentials and encryption key",async()=>{
- const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Ffeat-autobot-login-register.autobot-staging-preview.pages.dev"),env);
+test("GitHub browser OAuth start accepts the canonical dashboard origin",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Fautobot.ocodejs.id.vn"),env);
  assert.equal(r.status,302);
  assert.match(r.headers.get("location"),/github_not_configured/);
+});
+test("GitHub browser OAuth start accepts only the AutoBot Pages project preview origin",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Ffeat-autobot-preview-http-smoke-0001.autobot-8wh.pages.dev"),env);
+ assert.equal(r.status,302);
+ assert.match(r.headers.get("location"),/github_not_configured/);
+});
+test("GitHub browser OAuth start rejects unrelated Pages origins",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Fevil.pages.dev"),env);
+ assert.equal(r.status,400);
 });
 test("GitLab browser identity endpoints are disabled",async()=>{
  const r=await worker.fetch(new Request("https://worker.test/auth/gitlab/start?return_to=https%3A%2F%2Fpreview.autobot-staging-preview.pages.dev"),env);

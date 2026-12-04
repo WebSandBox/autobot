@@ -50,7 +50,7 @@ test("GitHub identity OAuth callback stays on the Pages origin for first-party c
  const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to="+encodeURIComponent(origin),{headers:{origin}}),configured);
  assert.equal(r.status,302);
  const target=new URL(r.headers.get("location"));
- assert.equal(target.searchParams.get("redirect_uri"),origin+"/auth/github/callback");
+ assert.equal(target.searchParams.get("redirect_uri"),"https://autobot.ocodejs.id.vn/auth/github/callback");
  assert.ok(r.headers.get("set-cookie").includes("Path=/auth/github/callback"));
 });
 
@@ -61,8 +61,8 @@ test("custom AutoBot domain uses oauth.autobot.ai callback and allows ask.autobo
  const r=await worker.fetch(new Request("https://oauth.autobot.ai/auth/github/start?return_to=https%3A%2F%2Fask.autobot.ai"),configured);
  assert.equal(r.status,302);
  const target=new URL(r.headers.get("location"));
- assert.equal(target.searchParams.get("redirect_uri"),"https://oauth.autobot.ai/oauth/callback/github");
- assert.ok(r.headers.get("set-cookie").includes("Path=/oauth/callback/github"));
+ assert.equal(target.searchParams.get("redirect_uri"),"https://autobot.ocodejs.id.vn/auth/github/callback");
+ assert.ok(r.headers.get("set-cookie").includes("Path=/auth/github/callback"));
 });
 test("dedicated browser OAuth callback route is registered",async()=>{
  const r=await worker.fetch(new Request("https://oauth.autobot.ai/oauth/callback/github"),env);

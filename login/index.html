@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#000">
+<title>Account access — AutoBot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--fg:#f5f5f5;--muted:#8a8a8a;--line:#262626;--field:#090909;--hover:#141414;--accent:#d7ff5f;--danger:#ffb4a9;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*,*::before,*::after{box-sizing:border-box;border-radius:0!important}html,body{margin:0;width:100%;min-height:100%;height:100%;background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:14px}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;height:100vh;height:100dvh;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none}.site-header{height:60px;min-height:60px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 20px;background:#050505}.site-brand{display:flex;align-items:center;gap:11px;font-size:11px;font-weight:700;letter-spacing:.16em}.site-brand svg{width:29px;height:29px;display:block}.wrap{width:100%;max-width:820px;min-height:0;flex:1;margin:0 auto;padding:18px 16px max(14px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center}.auth-panel{width:min(440px,100%);padding:12px 20px 20px}.back{display:inline-flex;gap:8px;color:var(--muted);text-decoration:none;font-size:12px}.back:hover{color:var(--fg)}
+.logo{display:flex;flex-direction:column;align-items:center;margin:30px 0 25px;gap:13px}.mark{width:58px;height:58px;border:1px solid var(--line);display:grid;place-items:center}.brand{font-size:14px;font-weight:700;letter-spacing:.18em}
+h1{text-align:center;font-size:21px;letter-spacing:-.04em;margin:0 0 9px}.sub{text-align:center;color:var(--muted);font-size:12px;line-height:1.7;margin:0 0 22px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin-bottom:20px}.tab{border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:inherit;padding:12px;cursor:pointer}.tab[aria-selected=true]{color:var(--fg);border-bottom-color:var(--accent)}
+label{display:block;color:var(--muted);font-size:10px;letter-spacing:.08em;margin:15px 0 7px}input{display:block;width:100%;min-width:0;max-width:100%;height:46px;min-height:46px;max-height:46px;background:var(--field);border:1px solid var(--line);color:var(--fg);padding:0 12px;font-family:var(--mono);font-size:16px;line-height:normal;outline:none;appearance:none;-webkit-appearance:none;transform:none;zoom:1}input:focus{border-color:var(--accent)}input::placeholder{color:#555}
+.primary,.github,.text-button{width:100%;height:46px;font:inherit;cursor:pointer}.primary{margin-top:18px;background:var(--accent);color:#050505;border:1px solid var(--accent);font-size:12px;font-weight:700}.primary:hover{filter:brightness(.94)}.primary:disabled,.github:disabled{opacity:.55;cursor:wait}
+.github{display:flex;align-items:center;justify-content:center;gap:11px;margin-top:15px;background:#050505;color:var(--fg);border:1px solid var(--line);font-size:12px}.github:hover{background:var(--hover);border-color:#555}.github svg{width:18px;height:18px}
+.or{display:flex;align-items:center;gap:14px;color:var(--muted);font-size:10px;margin:19px 0}.or:before,.or:after{content:"";height:1px;flex:1;background:var(--line)}
+.row{display:flex;justify-content:flex-end;margin-top:10px}.text-button{width:auto;height:auto;padding:0;background:none;border:0;color:var(--muted);font-size:10px;text-decoration:underline;text-underline-offset:3px}.text-button:hover{color:var(--fg)}
+.msg{min-height:24px;margin-top:16px;text-align:center;color:var(--danger);font-size:10px;line-height:1.7}.msg.ok{color:var(--accent)}
+.info{border:1px solid var(--line);background:#080808;padding:12px 13px;color:var(--muted);font-size:10px;line-height:1.7;margin-top:18px}.info strong{color:var(--fg);font-weight:500}
+.legal{text-align:center;color:#666;font-size:10px;line-height:1.8;margin-top:22px}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+[hidden]{display:none!important}
+@media(max-width:520px){input{font-size:16px!important;line-height:normal!important;transform:none!important}.site-header{height:56px;min-height:56px;padding:0 12px;padding-top:env(safe-area-inset-top)}.site-brand{gap:8px;font-size:10px}.site-brand svg{width:26px;height:26px}.wrap{padding:10px 10px max(10px,env(safe-area-inset-bottom))}.auth-panel{padding:8px 8px 16px}.logo{margin-top:14px}}@media(max-height:520px){.wrap{align-items:flex-start;overflow:auto}.auth-panel{padding-top:4px;padding-bottom:10px}.logo{margin:8px 0 12px}.sub{margin-bottom:14px}.info{margin-top:12px}.legal{margin-top:12px}}
+</style>
+</head>
+<body>
+<header class="site-header"><div class="site-brand"><svg viewBox="0 0 40 40" role="img" aria-label="AutoBot"><path d="M20 3 37 34H3L20 3Z" fill="none" stroke="#f5f5f5" stroke-width="2"/><path d="m20 13 10 18H10l10-18Z" fill="#d7ff5f"/><path d="M16 25h8" stroke="#050505" stroke-width="2"/></svg><span>AUTOBOT</span></div></header>
+<main class="wrap"><section class="auth-panel">
+<a class="back" href="../">← BACK TO AUTOBOT</a>
+<div class="logo"><div class="mark" aria-label="AutoBot logo"><svg width="36" height="36" viewBox="0 0 40 40" role="img" aria-label="AutoBot"><path d="M20 3 37 34H3L20 3Z" fill="none" stroke="#f5f5f5" stroke-width="2"/><path d="m20 13 10 18H10l10-18Z" fill="#d7ff5f"/><path d="M16 25h8" stroke="#050505" stroke-width="2"/></svg></div><div class="brand">AUTOBOT</div></div>
+<h1 id="heading">Log in to AutoBot</h1>
+<p class="sub" id="subtitle">Your developer workspace, secured by your AutoBot account.</p>
+<div class="tabs" id="tabs" role="tablist" aria-label="Account access">
+<button class="tab" id="loginTab" role="tab" aria-selected="true" type="button">LOG IN</button>
+<button class="tab" id="registerTab" role="tab" aria-selected="false" type="button">REGISTER</button>
+</div>
+<form id="accountForm" novalidate>
+<label for="email">GMAIL / EMAIL ADDRESS</label>
+<input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@gmail.com" maxlength="254" required>
+<label for="password">PASSWORD</label>
+<input id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" minlength="12" maxlength="128" required>
+
+<div id="confirmWrap" hidden><label for="confirmPassword">CONFIRM PASSWORD</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="Re-enter your password"></div>
+<button class="primary" id="submit" type="submit">LOG IN WITH EMAIL</button>
+</form>
+<div class="or">OR CONTINUE WITH</div>
+<button class="github" id="github" type="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.38-3.88-1.38-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg><span>CONTINUE WITH GITHUB</span></button>
+<div class="msg" id="message" role="status" aria-live="polite"></div>
+<div class="info"><strong>Private by design.</strong><br>Passwords are hashed before storage. Sessions use secure HttpOnly cookies. No email delivery or verification provider is required.</div>
+<p class="legal">By continuing, you agree to the AutoBot Terms and Privacy Policy.</p>
+</section></main>
+<script>
+(()=> {
+ const API='';
+ const $=id=>document.getElementById(id);let mode='login',busy=false;
+ const message=(text,ok=false)=>{$('message').textContent=text;$('message').className='msg'+(ok?' ok':'')};
+ function setMode(next){mode=next;$('loginTab').setAttribute('aria-selected',String(mode==='login'));$('registerTab').setAttribute('aria-selected',String(mode==='register'));$('heading').textContent=mode==='register'?'Create your AutoBot account':'Log in to AutoBot';$('subtitle').textContent=mode==='register'?'Register with your Gmail address and create an AutoBot password.':'Your developer workspace, secured by your AutoBot account.';$('password').autocomplete=mode==='register'?'new-password':'current-password';$('confirmWrap').hidden=mode!=='register';$('submit').textContent=mode==='register'?'CREATE ACCOUNT':'LOG IN WITH EMAIL';message('')}
+ $('loginTab').addEventListener('click',()=>setMode('login'));$('registerTab').addEventListener('click',()=>setMode('register'));
+ async function post(path,data){const response=await fetch(API+path,{method:'POST',credentials:'include',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify(data)});const payload=await response.json().catch(()=>({error:'Unexpected server response'}));if(!response.ok)throw new Error(payload.error||'Request failed (HTTP '+response.status+')');return payload}
+  async function confirmBrowserSession(){const response=await fetch('/api/v1/auth/session',{method:'GET',credentials:'include',cache:'no-store',headers:{accept:'application/json'}});const session=await response.json().catch(()=>({authenticated:false}));if(!response.ok||session.authenticated!==true)throw new Error('Đăng nhập đã được nhận nhưng phiên cookie chưa được xác nhận. Hãy tải lại trang và thử lại; nếu vẫn lỗi, kiểm tra kết nối Pages → Worker.');return session}
+  $('accountForm').addEventListener('submit',async event=>{event.preventDefault();if(busy)return;const email=$('email').value.trim(),password=$('password').value;if(!email||!password){message('Enter your email address and password.');return}if(mode==='register'&&password!==$('confirmPassword').value){message('Passwords do not match.');return}busy=true;$('submit').disabled=true;message(mode==='register'?'Creating your account…':'Signing in…');try{if(mode==='register'){const result=await post('/api/v1/auth/register',{email,password});message(result.message||'Account created. You can now sign in.',true)}else{await post('/api/v1/auth/login',{email,password});await confirmBrowserSession();message('Đăng nhập thành công. Đang mở Ask AutoBot…',true);location.replace('/')}}catch(error){message(error.message||'Unable to complete sign-in.')}finally{busy=false;$('submit').disabled=false}});
+ $('github').addEventListener('click',()=>{const start=location.hostname==='ask.autobot.ai'?'https://oauth.autobot.ai/auth/github/start':API+'/auth/github/start';location.assign(start+'?return_to='+encodeURIComponent(location.origin))});
+ const params=new URLSearchParams(location.search);
+ fetch(API+'/api/v1/auth/session',{credentials:'include',cache:'no-store',headers:{accept:'application/json'}}).then(async r=>{if(!r.ok)return;const session=await r.json().catch(()=>null);if(session?.authenticated===true)location.replace('/')}).catch(()=>{});
+ const error=params.get('error');if(error==='github_not_configured')message('GitHub sign-in is not configured on staging.');else if(error==='auth_database_unavailable')message('Authentication service is temporarily unavailable.');
+})();
+</script>
+</body>
+</html>

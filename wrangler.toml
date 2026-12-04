@@ -1,0 +1,29 @@
+name = "websandbox-autobot-staging"
+main = "worker/index.mjs"
+compatibility_date = "2026-12-02"
+workers_dev = true
+
+[vars]
+WORKER_ORIGIN = "https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev"
+DASHBOARD_ORIGIN = "https://feat-autobot-login-register.autobot-staging-preview.pages.dev"
+AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "websandbox-autobot-staging"
+database_id = "4368518e-8672-4cbc-ba39-a72abf327509"
+
+# Configure [ai] binding only after checking account availability/quota.
+# [ai]
+# binding = "AI"
+
+# Cloudflare Workers Builds Preview environment. This uses the dedicated Preview D1,
+# not the default staging database above.
+[previews.vars]
+WORKER_ORIGIN = "https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev"
+DASHBOARD_ORIGIN = "https://feat-autobot-login-register.autobot-staging-preview.pages.dev"
+AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+
+[[previews.d1_databases]]
+binding = "DB"
+database_id = "c987798c-834d-456d-b25b-691f490ed68d"

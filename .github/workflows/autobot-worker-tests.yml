@@ -1,0 +1,38 @@
+name: AutoBot Worker Tests
+
+on:
+  pull_request:
+    branches: [main, feat/autobot-premium-dashboard, feat/approval-gate-d1-0007, feat/autobot-ui-spec-v1]
+    paths:
+      - "worker/**"
+      - "test/**"
+      - "package.json"
+      - "package-lock.json"
+      - "wrangler.toml"
+      - "wrangler.preview.toml"
+      - "migrations/**"
+      - "docs/architecture/**"
+      - ".github/workflows/autobot-worker-tests.yml"
+  push:
+    branches: [feat/autobot-oauth-ai-runtime, feat/autobot-login-register-oauth, feat/autobot-cloud-api, feat/callscript-diagnostics-0001]
+    paths:
+      - "worker/**"
+      - "test/**"
+      - "package.json"
+      - ".github/workflows/autobot-worker-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  worker-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --check worker/index.mjs
+      - run: npm test

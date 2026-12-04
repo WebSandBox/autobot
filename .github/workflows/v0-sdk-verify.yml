@@ -26,3 +26,5 @@ jobs:
       - run: node --check worker/index.mjs
       - run: npm test
       - run: npm run check
+      - name: Bundle Worker for isolated Preview without deploying
+        run: npx --yes wrangler deploy --dry-run --outdir /tmp/autobot-v0-dry-run --config wrangler.preview.toml

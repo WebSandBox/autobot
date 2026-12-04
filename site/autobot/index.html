@@ -83,6 +83,21 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 .stat-cell{border:1px solid var(--line);background:#0b0e11;padding:14px;display:grid;gap:5px}
 .stat-cell strong{font-size:20px;letter-spacing:-.04em}
 .stat-cell small{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.integration-list{display:grid;gap:0;margin-top:12px}
+.integration-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:15px 0;border-top:1px solid var(--line)}
+.integration-copy{min-width:0;display:grid;gap:6px}
+.integration-copy strong{font-size:12px;overflow-wrap:anywhere}
+.integration-copy small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.integration-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.integration-credentials{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.credential-chip{border:1px solid var(--line);padding:5px 7px;font-size:9px;color:var(--muted);overflow-wrap:anywhere}
+.credential-chip.configured{border-color:#526b37;color:var(--accent)}
+.integration-controls{display:grid;align-content:start;gap:6px;min-width:112px}
+.integration-controls button{min-height:36px;font-size:9px;padding:7px}
+.integration-controls button:disabled{opacity:.55}
+.integration-notice{font-size:10px;color:var(--warn);line-height:1.55}
+@media(max-width:800px){.integration-card{grid-template-columns:1fr}.integration-controls{grid-template-columns:1fr 1fr;min-width:0}.integration-controls button{width:100%}}
+
 @media(max-width:800px){
  .dashboard{margin:10px 0 14px;gap:11px}
  .dashboard-tools{grid-template-columns:minmax(0,1fr) 44px 44px}
@@ -236,6 +251,7 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 <ui-tabs-tab value="recent"><button type="button">Gần đây</button></ui-tabs-tab>
 <ui-tabs-tab value="usage"><button type="button">Cách sử dụng</button></ui-tabs-tab>
 <ui-tabs-tab value="notifications"><button type="button">Thông báo</button></ui-tabs-tab>
+<ui-tabs-tab value="integrations"><button type="button">Integrations</button></ui-tabs-tab>
 </ui-tabs-list>
 <ui-tabs-panel class="dashboard-view" id="recent-view" value="recent">
 <div class="panel">
@@ -258,6 +274,14 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 </ui-tabs-panel>
 <ui-tabs-panel class="dashboard-view" id="notifications-view" value="notifications">
 <div class="panel"><h2 class="section-title">Thông báo <span class="pill">SYSTEM</span></h2><div class="activity-list"><div class="activity-item"><div class="activity-copy"><strong>Preview environment only</strong><small>Build and repository operations require review. No production release is enabled.</small></div><span class="pill">INFO</span></div></div></div>
+</ui-tabs-panel>
+<ui-tabs-panel class="dashboard-view" id="integrations-view" value="integrations">
+<div class="panel">
+<h2 class="section-title">Integration Center <span class="pill" id="integration-count">LOADING</span></h2>
+<p class="hint">Provider readiness and credential names only. Secret values are never returned to this page. Adapters remain disabled until implementation, tenant-scoped persistence and security review are complete.</p>
+<div class="stat-grid" id="integration-summary"><div class="stat-cell"><strong>—</strong><small>Integrations</small></div><div class="stat-cell"><strong>—</strong><small>Ready adapters</small></div><div class="stat-cell"><strong>—</strong><small>Enabled adapters</small></div></div>
+<div id="integration-list" class="integration-list"><div class="empty">Loading integration catalog…</div></div>
+</div>
 </ui-tabs-panel>
 </ui-tabs>
 </section>
@@ -324,7 +348,7 @@ const api=async(path,options={})=>{
  return data;
 };
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state={connections:[],repositories:[],approvals:[],selected:null};
+const state={connections:[],repositories:[],approvals:[],integrations:[],selected:null};
 const deployMode={enabled:false};
 const deploymentEnable=$('#deployment-enable'),deploymentDisable=$('#deployment-disable');
 function renderDeploymentMode(){
@@ -367,6 +391,34 @@ $('#deploy-preview-now').addEventListener('click',async()=>{
 renderDeploymentMode();
 
 function say(text){message.textContent=text}
+const integrationStatusLabel=status=>({
+  disabled:'DISABLED BY POLICY',
+  'needs-credentials':'NEEDS CREDENTIALS',
+  available:'AVAILABLE · NOT ENABLED',
+  'adapter-required':'ADAPTER REQUIRED',
+}[status]||String(status||'UNKNOWN').replaceAll('-',' ').toUpperCase());
+function renderIntegrations(){
+ const items=state.integrations;
+ const ready=items.filter(item=>item.connectionStatus==='available').length;
+ const enabled=items.filter(item=>item.enabled===true).length;
+ $('#integration-count').textContent=items.length+' CATALOGED';
+ $('#integration-summary').innerHTML=[
+  [''+items.length,'Integrations'],
+  [''+ready,'Ready adapters'],
+  [''+enabled,'Enabled adapters']
+ ].map(([value,label])=>'<div class="stat-cell"><strong>'+esc(value)+'</strong><small>'+esc(label)+'</small></div>').join('');
+ $('#integration-list').innerHTML=items.length?items.map(item=>{
+  const status=item.connectionStatus||item.status;
+  const credentials=(item.credentials||[]).map(credential=>'<span class="credential-chip '+(credential.configured?'configured':'')+'">'+esc(credential.name)+' · '+(credential.configured?'CONFIGURED':'MISSING')+'</span>').join('');
+  const source='<a href="'+esc(item.source)+'" target="_blank" rel="noopener">SOURCE ↗</a>';
+  const reason=item.canToggle?'Adapter activation requires an approved workspace policy.':'Execution adapter and tenant-scoped activation storage are not implemented yet.';
+  return '<article class="integration-card"><div class="integration-copy"><strong>'+esc(item.name)+'</strong><small>'+esc(item.category)+' · '+esc(item.runtime)+'</small><div class="integration-meta"><span class="pill '+(status==='available'?'approved':status==='disabled'?'rejected':'pending')+'">'+esc(integrationStatusLabel(status))+'</span><span class="pill">'+esc(item.status)+'</span>'+source+'</div><div class="integration-credentials">'+(credentials||'<span class="credential-chip">NO CREDENTIAL REQUIRED</span>')+'</div><small>'+esc((item.capabilities||[]).join(' · '))+'</small><div class="integration-notice">'+esc(item.notes||reason)+'</div></div><div class="integration-controls"><button type="button" disabled title="'+esc(reason)+'">'+(item.enabled?'DISABLE':'ENABLE')+'</button><button type="button" disabled title="Credential values are managed in the server-side secret store.">CONFIGURE</button></div></article>';
+ }).join(''):'<div class="empty">No integration metadata available.</div>';
+}
+async function loadIntegrations(){
+ try{const result=await api('/api/v1/integrations');state.integrations=result.integrations||[];renderIntegrations();}
+ catch(error){$('#integration-count').textContent='UNAVAILABLE';$('#integration-list').innerHTML='<div class="empty">'+esc(error.message)+'</div>';}
+}
 function renderConnections(){
  $('#connection-count').textContent=state.connections.length+' CONNECTED';
  $('#connections').innerHTML=state.connections.length?state.connections.map(c=>'<div class="provider"><strong>'+esc(c.provider_username)+' · '+esc(c.provider.toUpperCase())+'</strong><small>'+esc(c.scopes||'Scopes unavailable')+'</small><button data-load="'+esc(c.id)+'">LOAD REPOSITORIES</button> <button data-disconnect="'+esc(c.id)+'">DISCONNECT</button></div>').join(''):'<div class="empty">No provider connections. Connect GitHub or GitLab to continue.</div>';
@@ -475,6 +527,7 @@ const originalRenderRepositories=renderRepositories;
 renderRepositories=function(){originalRenderRepositories();renderProjectCards()};
 
 refresh();
+loadIntegrations();
 </script>
 </body>
 </html>

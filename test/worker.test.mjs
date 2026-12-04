@@ -250,3 +250,21 @@ test("GitLab provider OAuth requests the API scope required by approved writes",
  assert.equal(authorization.searchParams.get("scope"),"api");
  assert.equal(authorization.searchParams.get("code_challenge_method"),"S256");
 });
+
+test("Preview deployment status requires a signed-in browser session",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/deployments/preview/status"),env);
+ assert.equal(r.status,401);
+});
+test("Preview deployment execution fails closed when Cloudflare token is not configured",async()=>{
+ const db={prepare(sql){return {bind(){return {first:async()=>({id:"session-1",user_id:"user-1",csrf_token:"csrf-1",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null})}}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/deployments/preview",{method:"POST",headers:{cookie:"autobot_session=preview-session",origin:"https://feat-autobot-login-register.autobot-staging-preview.pages.dev","x-csrf-token":"csrf-1","content-type":"application/json"},body:JSON.stringify({commit_sha:"a".repeat(40)})}),configured);
+ assert.equal(r.status,503);
+ assert.match((await r.json()).error,/CLOUDFLARE_PAGES_API_TOKEN/);
+});
+test("Preview deployment execution rejects invalid commit SHA before any provider request",async()=>{
+ const db={prepare(sql){return {bind(){return {first:async()=>({id:"session-1",user_id:"user-1",csrf_token:"csrf-1",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null})}}}}};
+ const configured={...env,DB:db,CLOUDFLARE_PAGES_API_TOKEN:"configured-only-for-test"};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/deployments/preview",{method:"POST",headers:{cookie:"autobot_session=preview-session",origin:"https://feat-autobot-login-register.autobot-staging-preview.pages.dev","x-csrf-token":"csrf-1","content-type":"application/json"},body:JSON.stringify({commit_sha:"invalid"})}),configured);
+ assert.equal(r.status,400);
+});

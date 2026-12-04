@@ -1,0 +1,28 @@
+name: Temporary v0 SDK verification
+
+on:
+  push:
+    branches: [feat/autobot-preview-http-smoke-0001]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "worker/**"
+      - "test/**"
+      - ".github/workflows/v0-sdk-verify.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --check worker/index.mjs
+      - run: npm test
+      - run: npm run check

@@ -23,6 +23,7 @@ test("Workers Builds Preview config uses the isolated Preview D1, not staging D1
   const config = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
   assert.match(config, /^\[previews\.vars\]$/m);
   assert.match(config, /^\[\[previews\.d1_databases\]\]$/m);
-  assert.match(config, /^database_id = "c987798c-834d-456d-b25b-691f490ed68d"$/m);
-  assert.doesNotMatch(config, /^database_id = "4368518e-8672-4cbc-ba39-a72abf327509"$/m);
+  const previewDatabaseConfig = config.split("[[previews.d1_databases]]")[1] || "";
+  assert.match(previewDatabaseConfig, /^database_id = "c987798c-834d-456d-b25b-691f490ed68d"$/m);
+  assert.doesNotMatch(previewDatabaseConfig, /4368518e-8672-4cbc-ba39-a72abf327509/);
 });

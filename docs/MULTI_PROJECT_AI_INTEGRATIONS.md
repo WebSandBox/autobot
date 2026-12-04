@@ -93,3 +93,35 @@ Only variable names are documented in the registry. Configure values through the
 - The catalog is available through `GET /api/v1/integrations` for authenticated AutoBot workspaces.
 - Entries remain metadata-only until a provider adapter is implemented, tested, and explicitly enabled.
 - No database migration, dependency installation, external account provisioning, DNS change, Production deployment, or PR merge is part of this change.
+
+
+## Integration Center and additional agent templates
+
+The Dashboard exposes the authenticated `GET /api/v1/integrations` catalog. It returns:
+- Integration metadata, source URL, category, runtime and capability list.
+- Credential variable names and a boolean configured indicator only.
+- Readiness state and explicit disabled status.
+- No secret values, tokens, environment dumps or credential contents.
+
+Additional references:
+- [Personal Agent Template](https://github.com/vercel-labs/personal-agent-template): Nuxt 4, Eve, Better Auth, PostgreSQL, Vercel Connect, AI SDK 7 and optional Vercel Sandbox. Treat as a separate Node.js 24 service, not a Worker module.
+- [Paseo Vercel Sandbox](https://github.com/vercel-labs/paseo-vercel-sandbox): a Paseo plugin for persistent Vercel Sandbox hosts. It requires a compatible Paseo controller/client and Vercel Sandbox account. It is not a generic AutoBot sandbox endpoint.
+- [Coding Agent Template](https://github.com/vercel-labs/coding-agent-template): standalone Next.js 16, AI SDK 5, Neon/Postgres, Vercel Sandbox and multi-agent CLI orchestration. Keep its sandbox runner outside the Cloudflare Worker.
+- [fx0](https://github.com/zskbot/fx0): a Next.js 16 design agent using libfx, Neon, Upstash Redis, Vercel Workflow World and Queues. Its durability and storage model is a separate app architecture, not a dependency to import into AutoBot.
+
+### Current activation boundary
+
+The Integration Center intentionally renders ENABLE and CONFIGURE controls as unavailable for now. Readiness is metadata only; it does not imply an adapter can execute. Persistent enable/disable requires workspace-scoped integration settings, authorization rules, audit events and a reviewed D1 schema migration. That migration is not included in this change, so the UI does not fake activation with browser-only state.
+
+Credential status is computed from server-side Worker bindings by variable name. The API never serializes the secret value. For credentials stored in the existing encrypted runtime-secret store, the current catalog will continue to show them as missing until a dedicated, permission-checked status bridge is designed.
+
+### Compatibility matrix
+
+| Reference | Runtime / storage | AutoBot integration mode |
+| --- | --- | --- |
+| Personal Agent Template | Nuxt 4 / Eve / PostgreSQL / Node 24 | Separate service reference |
+| Paseo Vercel Sandbox | Paseo plugin / Vercel Sandbox / Node 24 | External plugin reference |
+| Coding Agent Template | Next.js 16 / Neon / Vercel Sandbox / AI SDK 5 | Coding runner reference |
+| fx0 | Next.js 16 / libfx / Neon / Upstash / Workflow World | Design-agent reference |
+
+Do not merge these projects' dependencies into the Cloudflare Worker package. Build narrow, separately tested adapters only after runtime, licensing, security and cost reviews.

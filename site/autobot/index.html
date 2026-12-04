@@ -221,6 +221,8 @@ body.keyboard-open .floating-toolbar{display:none}
     const identity=user?(String(user.displayName||'').trim()||String(user.email||'').trim()):'Guest Workspace';
     const guestLink=document.getElementById('dashboard-signin');
     if(guestLink)guestLink.textContent=identity;
+    const chatStatus=document.getElementById('v0-chat-status');
+    if(chatStatus)chatStatus.textContent=session?'Signed in. v0 chat creation is available in Preview.':'Sign in to create a chat.';
   };
 
   const actionBar=()=>document.querySelector('header .workspace-bar[aria-label="Workspace actions"]');
@@ -447,7 +449,7 @@ body.keyboard-open .floating-toolbar{display:none}
 </main>
 </div>
 <footer><span>WEBSANDBOX / AUTOBOT</span><span>PREVIEW ONLY · HUMAN APPROVAL REQUIRED · NO MERGE</span></footer>
-<nav class="floating-toolbar" aria-label="Workspace toolbar">
+<nav class="floating-toolbar" id="floating-toolbar" aria-label="Workspace toolbar">
 <button type="button" id="toolbar-back" aria-label="Back">‹</button>
 <div class="toolbar-group">
 <button type="button" id="toolbar-share" aria-label="Share workspace">↗</button>

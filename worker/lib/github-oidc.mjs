@@ -6,7 +6,7 @@ const EXPECTED = Object.freeze({
   repository_id: "1479670348",
   repository_owner: "WebSandBox",
   ref: "refs/heads/main",
-  sub: "repo:WebSandBox/autobot:ref:refs/heads/main",
+  repository_owner_id: "330646471",
   event_name: "workflow_dispatch",
   workflow_ref: "WebSandBox/autobot/.github/workflows/autobot-v0-preview-smoke.yml@refs/heads/main"
 });
@@ -27,7 +27,7 @@ export async function verifyGitHubActionsOidc(token, { fetchImpl = fetch, now = 
   if (parts.length !== 3) throw new Error("Malformed identity token");
   const header = decodeJson(parts[0]);
   const claims = decodeJson(parts[1]);
-  if (header.alg !== "ES256" || typeof header.kid !== "string") {
+  if (header.alg !== "RS256" || typeof header.kid !== "string" || header.jku || header.x5u || header.jwk) {
     throw new Error("Unsupported identity token signature");
   }
 
@@ -38,16 +38,16 @@ export async function verifyGitHubActionsOidc(token, { fetchImpl = fetch, now = 
   if (!jwksResponse.ok) throw new Error("GitHub signing keys unavailable");
   const jwks = await jwksResponse.json();
   const jwk = Array.isArray(jwks.keys) ? jwks.keys.find(key =>
-    key.kid === header.kid && key.kty === "EC" && key.crv === "P-256"
+    key.kid === header.kid && key.kty === "RSA" && (!key.alg || key.alg === "RS256")
   ) : null;
   if (!jwk) throw new Error("Unknown GitHub signing key");
 
   const publicKey = await crypto.subtle.importKey(
-    "jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]
+    "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
   );
   const signed = new TextEncoder().encode(parts[0] + "." + parts[1]);
   const validSignature = await crypto.subtle.verify(
-    { name: "ECDSA", hash: "SHA-256" }, publicKey, decode(parts[2]), signed
+    { name: "RSASSA-PKCS1-v1_5" }, publicKey, decode(parts[2]), signed
   );
   if (!validSignature) throw new Error("Invalid GitHub identity signature");
 
@@ -64,6 +64,11 @@ export async function verifyGitHubActionsOidc(token, { fetchImpl = fetch, now = 
   for (const [key, expected] of Object.entries(EXPECTED)) {
     if (claims[key] !== expected) throw new Error("Identity is not authorized for this workflow");
   }
+  const allowedSubjects = [
+    "repo:WebSandBox/autobot:ref:refs/heads/main",
+    "repo:WebSandBox@330646471/autobot@1479670348:ref:refs/heads/main"
+  ];
+  if (!allowedSubjects.includes(claims.sub)) throw new Error("Identity subject is not authorized");
   if (String(claims.run_attempt) !== "1" ||
       !/^\d+$/.test(String(claims.run_id || "")) ||
       typeof claims.jti !== "string" || !claims.jti) {

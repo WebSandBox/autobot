@@ -1,5 +1,6 @@
 import { diagnosticFields } from "./lib/diagnostics.mjs";
 import { compileCallscriptPlan } from "./lib/callscript-plan.mjs";
+import { listIntegrations } from "./lib/integration-registry.mjs";
 
 const P = {
   github: { authorize: "https://github.com/login/oauth/authorize", token: "https://github.com/login/oauth/access_token", api: "https://api.github.com", scopes: "read:user user:email repo" },
@@ -341,6 +342,7 @@ async function route(req,env) {
   const browserCb=path.match(/^\/oauth\/callback\/(github|gitlab)$/);
   if(browserCb&&method==="GET")return authCallback(req,env,browserCb[1]);
   if((path==="/health"||path==="/api/health")&&method==="GET")return json({ok:true,service:"autobot-cloud-api-preview"});
+  if(path==="/api/v1/integrations"&&method==="GET")return json({version:1,integrations:listIntegrations()});
   const authStartMatch=path.match(/^\/auth\/(github)\/start$/);
   const authCallbackMatch=path.match(/^\/auth\/(github)\/callback$/);
   if(authStartMatch&&method==="GET")return authStart(req,env,authStartMatch[1]);

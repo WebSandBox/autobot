@@ -51,7 +51,7 @@ test("runtime secrets are encrypted at rest and never returned to the client",as
  const connectionOAuthBody=await connectionOAuth.json();
  const connectionAuthorization=new URL(connectionOAuthBody.authorization_url);
  assert.equal(connectionAuthorization.searchParams.get("client_id"),"github-client");
- assert.equal(connectionAuthorization.searchParams.get("redirect_uri"),"https://worker.autobot-staging-preview.workers.dev/oauth/github/callback");
+ assert.equal(connectionAuthorization.searchParams.get("redirect_uri"),"https://autobot.ocodejs.id.vn/oauth/github/callback");
 });
 
 test("runtime secrets API rejects unsupported keys and empty payloads",async()=>{

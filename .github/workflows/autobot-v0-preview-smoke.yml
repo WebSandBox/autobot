@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      API_ORIGIN: https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev
+      API_ORIGIN: https://feat-autobot-v0-oidc-smoke-autobot.websandbox-autobot-staging.workers.dev
       OIDC_AUDIENCE: autobot-v0-preview-smoke
 
     steps:

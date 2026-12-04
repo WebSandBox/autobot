@@ -1,0 +1,28 @@
+name: Temporary v0 SDK lockfile generation
+
+on:
+  push:
+    branches: [feat/autobot-preview-http-smoke-0001]
+    paths:
+      - "package.json"
+      - ".github/workflows/v0-sdk-lockfile.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lockfile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve and write npm lockfile
+        run: npm install --package-lock-only --ignore-scripts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: autobot-v0-sdk-lockfile
+          path: package-lock.json
+          if-no-files-found: error

@@ -11,7 +11,7 @@ function vaultEnv(){
  };}};statement.all=async()=>({results:[...values.values()].map(({name,updated_at})=>({name,updated_at}))});statement.first=async()=>null;return statement;}};
  return {env:{AUTOBOT_API_TOKEN:"test-token",DB:db},values};
 }
-const adminHeaders={"authorization":"Bearer test-token","origin":"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev","content-type":"application/json"};
+const adminHeaders={"authorization":"Bearer test-token","origin":"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev","x-forwarded-host":"feat-autobot-preview-http-sm.autobot-8wh.pages.dev","content-type":"application/json"};
 
 test("runtime secrets status requires the staging admin token",async()=>{
  const {env}=vaultEnv();
@@ -51,7 +51,7 @@ test("runtime secrets are encrypted at rest and never returned to the client",as
  const connectionOAuthBody=await connectionOAuth.json();
  const connectionAuthorization=new URL(connectionOAuthBody.authorization_url);
  assert.equal(connectionAuthorization.searchParams.get("client_id"),"github-client");
- assert.equal(connectionAuthorization.searchParams.get("redirect_uri"),"https://autobot.ocodejs.id.vn/oauth/github/callback");
+ assert.equal(connectionAuthorization.searchParams.get("redirect_uri"),"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev/oauth/github/callback");
 });
 
 test("runtime secrets API rejects unsupported keys and empty payloads",async()=>{

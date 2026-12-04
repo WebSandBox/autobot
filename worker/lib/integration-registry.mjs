@@ -9,6 +9,17 @@ export const INTEGRATION_CATALOG_VERSION = 1;
 
 export const INTEGRATIONS = Object.freeze([
   {
+    id: "v0-platform-sdk",
+    name: "Vercel v0 Platform SDK",
+    category: "ai-app-builder",
+    source: "https://github.com/vercel/v0-sdk",
+    capabilities: ["chat-generation", "app-generation", "preview-url", "streaming-sdk"],
+    runtime: "cloudflare-worker-fetch-adapter",
+    status: "adapter-ready",
+    credentialNames: ["V0_API_KEY"],
+    notes: "Server-side v0 SDK adapter; API key stays in Worker secrets and calls require a signed-in user plus CSRF.",
+  },
+  {
     id: "personal-agent-template",
     name: "Vercel Personal Agent Template",
     category: "agent-runtime",

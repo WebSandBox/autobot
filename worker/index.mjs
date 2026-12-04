@@ -1,6 +1,7 @@
 import { diagnosticFields } from "./lib/diagnostics.mjs";
 import { compileCallscriptPlan } from "./lib/callscript-plan.mjs";
 import { listIntegrations } from "./lib/integration-registry.mjs";
+import { createV0Chat } from "./lib/v0-platform.mjs";
 
 const P = {
   github: { authorize: "https://github.com/login/oauth/authorize", token: "https://github.com/login/oauth/access_token", api: "https://api.github.com", scopes: "read:user user:email repo" },
@@ -418,6 +419,21 @@ async function route(req,env) {
       };
     });
     return json({version:1,integrations});
+  }
+  if(path==="/api/v1/v0/chats"&&method==="POST"){
+    if(!userSession)return err("A signed-in browser session is required",403);
+    const apiKey=env.V0_API_KEY;
+    if(typeof apiKey!=="string"||!apiKey)return err("V0_API_KEY is not configured",503);
+    let body;
+    try{body=await req.json();}catch{return err("Invalid JSON request body");}
+    const message=String(body?.message||"").trim();
+    if(!message||message.length>8000)return err("Message is required; maximum 8,000 characters");
+    try{
+      const created=await createV0Chat({apiKey,message});
+      return json({created:true,provider:"v0",chatId:created.chatId,previewUrl:created.previewUrl});
+    }catch{
+      return err("v0 API request failed; verify V0_API_KEY and v0 account access",502);
+    }
   }
   if(path==="/api/v1/deployments/preview/status"&&method==="GET"){
     if(!userSession)return err("A signed-in browser session is required",401);

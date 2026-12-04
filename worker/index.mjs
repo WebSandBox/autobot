@@ -27,14 +27,21 @@ const SAFE_BRANCH = /^(?![-./])(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
 const RUNTIME_CONFIG_KEYS = new Set(["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","DASHBOARD_ORIGIN","WORKER_ORIGIN"]);
 const CANONICAL_DASHBOARD_ORIGIN="https://autobot.ocodejs.id.vn";
 const DEFAULT_DASHBOARD_ORIGIN=CANONICAL_DASHBOARD_ORIGIN;
-function isAllowedDashboardOrigin(origin) {
+function isAutoBotCallbackOrigin(origin) {
   try {
     const candidate=new URL(origin);
     if(candidate.protocol!=="https:"||candidate.origin!==origin)return false;
     const host=candidate.hostname;
-    const isProjectPreview=host==="feat-autobot-preview-http-sm.autobot-8wh.pages.dev"||/^[a-f0-9]{8}\.autobot-8wh\.pages\.dev$/.test(host);
-    return candidate.origin===CANONICAL_DASHBOARD_ORIGIN||candidate.origin==="https://ask.autobot.ai"||isProjectPreview;
+    return candidate.origin===CANONICAL_DASHBOARD_ORIGIN||host==="feat-autobot-preview-http-sm.autobot-8wh.pages.dev"||/^[a-f0-9]{8}\.autobot-8wh\.pages\.dev$/.test(host);
   } catch { return false; }
+}
+function isAllowedDashboardOrigin(origin) {
+  return isAutoBotCallbackOrigin(origin)||origin==="https://ask.autobot.ai";
+}
+function dashboardCallbackOrigin(req) {
+  const forwardedHost=(req.headers.get("x-forwarded-host")||"").split(":")[0].toLowerCase();
+  const forwardedOrigin=forwardedHost?"https://"+forwardedHost:"";
+  return isAutoBotCallbackOrigin(forwardedOrigin)?forwardedOrigin:CANONICAL_DASHBOARD_ORIGIN;
 }
 async function runtimeVaultKey(env) {
   if(!env.AUTOBOT_API_TOKEN)throw Error("Runtime vault root key is unavailable");
@@ -107,12 +114,7 @@ async function adminAuthorized(req,env) {
 }
 
 const ws = env => env.AUTOBOT_WORKSPACE_ID || "staging-default";
-const callback = async (p,env) => {
-  const configured=env.OAUTH_CALLBACK_ORIGIN||CANONICAL_DASHBOARD_ORIGIN;
-  const origin=new URL(configured).origin;
-  if(!isAllowedDashboardOrigin(origin))throw Error("OAuth callback origin is not an approved AutoBot origin");
-  return `${origin}/oauth/${p}/callback`;
-};
+const callback = async (p,env,req) => `${dashboardCallbackOrigin(req)}/oauth/${p}/callback`;
 async function aesKey(env) {
   const configured=await getRuntimeValue(env,"TOKEN_ENCRYPTION_KEY");
   if(!configured)throw Error("Encryption key missing");
@@ -139,12 +141,12 @@ async function api(p,path,token,init={}) {
   if(!r.ok)throw Error(`Provider API HTTP ${r.status}`);
   return r.status===204?null:r.json();
 }
-async function startOAuth(p,env,workspaceId) {
+async function startOAuth(p,env,workspaceId,req) {
   if(!P[p])return err("Unsupported provider",404);
   const client=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID");
   if(!client)return err("OAuth client is not configured",503);
   const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
-  const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=await callback(p,env);
+  const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=await callback(p,env,req);
   const expires=new Date(Date.now()+600000).toISOString();
   await env.DB.prepare("INSERT INTO oauth_sessions (id,provider,workspace_id,state_hash,pkce_verifier_ciphertext,pkce_verifier_iv,redirect_uri,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
     .bind(id,p,workspaceId,await digest(state),v.ciphertext,v.iv,redirect,stamp(),expires).run();
@@ -157,7 +159,7 @@ async function finishOAuth(req,env,p) {
   if(u.searchParams.has("error"))return err("OAuth authorization denied",401);
   if(!code||!state)return err("Missing OAuth code or state");
   const s=await env.DB.prepare("SELECT * FROM oauth_sessions WHERE provider=? AND state_hash=? AND consumed_at IS NULL").bind(p,await digest(state)).first();
-  if(!s||s.expires_at<=stamp()||s.redirect_uri!==await callback(p,env))return err("Invalid, expired, or replayed OAuth state",400);
+  if(!s||s.expires_at<=stamp()||s.redirect_uri!==await callback(p,env,req))return err("Invalid, expired, or replayed OAuth state",400);
   const used=await env.DB.prepare("UPDATE oauth_sessions SET consumed_at=? WHERE id=? AND consumed_at IS NULL").bind(stamp(),s.id).run();
   if(!used.meta?.changes)return err("OAuth state already consumed",409);
   const clientId=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID"), secret=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET");
@@ -206,8 +208,8 @@ async function authStart(req,env,p) {
   const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
   const v=await encrypt(verifier,env), id=crypto.randomUUID();
   const callbackPath=`/auth/${p}/callback`;
-  const callbackOrigin=env.OAUTH_CALLBACK_ORIGIN||CANONICAL_DASHBOARD_ORIGIN;
-  if(!isAllowedDashboardOrigin(new URL(callbackOrigin).origin))return err("OAuth callback origin is not an approved AutoBot origin",500);
+  const callbackOrigin=dashboardCallbackOrigin(req);
+  
   const redirect=`${new URL(callbackOrigin).origin}${callbackPath}`;
   const expires=new Date(Date.now()+600000).toISOString();
   await env.DB.prepare("INSERT INTO auth_oauth_states (id,provider,state_hash,verifier_ciphertext,verifier_iv,redirect_uri,return_origin,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -460,7 +462,7 @@ async function route(req,env) {
     return json({status:"plan_only",plan_sha256:planSha256,plan:compiled.plan,limits:compiled.limits});
   }
   const start=path.match(/^\/api\/v1\/oauth\/(github|gitlab)\/start$/);
-  if(start&&method==="POST")return startOAuth(start[1],env,workspaceId);
+  if(start&&method==="POST")return startOAuth(start[1],env,workspaceId,req);
   if(path==="/api/v1/connections"&&method==="GET"){
     const r=await env.DB.prepare("SELECT id,provider,provider_username,scopes,created_at,token_expires_at FROM provider_connections WHERE workspace_id=? AND revoked_at IS NULL ORDER BY created_at DESC").bind(workspaceId).all();
     return json({connections:r.results||[]});

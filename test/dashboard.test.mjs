@@ -30,3 +30,16 @@ test("workspace UI parses all inline JavaScript and has no remote script depende
   assert.ok(scripts.length > 0);
   for (const source of scripts) new vm.Script(source);
 });
+
+
+test("AutoBot workspace follows UI Design Spec v1.0 and exposes authenticated v0 chat UI",()=>{
+  assert.match(html,/--surface-1:#0a0a0a/);
+  assert.match(html,/--border:#262626/);
+  assert.match(html,/border-radius:0!important/);
+  assert.match(html,/max-width:480px/);
+  assert.match(html,/id="chat-view"/);
+  assert.match(html,/id="v0-chat-form"/);
+  assert.match(html,/api\('\/api\/v1\/v0\/chats'/);
+  assert.match(html,/id="floating-toolbar"/);
+  assert.match(html,/PREVIEW GENERATION/);
+});

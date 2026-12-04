@@ -20,6 +20,7 @@ test("authenticated workspace can read integration catalog metadata",async()=>{
  assert.ok(body.integrations.some(item=>item.id==="paseo-vercel-sandbox"));
  assert.ok(body.integrations.some(item=>item.id==="coding-agent-template"));
  assert.ok(body.integrations.some(item=>item.id==="fx0"));
+ assert.ok(body.integrations.some(item=>item.id==="v0-platform-sdk"));
 });
 test("integration readiness reports credential presence without returning secret values",async()=>{
  const configured={...env,XAI_API_KEY:"do-not-return-this-secret"};
@@ -31,6 +32,26 @@ test("integration readiness reports credential presence without returning secret
  assert.equal(xai.enabled,false);
  assert.equal(xai.canToggle,false);
  assert.equal(JSON.stringify(body).includes("do-not-return-this-secret"),false);
+});
+test("v0 integration never exposes its API key in the catalog",async()=>{
+ const configured={...env,V0_API_KEY:"v0-test-secret-must-not-leak"};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/integrations",{headers:{authorization:"Bearer test-token"}}),configured);
+ assert.equal(r.status,200);
+ const body=await r.json();
+ const v0=body.integrations.find(item=>item.id==="v0-platform-sdk");
+ assert.equal(v0.credentials.find(item=>item.name==="V0_API_KEY").configured,true);
+ assert.equal(JSON.stringify(body).includes("v0-test-secret-must-not-leak"),false);
+});
+test("v0 chat creation rejects service bearer tokens to prevent unattended billable calls",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/v0/chats",{method:"POST",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({message:"Build a landing page"})}),{...env,V0_API_KEY:"configured"});
+ assert.equal(r.status,403);
+});
+test("v0 chat creation requires V0_API_KEY and a CSRF-protected browser session",async()=>{
+ const db={prepare(){return {bind(){return {first:async()=>({id:"session-1",user_id:"user-1",csrf_token:"csrf-valid",expires_at:"2099-01-01T00:00:00.000Z"})}}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/v0/chats",{method:"POST",headers:{cookie:"autobot_session=browser-token","x-csrf-token":"csrf-valid","content-type":"application/json"},body:JSON.stringify({message:"Build a landing page"})}),configured);
+ assert.equal(r.status,503);
+ assert.match((await r.json()).error,/V0_API_KEY/);
 });
 test("connections requires bearer auth",async()=>{const r=await worker.fetch(new Request("https://worker.test/api/v1/connections"),env);assert.equal(r.status,401)});
 test("invalid bearer token is rejected",async()=>{const r=await worker.fetch(new Request("https://worker.test/api/v1/connections",{headers:{authorization:"Bearer bad"}}),env);assert.equal(r.status,401)});

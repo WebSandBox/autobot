@@ -125,3 +125,20 @@ Credential status is computed from server-side Worker bindings by variable name.
 | fx0 | Next.js 16 / libfx / Neon / Upstash / Workflow World | Design-agent reference |
 
 Do not merge these projects' dependencies into the Cloudflare Worker package. Build narrow, separately tested adapters only after runtime, licensing, security and cost reviews.
+
+
+## Vercel v0 Platform SDK
+
+AutoBot adds the official [vercel/v0-sdk](https://github.com/vercel/v0-sdk) package as a server-side app-generation adapter.
+
+- Package: `v0@3.0.10`, pinned to a release version.
+- Secret binding: `V0_API_KEY`; configure it only in the Cloudflare Worker Preview secret settings.
+- Endpoint: `POST /api/v1/v0/chats` with JSON `{"message":"..."}`.
+- Authentication: signed-in browser session and the existing CSRF token are mandatory. Service bearer tokens cannot trigger billable v0 generation.
+- Request limit: message length is capped at 8,000 characters.
+- Response: chat identifier and preview URL when the v0 API has already produced one.
+- Secret handling: API key is read only in the Worker; it is never sent to the Dashboard or returned by the catalog API.
+- Persistence: chat IDs are returned to the caller but are not stored in D1; no schema migration is included.
+- Runtime: the SDK is loaded server-side through the Worker adapter with explicit API-key auth. Vercel OIDC is not used because AutoBot runs on Cloudflare Workers.
+
+The endpoint remains unavailable until `V0_API_KEY` is configured. The adapter does not enable Production deployments, provision Vercel projects, or change DNS.

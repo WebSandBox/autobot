@@ -110,6 +110,104 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 }
 @media(prefers-reduced-motion:reduce){ui-drawer-content.nav-drawer{transition:none!important}}
 
+
+/* AutoBot UI Design Spec v1.0 — monochrome, square, mobile-first */
+:root{
+ color-scheme:dark;
+ --bg:#000000;--surface-1:#0a0a0a;--surface-2:#141414;--surface-3:#1f1f1f;
+ --border:#262626;--border-strong:#3d3d3d;--border-focus:#ededed;
+ --text:#ededed;--text-muted:#a1a1a1;--text-faint:#6b6b6b;
+ --primary-bg:#ededed;--primary-text:#0a0a0a;--link:#3291ff;
+ --warning:#f5a623;--warning-bg:#3a2a0a;--error:#ff4d4f;--success:#3ddc97;
+ font-family:Geist,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;border-radius:0!important;box-shadow:none!important}
+html,body{background:var(--bg)!important;color:var(--text);font-family:Geist,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{background:#000!important;font-size:15px;line-height:1.5}
+a{color:var(--link)}
+.shell{width:100%;max-width:480px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:40;height:56px;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;background:#000;border-bottom:1px solid var(--border);backdrop-filter:none}
+header:after{display:none}
+.workspace-bar{min-width:0}
+.workspace-bar:first-child{grid-column:1}
+.top-brand{grid-column:2;grid-row:1;align-self:center;justify-self:center;color:var(--text);font-size:15px;font-weight:600;letter-spacing:.01em;text-decoration:none}
+header .workspace-bar[aria-label="Workspace actions"]{grid-column:3;grid-row:1}
+.icon-button{width:40px;min-width:40px;height:40px;min-height:40px;padding:0;background:var(--surface-2);border:1px solid var(--border);color:var(--text);font-size:17px}
+.account-switch{min-height:40px;padding:6px 8px;background:var(--surface-2);border:1px solid var(--border);font-size:10px;color:var(--text-muted);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.intro{padding:24px 0 8px}
+.intro .eyebrow{color:var(--text-muted);font-size:10px;letter-spacing:.12em}
+.intro h1{font-size:28px;line-height:34px;letter-spacing:-.04em;color:var(--text);margin:8px 0 10px}
+.intro p{font-size:13px;line-height:1.65;color:var(--text-muted);max-width:100%}
+#message{font-size:12px;color:var(--text-muted);min-height:18px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:16px 0 28px}
+.main{order:1;gap:16px}
+.sidebar{order:2}
+.sidebar,.panel{background:var(--surface-1);border:1px solid var(--border);padding:16px;box-shadow:none!important}
+.sidebar:before,.panel:before{display:none}
+.section-title{font-size:16px;line-height:22px;letter-spacing:-.015em;text-transform:none;color:var(--text);margin:0 0 14px}
+.eyebrow,.field label{font-size:13px;color:var(--text-muted);letter-spacing:0}
+.meta,.muted,.hint,.provider small,.repo small,.activity-copy small,.project-copy small,.integration-copy small{color:var(--text-muted);font-size:12px;line-height:1.55}
+button{min-height:48px;padding:12px 14px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:14px;font-weight:600;letter-spacing:0;box-shadow:none!important}
+button:hover{background:var(--surface-3);border-color:var(--border-strong)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--border-focus);outline-offset:2px}
+.primary,.primary:hover{background:var(--primary-bg);border-color:var(--primary-bg);color:var(--primary-text);font-weight:700}
+.danger{background:var(--error);border-color:var(--error);color:#000}
+input,select,textarea{min-height:48px;padding:12px;background:var(--surface-2);border:1px solid var(--border);color:var(--text);font:inherit;font-size:14px;box-shadow:none!important}
+input::placeholder,textarea::placeholder{color:var(--text-faint)}
+input:focus,select:focus,textarea:focus{background:var(--surface-3);border-color:var(--border-focus);box-shadow:none!important}
+textarea{min-height:112px;resize:vertical}
+.field{gap:8px}
+.field label{font-size:13px}
+.row.stack-mobile{display:grid;grid-template-columns:1fr;gap:8px}
+.row.stack-mobile>*{width:100%}
+.actions{display:grid;grid-template-columns:1fr;gap:8px}
+.actions button{min-height:48px;font-size:14px}
+.pill,.credential-chip{min-height:20px;padding:2px 8px;background:var(--surface-3);border:1px solid var(--border-strong);color:var(--text-muted);font-size:10px;letter-spacing:.04em}
+.pill.approved,.status{color:var(--success)}
+.pill.pending{color:var(--warning)}
+.pill.rejected,.pill.failed{color:var(--error)}
+.notice{margin-top:14px;padding:12px;background:var(--warning-bg);border:1px solid var(--warning);border-left:3px solid var(--warning);color:var(--warning);font-size:12px}
+.empty{padding:18px 12px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-muted);font-size:12px;text-align:left}
+.code{background:#000;border:1px solid var(--border);font:12px/18px Geist Mono,ui-monospace,monospace}
+.dashboard{gap:12px;margin:12px 0 16px}
+.dashboard-tools{grid-template-columns:minmax(0,1fr) 48px 48px;gap:6px}
+.dashboard-tools .tool-button{min-height:48px;width:48px;padding:0}
+.search-wrap input{padding-left:38px}
+.dashboard-tabs,ui-tabs-list.dashboard-tabs{gap:2px;border-bottom:1px solid var(--border);scrollbar-width:thin}
+ui-tabs-tab button{min-height:44px;padding:10px 12px;font-size:12px;background:transparent;border:0;border-bottom:2px solid transparent;color:var(--text-muted)}
+ui-tabs-tab[data-selected] button{color:var(--text);border-bottom-color:var(--text)}
+ui-tabs-panel.dashboard-view{gap:12px}
+.stat-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.stat-cell{padding:12px;background:var(--surface-2);border:1px solid var(--border)}
+.stat-cell strong{font-size:18px;color:var(--text)}
+.stat-cell small{font-size:10px;color:var(--text-muted)}
+.activity-item,.project-item,.provider,.repo,.approval{border-color:var(--border);background:transparent}
+.project-mark{background:var(--surface-2);border:1px solid var(--border-strong)}
+.integration-card{border-color:var(--border)}
+.integration-controls button{min-height:44px}
+footer{padding:16px 0;color:var(--text-muted);border-color:var(--border);font-size:10px}
+.nav-drawer{background:#000!important;border-color:var(--border-strong)!important;box-shadow:none!important}
+.nav-links button{min-height:48px;color:var(--text)}
+ui-menu-content{background:var(--surface-1);border-color:var(--border-strong);box-shadow:none}
+.chat-log{display:grid;gap:10px;max-height:42dvh;min-height:170px;overflow:auto;padding:12px;background:#000;border:1px solid var(--border)}
+.chat-message{max-width:94%;padding:12px;border:1px solid var(--border);background:var(--surface-1);overflow-wrap:anywhere}
+.chat-message.user{justify-self:end;background:var(--surface-3);border-color:var(--border-strong)}
+.chat-message .role{display:block;margin-bottom:5px;color:var(--text-muted);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.chat-message p{margin:0;font-size:13px;white-space:pre-wrap}
+.chat-composer{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));display:grid;gap:8px;padding:12px 0 0;background:var(--surface-1)}
+.chat-composer textarea{min-height:96px;max-height:180px}
+.chat-composer button{width:100%;min-height:48px}
+.chat-result{display:grid;gap:8px;padding:12px;border:1px solid var(--border);background:var(--surface-2);font-size:12px;overflow-wrap:anywhere}
+.chat-result a{color:var(--link);overflow-wrap:anywhere}
+.floating-toolbar{position:fixed;z-index:50;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(calc(100vw - 24px),448px);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px;background:rgba(20,20,20,.96);border:1px solid var(--border-strong)}
+.floating-toolbar button{width:48px;min-width:48px;height:48px;min-height:48px;padding:0;background:transparent;border:0;font-size:18px}
+.floating-toolbar .toolbar-group{display:flex;align-items:center}
+.floating-toolbar .toolbar-group button+button{border-left:1px solid var(--border)}
+body.keyboard-open .floating-toolbar{display:none}
+@media(max-width:380px){.shell{padding-left:12px;padding-right:12px}.intro h1{font-size:26px}.stat-grid{grid-template-columns:1fr}.section-title{font-size:15px}}
+@media(min-width:801px){.shell{padding-left:16px;padding-right:16px}.layout{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
 </style>
 <script>
 (()=>{
@@ -234,6 +332,7 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 </ui-drawer-content>
 </ui-drawer>
 </div>
+<a class="top-brand" href="./" aria-label="AutoBot home">autobot</a>
 <div class="workspace-bar" aria-label="Workspace actions">
 <a id="dashboard-signin" class="account-switch" href="./login/" aria-label="Guest Workspace sign in">Guest Workspace</a>
 </div>
@@ -246,13 +345,29 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 <button class="tool-button" id="project-filter" type="button" aria-label="Filter projects" aria-expanded="false" title="Filter projects">☷</button><select id="project-filter-menu" class="hidden" aria-label="Filter by provider"><option value="all">All providers</option><option value="github">GitHub</option><option value="gitlab">GitLab</option></select>
 <button class="tool-button primary" id="new-project" type="button" aria-label="Create approval" title="Create new">＋</button>
 </div>
-<ui-tabs id="dashboard-tabs" default-value="recent">
+<ui-tabs id="dashboard-tabs" default-value="chat">
 <ui-tabs-list class="dashboard-tabs" aria-label="Workspace views">
+<ui-tabs-tab value="chat"><button type="button">Chat</button></ui-tabs-tab>
 <ui-tabs-tab value="recent"><button type="button">Gần đây</button></ui-tabs-tab>
 <ui-tabs-tab value="usage"><button type="button">Cách sử dụng</button></ui-tabs-tab>
 <ui-tabs-tab value="notifications"><button type="button">Thông báo</button></ui-tabs-tab>
 <ui-tabs-tab value="integrations"><button type="button">Integrations</button></ui-tabs-tab>
 </ui-tabs-list>
+<ui-tabs-panel class="dashboard-view" id="chat-view" value="chat">
+<div class="panel chat-panel">
+<h2 class="section-title">Chat with v0 <span class="pill">PREVIEW GENERATION</span></h2>
+<p class="hint">Create a v0 chat from this signed-in workspace. Requests use the server-side V0_API_KEY; the key is never sent to this page. Generation may incur v0 account usage.</p>
+<div id="v0-chat-log" class="chat-log" role="log" aria-live="polite">
+<div class="chat-message"><span class="role">AUTOBOT</span><p>Describe the interface or application you want v0 to build. Your prompt will be sent only after you press Create chat.</p></div>
+</div>
+<form id="v0-chat-form" class="chat-composer">
+<div class="field"><label for="v0-message">YOUR PROMPT</label><textarea id="v0-message" maxlength="8000" rows="3" placeholder="Build a clean developer dashboard with..." required></textarea></div>
+<button class="primary" id="v0-send" type="submit">CREATE V0 CHAT</button>
+<p id="v0-chat-status" class="hint" role="status" aria-live="polite">Sign in to create a chat.</p>
+<div id="v0-chat-result" class="chat-result hidden"></div>
+</form>
+</div>
+</ui-tabs-panel>
 <ui-tabs-panel class="dashboard-view" id="recent-view" value="recent">
 <div class="panel">
 <h2 class="section-title">Hoạt động gần đây <span class="pill">PREVIEW LOG</span></h2>
@@ -308,7 +423,7 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 </div>
 <p class="hint">DEPLOYMENT unlocks a manual Preview request only. The Worker rechecks the branch HEAD and required CI checks; Production remains unavailable.</p>
 </section>
-<section class="panel">
+<section class="panel" id="new-approval-panel">
 <h2 class="section-title">03 / New approval request <span class="pill">No write before approval</span></h2>
 <form id="approval-form" class="stack">
 <div class="field"><label for="repository">CONNECTED REPOSITORY</label><select id="repository" required><option value="">Connect and load a repository</option></select></div>
@@ -321,17 +436,25 @@ ui-tabs-panel.dashboard-view{display:grid;gap:10px}
 <div class="actions"><button class="primary" type="submit">CREATE APPROVAL REQUEST</button><button type="button" id="refresh">REFRESH WORKSPACE</button></div>
 </form>
 </section>
-<section class="panel">
+<section class="panel" id="approval-panel">
 <h2 class="section-title">04 / Approval inbox <span id="approval-count" class="status">0 ITEMS</span></h2>
 <div id="approvals"><div class="empty">No approval requests.</div></div>
 </section>
-<section class="panel">
+<section class="panel" id="repository-panel">
 <h2 class="section-title">05 / Repository browser</h2>
 <div id="browser" class="empty">Choose a repository from the left panel to inspect its tree.</div>
 </section>
 </main>
 </div>
 <footer><span>WEBSANDBOX / AUTOBOT</span><span>PREVIEW ONLY · HUMAN APPROVAL REQUIRED · NO MERGE</span></footer>
+<nav class="floating-toolbar" aria-label="Workspace toolbar">
+<button type="button" id="toolbar-back" aria-label="Back">‹</button>
+<div class="toolbar-group">
+<button type="button" id="toolbar-share" aria-label="Share workspace">↗</button>
+<button type="button" id="toolbar-reload" aria-label="Reload workspace">⟳</button>
+<button type="button" id="toolbar-explore" aria-label="Explore integrations">◇</button>
+</div>
+</nav>
 </div>
 <script>
 const $=s=>document.querySelector(s);
@@ -502,6 +625,42 @@ $('#approvals').addEventListener('click',async e=>{
   if(x){if(!confirm('Execute this exact approved provider operation?'))return;const r=await api('/api/v1/workflows/'+encodeURIComponent(x.dataset.execute)+'/execute',{method:'POST',body:'{}'});say(r.idempotent?'Execution already completed.':'Provider operation completed.');await refresh();}
  }catch(err){say(err.message);await refresh()}
 });
+
+
+// v0 chat creation is an explicit, authenticated, CSRF-protected user action.
+function appendV0Message(role,text){
+ const item=document.createElement('div');item.className='chat-message'+(role==='YOU'?' user':'');
+ const label=document.createElement('span');label.className='role';label.textContent=role;
+ const body=document.createElement('p');body.textContent=text;
+ item.append(label,body);$('#v0-chat-log').append(item);$('#v0-chat-log').scrollTop=$('#v0-chat-log').scrollHeight;
+}
+$('#v0-chat-form').addEventListener('submit',async event=>{
+ event.preventDefault();
+ const input=$('#v0-message'),button=$('#v0-send'),status=$('#v0-chat-status'),result=$('#v0-chat-result');
+ const promptText=input.value.trim();if(!promptText)return;
+ appendV0Message('YOU',promptText);button.disabled=true;button.textContent='CREATING CHAT…';status.textContent='Contacting v0 through the authenticated Preview Worker…';result.classList.add('hidden');result.replaceChildren();
+ try{
+  const data=await api('/api/v1/v0/chats',{method:'POST',body:JSON.stringify({message:promptText})});
+  appendV0Message('AUTOBOT','v0 chat created successfully. Chat ID: '+data.chatId);
+  const id=document.createElement('div');id.textContent='Chat ID · '+data.chatId;result.append(id);
+  if(typeof data.previewUrl==='string'&&data.previewUrl){
+   try{const preview=new URL(data.previewUrl);if(preview.protocol==='https:'){const link=document.createElement('a');link.href=preview.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent='OPEN V0 PREVIEW ↗';result.append(link)}else result.append(document.createTextNode('Preview URL is not an HTTPS link.'))}
+   catch{result.append(document.createTextNode('Preview URL is not valid yet.'))}
+  }else result.append(document.createTextNode('Preview URL is not ready yet. Open the v0 chat to follow generation.'));
+  result.classList.remove('hidden');status.textContent='v0 chat created. No AutoBot Production deployment was triggered.';input.value='';
+ }catch(error){status.textContent=error.message;appendV0Message('AUTOBOT','Request failed: '+error.message)}
+ finally{button.disabled=false;button.textContent='CREATE V0 CHAT'}
+});
+$('#toolbar-back').addEventListener('click',()=>{if(history.length>1)history.back();else window.scrollTo({top:0,behavior:'smooth'})});
+$('#toolbar-share').addEventListener('click',async()=>{
+ try{if(navigator.share)await navigator.share({title:'AutoBot workspace',url:location.href});else{await navigator.clipboard.writeText(location.href);say('Workspace link copied.')}}catch(error){if(error.name!=='AbortError')say('Unable to share this link.')}
+});
+$('#toolbar-reload').addEventListener('click',()=>location.reload());
+$('#toolbar-explore').addEventListener('click',()=>{const tab=document.querySelector('ui-tabs-tab[value="integrations"] button');tab?.click();document.getElementById('integrations-view')?.scrollIntoView({behavior:'smooth',block:'start'})});
+if(window.visualViewport){
+ const updateKeyboardState=()=>document.body.classList.toggle('keyboard-open',window.visualViewport.height<window.innerHeight-140);
+ window.visualViewport.addEventListener('resize',updateKeyboardState);window.visualViewport.addEventListener('scroll',updateKeyboardState);
+}
 
 const navDrawer=$('#workspace-nav');
 document.querySelector('.nav-links').addEventListener('click',e=>{

@@ -1,0 +1,101 @@
+name: AutoBot v0 Preview Authenticated Smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_billable_generation:
+        description: "Confirm that this test creates a real v0 chat and may consume account usage"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autobot-v0-preview-smoke
+  cancel-in-progress: false
+
+jobs:
+  v0-preview-smoke:
+    name: Authenticated v0 chat creation (Preview only)
+    if: ${{ inputs.confirm_billable_generation == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      API_ORIGIN: https://autobot-cloud-api-preview.websandbox-autobot-staging.workers.dev
+      PREVIEW_SESSION_COOKIE: ${{ secrets.AUTOBOT_PREVIEW_SESSION_COOKIE }}
+      PREVIEW_CSRF_TOKEN: ${{ secrets.AUTOBOT_PREVIEW_CSRF_TOKEN }}
+
+    steps:
+      - name: Verify protected credentials are configured
+        shell: bash
+        run: |
+          if [[ -z "$PREVIEW_SESSION_COOKIE" || -z "$PREVIEW_CSRF_TOKEN" ]]; then
+            echo "::error::Configure AUTOBOT_PREVIEW_SESSION_COOKIE and AUTOBOT_PREVIEW_CSRF_TOKEN in GitHub Actions Secrets."
+            exit 1
+          fi
+
+      - name: Create one real v0 chat through the authenticated Preview Worker
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+
+          const base = process.env.API_ORIGIN;
+          const cookie = process.env.PREVIEW_SESSION_COOKIE;
+          const csrf = process.env.PREVIEW_CSRF_TOKEN;
+          const request = (path, init = {}) => fetch(new URL(path, base), {
+            redirect: 'manual',
+            ...init,
+            signal: AbortSignal.timeout(45000)
+          });
+
+          const sessionResponse = await request('/api/v1/auth/session', {
+            headers: { cookie }
+          });
+          assert.equal(sessionResponse.status, 200, 'Preview session must be authenticated');
+          const session = await sessionResponse.json();
+          assert.equal(session.authenticated, true);
+          assert.equal(typeof session.csrfToken, 'string');
+          assert.equal(session.csrfToken, csrf, 'Configured CSRF secret must match the session');
+
+          console.log('PASS authenticated Preview session and CSRF validation');
+
+          const prompt = [
+            'Create a minimal responsive developer dashboard interface.',
+            'Use a pure black background, square corners, thin #262626 borders,',
+            'white primary button, Geist-like typography, and a compact mobile layout.',
+            'Keep the page static and do not connect external services.'
+          ].join(' ');
+
+          const response = await request('/api/v1/v0/chats', {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              cookie,
+              'x-csrf-token': csrf
+            },
+            body: JSON.stringify({ message: prompt })
+          });
+
+          const result = await response.json().catch(() => ({}));
+          assert.equal(response.status, 200, 'v0 chat creation must return HTTP 200');
+          assert.equal(result.created, true);
+          assert.equal(result.provider, 'v0');
+          assert.equal(typeof result.chatId, 'string');
+          assert.ok(result.chatId.length > 0);
+
+          console.log('PASS v0 chat created');
+          console.log('chatId:', result.chatId);
+
+          if (typeof result.previewUrl === 'string' && result.previewUrl.length > 0) {
+            const preview = new URL(result.previewUrl);
+            assert.equal(preview.protocol, 'https:');
+            console.log('previewUrl:', preview.href);
+          } else {
+            console.log('previewUrl: pending (chat created; v0 preview is not ready yet)');
+          }
+
+          console.log('PASS: no AutoBot Production deployment, DNS update, or D1 migration was requested.');
+          NODE

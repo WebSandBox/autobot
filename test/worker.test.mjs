@@ -4,6 +4,61 @@ import worker from "../worker/index.mjs";
 const env={AUTOBOT_API_TOKEN:"test-token",AUTOBOT_WORKSPACE_ID:"test-workspace"};
 test("health is public",async()=>{const r=await worker.fetch(new Request("https://worker.test/health"),env);assert.equal(r.status,200);assert.equal((await r.json()).ok,true)});
 test("versioned API health alias is public",async()=>{const r=await worker.fetch(new Request("https://worker.test/api/health"),env);assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true,service:"autobot-cloud-api-preview"})});
+test("integration catalog requires workspace authentication",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/integrations"),env);
+ assert.equal(r.status,401);
+});
+test("authenticated workspace can read integration catalog metadata",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/integrations",{headers:{authorization:"Bearer test-token"}}),env);
+ assert.equal(r.status,200);
+ const body=await r.json();
+ assert.equal(body.version,1);
+ assert.ok(body.integrations.some(item=>item.id==="ai-sdk-starter-xai"));
+ assert.ok(body.integrations.some(item=>item.id==="vercel-multi-project-platform"));
+ assert.equal(body.integrations.find(item=>item.id==="vercel-multi-project-platform").safety.productionEnabled,false);
+ assert.ok(body.integrations.some(item=>item.id==="personal-agent-template"));
+ assert.ok(body.integrations.some(item=>item.id==="paseo-vercel-sandbox"));
+ assert.ok(body.integrations.some(item=>item.id==="coding-agent-template"));
+ assert.ok(body.integrations.some(item=>item.id==="fx0"));
+ assert.ok(body.integrations.some(item=>item.id==="v0-platform-sdk"));
+});
+test("integration readiness reports credential presence without returning secret values",async()=>{
+ const configured={...env,XAI_API_KEY:"do-not-return-this-secret"};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/integrations",{headers:{authorization:"Bearer test-token"}}),configured);
+ assert.equal(r.status,200);
+ const body=await r.json();
+ const xai=body.integrations.find(item=>item.id==="ai-sdk-starter-xai");
+ assert.equal(xai.credentials.find(item=>item.name==="XAI_API_KEY").configured,true);
+ assert.equal(xai.enabled,false);
+ assert.equal(xai.canToggle,false);
+ assert.equal(JSON.stringify(body).includes("do-not-return-this-secret"),false);
+});
+test("v0 integration never exposes its API key in the catalog",async()=>{
+ const configured={...env,V0_API_KEY:"v0-test-secret-must-not-leak"};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/integrations",{headers:{authorization:"Bearer test-token"}}),configured);
+ assert.equal(r.status,200);
+ const body=await r.json();
+ const v0=body.integrations.find(item=>item.id==="v0-platform-sdk");
+ assert.equal(v0.credentials.find(item=>item.name==="V0_API_KEY").configured,true);
+ assert.equal(JSON.stringify(body).includes("v0-test-secret-must-not-leak"),false);
+});
+test("v0 chat creation rejects service bearer tokens to prevent unattended billable calls",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/v0/chats",{method:"POST",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({message:"Build a landing page"})}),{...env,V0_API_KEY:"configured"});
+ assert.equal(r.status,403);
+});
+test("v0 chat creation requires V0_API_KEY and a CSRF-protected browser session",async()=>{
+ const db={prepare(){return {bind(){return {first:async()=>({id:"session-1",user_id:"user-1",csrf_token:"csrf-valid",expires_at:"2099-01-01T00:00:00.000Z"})}}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/v0/chats",{method:"POST",headers:{cookie:"autobot_session=browser-token","x-csrf-token":"csrf-valid","content-type":"application/json"},body:JSON.stringify({message:"Build a landing page"})}),configured);
+ assert.equal(r.status,503);
+ assert.match((await r.json()).error,/V0_API_KEY/);
+});
+test("v0 chat creation validates the message before loading the SDK",async()=>{
+ const db={prepare(){return {bind(){return {first:async()=>({id:"session-1",user_id:"user-1",csrf_token:"csrf-valid",expires_at:"2099-01-01T00:00:00.000Z"})}}}}};
+ const configured={...env,DB:db,V0_API_KEY:"configured"};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/v0/chats",{method:"POST",headers:{cookie:"autobot_session=browser-token","x-csrf-token":"csrf-valid","content-type":"application/json"},body:JSON.stringify({message:"   "})}),configured);
+ assert.equal(r.status,400);
+});
 test("connections requires bearer auth",async()=>{const r=await worker.fetch(new Request("https://worker.test/api/v1/connections"),env);assert.equal(r.status,401)});
 test("invalid bearer token is rejected",async()=>{const r=await worker.fetch(new Request("https://worker.test/api/v1/connections",{headers:{authorization:"Bearer bad"}}),env);assert.equal(r.status,401)});
 test("AI endpoint requires a browser session before checking provider binding",async()=>{const r=await worker.fetch(new Request("https://worker.test/api/v1/ai/plan",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({prompt:"Plan a feature"})}),env);assert.equal(r.status,401)});
@@ -14,10 +69,19 @@ test("browser session endpoint fails closed without a session cookie",async()=>{
  assert.equal(r.status,401);
  assert.equal((await r.json()).authenticated,false);
 });
-test("GitHub browser OAuth start requires provider credentials and encryption key",async()=>{
- const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Ffeat-autobot-login-register.autobot-staging-preview.pages.dev"),env);
+test("GitHub browser OAuth start accepts the canonical dashboard origin",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Fautobot.ocodejs.id.vn"),env);
  assert.equal(r.status,302);
  assert.match(r.headers.get("location"),/github_not_configured/);
+});
+test("GitHub browser OAuth start accepts only the AutoBot Pages project preview origin",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Ffeat-autobot-preview-http-sm.autobot-8wh.pages.dev"),env);
+ assert.equal(r.status,302);
+ assert.match(r.headers.get("location"),/github_not_configured/);
+});
+test("GitHub browser OAuth start rejects unrelated Pages origins",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Frandom-branch.autobot-8wh.pages.dev"),env);
+ assert.equal(r.status,400);
 });
 test("GitLab browser identity endpoints are disabled",async()=>{
  const r=await worker.fetch(new Request("https://worker.test/auth/gitlab/start?return_to=https%3A%2F%2Fpreview.autobot-staging-preview.pages.dev"),env);
@@ -37,23 +101,23 @@ test("GitHub identity OAuth callback stays on the Pages origin for first-party c
  const db={prepare(){return {bind(){return {run:async()=>({meta:{changes:1}})}}}}};
  const key=btoa("12345678901234567890123456789012");
  const configured={...env,DB:db,GITHUB_AUTH_CLIENT_ID:"test-client-id",GITHUB_AUTH_CLIENT_SECRET:"test-client-secret",TOKEN_ENCRYPTION_KEY:key};
- const origin="https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
+ const origin="https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev";
  const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to="+encodeURIComponent(origin),{headers:{origin}}),configured);
  assert.equal(r.status,302);
  const target=new URL(r.headers.get("location"));
- assert.equal(target.searchParams.get("redirect_uri"),origin+"/auth/github/callback");
+ assert.equal(target.searchParams.get("redirect_uri"),"https://autobot.ocodejs.id.vn/auth/github/callback");
  assert.ok(r.headers.get("set-cookie").includes("Path=/auth/github/callback"));
 });
 
 test("custom AutoBot domain uses oauth.autobot.ai callback and allows ask.autobot.ai return",async()=>{
  const db={prepare(){return {bind(){return {run:async()=>({meta:{changes:1}})}}}}};
  const key=btoa("12345678901234567890123456789012");
- const configured={...env,DB:db,DASHBOARD_ORIGIN:"https://feat-autobot-login-register.autobot-staging-preview.pages.dev",GITHUB_AUTH_CLIENT_ID:"test-client-id",GITHUB_AUTH_CLIENT_SECRET:"test-client-secret",TOKEN_ENCRYPTION_KEY:key};
+ const configured={...env,DB:db,DASHBOARD_ORIGIN:"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev",GITHUB_AUTH_CLIENT_ID:"test-client-id",GITHUB_AUTH_CLIENT_SECRET:"test-client-secret",TOKEN_ENCRYPTION_KEY:key};
  const r=await worker.fetch(new Request("https://oauth.autobot.ai/auth/github/start?return_to=https%3A%2F%2Fask.autobot.ai"),configured);
  assert.equal(r.status,302);
  const target=new URL(r.headers.get("location"));
- assert.equal(target.searchParams.get("redirect_uri"),"https://oauth.autobot.ai/oauth/callback/github");
- assert.ok(r.headers.get("set-cookie").includes("Path=/oauth/callback/github"));
+ assert.equal(target.searchParams.get("redirect_uri"),"https://autobot.ocodejs.id.vn/auth/github/callback");
+ assert.ok(r.headers.get("set-cookie").includes("Path=/auth/github/callback"));
 });
 test("dedicated browser OAuth callback route is registered",async()=>{
  const r=await worker.fetch(new Request("https://oauth.autobot.ai/oauth/callback/github"),env);
@@ -172,13 +236,13 @@ test("browser users cannot read another workspace's connection repositories",asy
 
 
 test("browser OAuth rejects unlisted Pages Preview origins",async()=>{
- const origin="https://random-branch.autobot-staging-preview.pages.dev";
+ const origin="https://random-branch.pages.dev";
  const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to="+encodeURIComponent(origin)),env);
  assert.equal(r.status,400);
 });
 
 test("CORS allows only the configured Dashboard and first-party Ask origins",async()=>{
- const allowedOrigin="https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
+ const allowedOrigin="https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev";
  const allowed=await worker.fetch(new Request("https://worker.test/api/health",{headers:{origin:allowedOrigin}}),env);
  assert.equal(allowed.headers.get("access-control-allow-origin"),allowedOrigin);
  const denied=await worker.fetch(new Request("https://worker.test/api/health",{headers:{origin:"https://random-branch.autobot-staging-preview.pages.dev"}}),env);
@@ -249,4 +313,22 @@ test("GitLab provider OAuth requests the API scope required by approved writes",
  const authorization=new URL(body.authorization_url);
  assert.equal(authorization.searchParams.get("scope"),"api");
  assert.equal(authorization.searchParams.get("code_challenge_method"),"S256");
+});
+
+test("Preview deployment status requires a signed-in browser session",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/deployments/preview/status"),env);
+ assert.equal(r.status,401);
+});
+test("Preview deployment execution fails closed when Cloudflare token is not configured",async()=>{
+ const db={prepare(sql){return {bind(){return {first:async()=>({id:"session-1",user_id:"user-1",csrf_token:"csrf-1",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null})}}}}};
+ const configured={...env,DB:db};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/deployments/preview",{method:"POST",headers:{cookie:"autobot_session=preview-session",origin:"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev","x-csrf-token":"csrf-1","content-type":"application/json"},body:JSON.stringify({commit_sha:"a".repeat(40)})}),configured);
+ assert.equal(r.status,503);
+ assert.match((await r.json()).error,/CLOUDFLARE_PAGES_API_TOKEN/);
+});
+test("Preview deployment execution rejects invalid commit SHA before any provider request",async()=>{
+ const db={prepare(sql){return {bind(){return {first:async()=>({id:"session-1",user_id:"user-1",csrf_token:"csrf-1",expires_at:"2099-01-01T00:00:00.000Z",email:"user@example.invalid",display_name:"User",avatar_url:null})}}}}};
+ const configured={...env,DB:db,CLOUDFLARE_PAGES_API_TOKEN:"configured-only-for-test"};
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/deployments/preview",{method:"POST",headers:{cookie:"autobot_session=preview-session",origin:"https://feat-autobot-preview-http-sm.autobot-8wh.pages.dev","x-csrf-token":"csrf-1","content-type":"application/json"},body:JSON.stringify({commit_sha:"invalid"})}),configured);
+ assert.equal(r.status,400);
 });

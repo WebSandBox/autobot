@@ -1,5 +1,7 @@
 import { diagnosticFields } from "./lib/diagnostics.mjs";
 import { compileCallscriptPlan } from "./lib/callscript-plan.mjs";
+import { listIntegrations } from "./lib/integration-registry.mjs";
+import { createV0Chat } from "./lib/v0-platform.mjs";
 
 const P = {
   github: { authorize: "https://github.com/login/oauth/authorize", token: "https://github.com/login/oauth/access_token", api: "https://api.github.com", scopes: "read:user user:email repo" },
@@ -25,7 +27,24 @@ const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
 const SAFE_BRANCH = /^(?![-./])(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
 
 const RUNTIME_CONFIG_KEYS = new Set(["GITHUB_AUTH_CLIENT_ID","GITHUB_AUTH_CLIENT_SECRET","TOKEN_ENCRYPTION_KEY","DASHBOARD_ORIGIN","WORKER_ORIGIN"]);
-const DEFAULT_DASHBOARD_ORIGIN="https://feat-autobot-login-register.autobot-staging-preview.pages.dev";
+const CANONICAL_DASHBOARD_ORIGIN="https://autobot.ocodejs.id.vn";
+const DEFAULT_DASHBOARD_ORIGIN=CANONICAL_DASHBOARD_ORIGIN;
+function isAutoBotCallbackOrigin(origin) {
+  try {
+    const candidate=new URL(origin);
+    if(candidate.protocol!=="https:"||candidate.origin!==origin)return false;
+    const host=candidate.hostname;
+    return candidate.origin===CANONICAL_DASHBOARD_ORIGIN||host==="feat-autobot-preview-http-sm.autobot-8wh.pages.dev"||/^[a-f0-9]{8}\.autobot-8wh\.pages\.dev$/.test(host);
+  } catch { return false; }
+}
+function isAllowedDashboardOrigin(origin) {
+  return isAutoBotCallbackOrigin(origin)||origin==="https://ask.autobot.ai";
+}
+function dashboardCallbackOrigin(req) {
+  const forwardedHost=(req.headers.get("x-forwarded-host")||"").split(":")[0].toLowerCase();
+  const forwardedOrigin=forwardedHost?"https://"+forwardedHost:"";
+  return isAutoBotCallbackOrigin(forwardedOrigin)?forwardedOrigin:CANONICAL_DASHBOARD_ORIGIN;
+}
 async function runtimeVaultKey(env) {
   if(!env.AUTOBOT_API_TOKEN)throw Error("Runtime vault root key is unavailable");
   const material=await crypto.subtle.importKey("raw",enc(env.AUTOBOT_API_TOKEN),"HKDF",false,["deriveKey"]);
@@ -66,7 +85,7 @@ async function saveRuntimeValues(env,values) {
 }
 function validAdminOrigin(req,env) {
   const origin=req.headers.get("origin");
-  return !origin||origin===(env.DASHBOARD_ORIGIN||DEFAULT_DASHBOARD_ORIGIN)||origin==="https://ask.autobot.ai";
+  return !origin||isAllowedDashboardOrigin(origin);
 }
 
 const ADMIN_SESSION_COOKIE="autobot_admin_session";
@@ -97,7 +116,7 @@ async function adminAuthorized(req,env) {
 }
 
 const ws = env => env.AUTOBOT_WORKSPACE_ID || "staging-default";
-const callback = async (p,env) => `${(await getRuntimeValue(env,"WORKER_ORIGIN")) || "https://websandbox-autobot-staging.websandbox-autobot-staging.workers.dev"}/oauth/${p}/callback`;
+const callback = async (p,env,req) => `${dashboardCallbackOrigin(req)}/oauth/${p}/callback`;
 async function aesKey(env) {
   const configured=await getRuntimeValue(env,"TOKEN_ENCRYPTION_KEY");
   if(!configured)throw Error("Encryption key missing");
@@ -124,12 +143,12 @@ async function api(p,path,token,init={}) {
   if(!r.ok)throw Error(`Provider API HTTP ${r.status}`);
   return r.status===204?null:r.json();
 }
-async function startOAuth(p,env,workspaceId) {
+async function startOAuth(p,env,workspaceId,req) {
   if(!P[p])return err("Unsupported provider",404);
   const client=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID");
   if(!client)return err("OAuth client is not configured",503);
   const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
-  const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=await callback(p,env);
+  const v=await encrypt(verifier,env), id=crypto.randomUUID(), redirect=await callback(p,env,req);
   const expires=new Date(Date.now()+600000).toISOString();
   await env.DB.prepare("INSERT INTO oauth_sessions (id,provider,workspace_id,state_hash,pkce_verifier_ciphertext,pkce_verifier_iv,redirect_uri,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
     .bind(id,p,workspaceId,await digest(state),v.ciphertext,v.iv,redirect,stamp(),expires).run();
@@ -142,7 +161,7 @@ async function finishOAuth(req,env,p) {
   if(u.searchParams.has("error"))return err("OAuth authorization denied",401);
   if(!code||!state)return err("Missing OAuth code or state");
   const s=await env.DB.prepare("SELECT * FROM oauth_sessions WHERE provider=? AND state_hash=? AND consumed_at IS NULL").bind(p,await digest(state)).first();
-  if(!s||s.expires_at<=stamp()||s.redirect_uri!==await callback(p,env))return err("Invalid, expired, or replayed OAuth state",400);
+  if(!s||s.expires_at<=stamp()||s.redirect_uri!==await callback(p,env,req))return err("Invalid, expired, or replayed OAuth state",400);
   const used=await env.DB.prepare("UPDATE oauth_sessions SET consumed_at=? WHERE id=? AND consumed_at IS NULL").bind(stamp(),s.id).run();
   if(!used.meta?.changes)return err("OAuth state already consumed",409);
   const clientId=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID"), secret=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_SECRET":"GITLAB_AUTH_CLIENT_SECRET");
@@ -173,13 +192,13 @@ const sessionCookie = (value,maxAge=604800,shareDomain=false) => `autobot_sessio
 const sharesAutoBotCookie = req => ["oauth.autobot.ai","ask.autobot.ai"].includes((req.headers.get("x-forwarded-host")||new URL(req.url).hostname).split(":")[0]);
 async function authStart(req,env,p) {
   if(!P[p])return err("Unsupported provider",404);
-  const configuredDashboard=(await getRuntimeValue(env,"DASHBOARD_ORIGIN"))||DEFAULT_DASHBOARD_ORIGIN;
+  const configuredDashboard=CANONICAL_DASHBOARD_ORIGIN;
   const returnOrigin=new URL(req.url).searchParams.get("return_to")||configuredDashboard;
   let safeOrigin="";
   try {
     const candidate=new URL(returnOrigin);
-    const allowedOrigin=candidate.origin===new URL(configuredDashboard).origin || candidate.origin==="https://ask.autobot.ai";
-    if(candidate.protocol==="https:" && allowedOrigin)safeOrigin=candidate.origin;
+    const allowedOrigin=isAllowedDashboardOrigin(candidate.origin);
+    if(allowedOrigin)safeOrigin=candidate.origin;
   } catch {}
   if(!safeOrigin)return err("A valid AutoBot staging return origin is required",400);
   const client=await getRuntimeValue(env,p==="github"?"GITHUB_AUTH_CLIENT_ID":"GITLAB_AUTH_CLIENT_ID");
@@ -190,9 +209,10 @@ async function authStart(req,env,p) {
   if(!env.DB)return Response.redirect(safeOrigin+"/login/?error=auth_database_unavailable",302);
   const state=b64(rand(32)), verifier=b64(rand(48)), challenge=b64(await crypto.subtle.digest("SHA-256",enc(verifier)));
   const v=await encrypt(verifier,env), id=crypto.randomUUID();
-  const customOAuthHost=new URL(req.url).hostname==="oauth.autobot.ai";
-  const callbackPath=customOAuthHost?`/oauth/callback/${p}` : `/auth/${p}/callback`;
-  const redirect=customOAuthHost?`https://oauth.autobot.ai${callbackPath}` : `${safeOrigin}${callbackPath}`;
+  const callbackPath=`/auth/${p}/callback`;
+  const callbackOrigin=dashboardCallbackOrigin(req);
+  
+  const redirect=`${new URL(callbackOrigin).origin}${callbackPath}`;
   const expires=new Date(Date.now()+600000).toISOString();
   await env.DB.prepare("INSERT INTO auth_oauth_states (id,provider,state_hash,verifier_ciphertext,verifier_iv,redirect_uri,return_origin,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?)")
     .bind(id,p,await digest(state),v.ciphertext,v.iv,redirect,safeOrigin,stamp(),expires).run();
@@ -382,6 +402,89 @@ async function route(req,env) {
   if(!apiAuthorized&&!userSession)return err("Unauthorized",401);
   const workspaceId=userSession?`user:${userSession.user_id}`:ws(env);
   if(userSession&&!["GET","HEAD","OPTIONS"].includes(method)&&req.headers.get("x-csrf-token")!==userSession.csrf_token)return err("CSRF validation failed",403);
+  if(path==="/api/v1/integrations"&&method==="GET"){
+    const integrations=listIntegrations().map(item=>{
+      const credentials=item.credentialNames.map(name=>({name,configured:typeof env[name]==="string"&&env[name].length>0}));
+      const missing=credentials.filter(item=>!item.configured).map(item=>item.name);
+      const hasAdapter=item.status==="adapter-ready";
+      const blocked=item.status==="disabled-until-approved";
+      return {
+        ...item,
+        credentials,
+        credentialsReady:missing.length===0,
+        missingCredentials:missing,
+        enabled:false,
+        canToggle:false,
+        connectionStatus:blocked?"disabled":hasAdapter?(missing.length?"needs-credentials":"available"):"adapter-required",
+      };
+    });
+    return json({version:1,integrations});
+  }
+  if(path==="/api/v1/v0/chats"&&method==="POST"){
+    if(!userSession)return err("A signed-in browser session is required",403);
+    const apiKey=env.V0_API_KEY;
+    if(typeof apiKey!=="string"||!apiKey)return err("V0_API_KEY is not configured",503);
+    let body;
+    try{body=await req.json();}catch{return err("Invalid JSON request body");}
+    const message=String(body?.message||"").trim();
+    if(!message||message.length>8000)return err("Message is required; maximum 8,000 characters");
+    try{
+      const created=await createV0Chat({apiKey,message});
+      return json({created:true,provider:"v0",chatId:created.chatId,previewUrl:created.previewUrl});
+    }catch{
+      return err("v0 API request failed; verify V0_API_KEY and v0 account access",502);
+    }
+  }
+  if(path==="/api/v1/deployments/preview/status"&&method==="GET"){
+    if(!userSession)return err("A signed-in browser session is required",401);
+    const branch="feat/autobot-preview-http-smoke-0001";
+    const headers={accept:"application/vnd.github+json","x-github-api-version":"2022-11-28","user-agent":"WebSandBox-AutoBot"};
+    const branchResponse=await fetch("https://api.github.com/repos/WebSandBox/autobot/branches/"+encodeURIComponent(branch),{headers});
+    if(!branchResponse.ok)return err("Unable to verify the Preview branch with GitHub",502);
+    const branchData=await branchResponse.json(),commitSha=String(branchData.commit?.sha||"");
+    if(!/^[a-f0-9]{40}$/i.test(commitSha))return err("GitHub returned an invalid branch commit SHA",502);
+    const checksResponse=await fetch("https://api.github.com/repos/WebSandBox/autobot/commits/"+commitSha+"/check-runs",{headers});
+    if(!checksResponse.ok)return err("Unable to verify GitHub CI checks",502);
+    const checksData=await checksResponse.json(),checks=Array.isArray(checksData.check_runs)?checksData.check_runs:[];
+    const required=["PSScriptAnalyzer","build","worker-tests"];
+    const requiredChecks=required.map(name=>{
+      const check=checks.find(item=>item.name===name);
+      return {name,status:check?.status||"missing",conclusion:check?.conclusion||null};
+    });
+    const ciPassed=requiredChecks.every(check=>check.status==="completed"&&check.conclusion==="success");
+    return json({environment:"preview",branch,commit_sha:commitSha,commit_message:String(branchData.commit?.commit?.message||"").split("\n")[0],checks:requiredChecks,ci_passed:ciPassed,deploy_available:Boolean(env.CLOUDFLARE_PAGES_API_TOKEN),production_enabled:false});
+  }
+  if(path==="/api/v1/deployments/preview"&&method==="POST"){
+    if(!userSession)return err("A signed-in browser session is required",401);
+    if(!env.CLOUDFLARE_PAGES_API_TOKEN)return err("Preview deployment is not configured: CLOUDFLARE_PAGES_API_TOKEN is missing from the Worker secret store",503);
+    let body;try{body=await req.json();}catch{return err("Valid JSON body required",400,"INVALID_JSON");}
+    const commitSha=String(body?.commit_sha||"").trim();
+    if(!/^[a-f0-9]{40}$/i.test(commitSha))return err("A full 40-character commit SHA is required",400);
+    const branch="feat/autobot-preview-http-smoke-0001";
+    const ghHeaders={accept:"application/vnd.github+json","x-github-api-version":"2022-11-28","user-agent":"WebSandBox-AutoBot"};
+    const branchResponse=await fetch("https://api.github.com/repos/WebSandBox/autobot/branches/"+encodeURIComponent(branch),{headers:ghHeaders});
+    if(!branchResponse.ok)return err("Unable to verify the Preview branch with GitHub",502);
+    const branchData=await branchResponse.json(),headSha=String(branchData.commit?.sha||"");
+    if(headSha!==commitSha)return err("Commit SHA is no longer the Preview branch HEAD; refresh CI status and try again",409);
+    const checksResponse=await fetch("https://api.github.com/repos/WebSandBox/autobot/commits/"+commitSha+"/check-runs",{headers:ghHeaders});
+    if(!checksResponse.ok)return err("Unable to verify GitHub CI checks",502);
+    const checksData=await checksResponse.json(),checks=Array.isArray(checksData.check_runs)?checksData.check_runs:[];
+    const required=["PSScriptAnalyzer","build","worker-tests"];
+    const requiredChecks=required.map(name=>checks.find(item=>item.name===name));
+    if(requiredChecks.some(check=>!check||check.status!=="completed"||check.conclusion!=="success"))return err("Required CI checks are not all successful; no deployment was requested",409);
+    const form=new FormData();
+    form.set("branch",branch);
+    form.set("commit_hash",commitSha);
+    form.set("commit_dirty","false");
+    form.set("commit_message",String(branchData.commit?.commit?.message||"AutoBot Preview deployment").split("\n")[0].slice(0,200));
+    const accountId=env.CLOUDFLARE_ACCOUNT_ID||"a5dceea69760dfd41a3e906bd598a219";
+    const response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+accountId+"/pages/projects/autobot/deployments",{method:"POST",headers:{authorization:"Bearer "+env.CLOUDFLARE_PAGES_API_TOKEN},body:form});
+    const result=await response.json().catch(()=>({success:false}));
+    if(!response.ok||result.success!==true)return err("Cloudflare rejected the Preview deployment request",502);
+    const deployment=result.result||{};
+    console.log(JSON.stringify({event:"preview_deployment_created",actor:userSession.user_id,branch,commit_sha:commitSha,deployment_id:deployment.id||null,environment:"preview",at:stamp()}));
+    return json({created:true,environment:"preview",branch,commit_sha:commitSha,deployment_id:deployment.id||null,url:deployment.url||null});
+  }
   // Callscript-inspired Code Mode: validate an inert plan only; never execute tools here.
   if(path==="/api/v1/code/plan"&&method==="POST"){
     let body;
@@ -394,7 +497,7 @@ async function route(req,env) {
     return json({status:"plan_only",plan_sha256:planSha256,plan:compiled.plan,limits:compiled.limits});
   }
   const start=path.match(/^\/api\/v1\/oauth\/(github|gitlab)\/start$/);
-  if(start&&method==="POST")return startOAuth(start[1],env,workspaceId);
+  if(start&&method==="POST")return startOAuth(start[1],env,workspaceId,req);
   if(path==="/api/v1/connections"&&method==="GET"){
     const r=await env.DB.prepare("SELECT id,provider,provider_username,scopes,created_at,token_expires_at FROM provider_connections WHERE workspace_id=? AND revoked_at IS NULL ORDER BY created_at DESC").bind(workspaceId).all();
     return json({connections:r.results||[]});
@@ -657,7 +760,7 @@ async function route(req,env) {
   return err("Not found",404);
 }
 export default { async fetch(req,env) {
-  const origin=req.headers.get("origin")||"", allowed=origin===(env.DASHBOARD_ORIGIN||DEFAULT_DASHBOARD_ORIGIN)||origin==="https://ask.autobot.ai";
+  const origin=req.headers.get("origin")||"", allowed=isAllowedDashboardOrigin(origin,env.DASHBOARD_ORIGIN||DEFAULT_DASHBOARD_ORIGIN);
   const headers=new Headers();
   if(allowed){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-methods","GET,POST,DELETE,OPTIONS");headers.set("access-control-allow-headers","authorization,content-type,x-csrf-token");headers.set("access-control-allow-credentials","true");headers.set("vary","Origin");}
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers});

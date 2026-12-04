@@ -342,7 +342,6 @@ async function route(req,env) {
   const browserCb=path.match(/^\/oauth\/callback\/(github|gitlab)$/);
   if(browserCb&&method==="GET")return authCallback(req,env,browserCb[1]);
   if((path==="/health"||path==="/api/health")&&method==="GET")return json({ok:true,service:"autobot-cloud-api-preview"});
-  if(path==="/api/v1/integrations"&&method==="GET")return json({version:1,integrations:listIntegrations()});
   const authStartMatch=path.match(/^\/auth\/(github)\/start$/);
   const authCallbackMatch=path.match(/^\/auth\/(github)\/callback$/);
   if(authStartMatch&&method==="GET")return authStart(req,env,authStartMatch[1]);
@@ -402,6 +401,7 @@ async function route(req,env) {
   if(!apiAuthorized&&!userSession)return err("Unauthorized",401);
   const workspaceId=userSession?`user:${userSession.user_id}`:ws(env);
   if(userSession&&!["GET","HEAD","OPTIONS"].includes(method)&&req.headers.get("x-csrf-token")!==userSession.csrf_token)return err("CSRF validation failed",403);
+  if(path==="/api/v1/integrations"&&method==="GET")return json({version:1,integrations:listIntegrations()});
   if(path==="/api/v1/deployments/preview/status"&&method==="GET"){
     if(!userSession)return err("A signed-in browser session is required",401);
     const branch="feat/autobot-preview-http-smoke-0001";

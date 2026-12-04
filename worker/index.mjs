@@ -2,6 +2,7 @@ import { diagnosticFields } from "./lib/diagnostics.mjs";
 import { compileCallscriptPlan } from "./lib/callscript-plan.mjs";
 import { listIntegrations } from "./lib/integration-registry.mjs";
 import { createV0Chat } from "./lib/v0-platform.mjs";
+import { verifyGitHubActionsOidc } from "./lib/github-oidc.mjs";
 
 const P = {
   github: { authorize: "https://github.com/login/oauth/authorize", token: "https://github.com/login/oauth/access_token", api: "https://api.github.com", scopes: "read:user user:email repo" },
@@ -760,6 +761,30 @@ async function route(req,env) {
   return err("Not found",404);
 }
 export default { async fetch(req,env) {
+  const requestUrl=new URL(req.url);
+  if(requestUrl.pathname==="/api/v1/v0/smoke"){
+    if(req.method!=="POST")return err("Method not allowed",405);
+    const authorization=req.headers.get("authorization")||"";
+    const match=authorization.match(/^Bearer ([A-Za-z0-9._-]+)$/);
+    if(!match)return err("GitHub Actions OIDC token required",401);
+    let identity;
+    try{identity=await verifyGitHubActionsOidc(match[1]);}
+    catch{return err("GitHub Actions identity is not authorized for this Preview smoke test",401);}
+    if(!env.V0_API_KEY)return err("v0 provider is not configured",503);
+    const message=[
+      "Create a minimal responsive developer dashboard interface.",
+      "Use a pure black background, square corners, thin #262626 borders,",
+      "white primary button, Geist-like typography, and a compact mobile layout.",
+      "Keep the page static and do not connect external services."
+    ].join(" ");
+    try{
+      const created=await createV0Chat({apiKey:env.V0_API_KEY,message});
+      console.log(JSON.stringify({event:"v0_preview_smoke_created",run_id:identity.run_id,repository:identity.repository,at:stamp()}));
+      return json({created:true,provider:"v0",chatId:created.chatId,previewUrl:created.previewUrl});
+    }catch{
+      return err("v0 Preview smoke request failed; inspect provider status before any retry",502);
+    }
+  }
   const origin=req.headers.get("origin")||"", allowed=isAllowedDashboardOrigin(origin,env.DASHBOARD_ORIGIN||DEFAULT_DASHBOARD_ORIGIN);
   const headers=new Headers();
   if(allowed){headers.set("access-control-allow-origin",origin);headers.set("access-control-allow-methods","GET,POST,DELETE,OPTIONS");headers.set("access-control-allow-headers","authorization,content-type,x-csrf-token");headers.set("access-control-allow-credentials","true");headers.set("vary","Origin");}

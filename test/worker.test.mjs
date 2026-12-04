@@ -42,6 +42,18 @@ test("v0 integration never exposes its API key in the catalog",async()=>{
  assert.equal(v0.credentials.find(item=>item.name==="V0_API_KEY").configured,true);
  assert.equal(JSON.stringify(body).includes("v0-test-secret-must-not-leak"),false);
 });
+test("v0 OIDC smoke endpoint rejects unauthenticated public requests",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/v0/smoke",{method:"POST"}),{...env,V0_API_KEY:"configured"});
+ assert.equal(r.status,401);
+});
+test("v0 OIDC smoke endpoint does not accept the ordinary AutoBot service bearer token",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/v0/smoke",{method:"POST",headers:{authorization:"Bearer test-token"}}),{...env,V0_API_KEY:"configured"});
+ assert.equal(r.status,401);
+});
+test("v0 OIDC smoke endpoint is POST-only",async()=>{
+ const r=await worker.fetch(new Request("https://worker.test/api/v1/v0/smoke"),env);
+ assert.equal(r.status,405);
+});
 test("v0 chat creation rejects service bearer tokens to prevent unattended billable calls",async()=>{
  const r=await worker.fetch(new Request("https://worker.test/api/v1/v0/chats",{method:"POST",headers:{authorization:"Bearer test-token","content-type":"application/json"},body:JSON.stringify({message:"Build a landing page"})}),{...env,V0_API_KEY:"configured"});
  assert.equal(r.status,403);

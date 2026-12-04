@@ -393,7 +393,7 @@ async function route(req,env) {
     const checksResponse=await fetch("https://api.github.com/repos/WebSandBox/autobot/commits/"+commitSha+"/check-runs",{headers});
     if(!checksResponse.ok)return err("Unable to verify GitHub CI checks",502);
     const checksData=await checksResponse.json(),checks=Array.isArray(checksData.check_runs)?checksData.check_runs:[];
-    const required=["PSScriptAnalyzer","Proof HTML"];
+    const required=["PSScriptAnalyzer","build","worker-tests"];
     const requiredChecks=required.map(name=>{
       const check=checks.find(item=>item.name===name);
       return {name,status:check?.status||"missing",conclusion:check?.conclusion||null};
@@ -416,7 +416,7 @@ async function route(req,env) {
     const checksResponse=await fetch("https://api.github.com/repos/WebSandBox/autobot/commits/"+commitSha+"/check-runs",{headers:ghHeaders});
     if(!checksResponse.ok)return err("Unable to verify GitHub CI checks",502);
     const checksData=await checksResponse.json(),checks=Array.isArray(checksData.check_runs)?checksData.check_runs:[];
-    const required=["PSScriptAnalyzer","Proof HTML"];
+    const required=["PSScriptAnalyzer","build","worker-tests"];
     const requiredChecks=required.map(name=>checks.find(item=>item.name===name));
     if(requiredChecks.some(check=>!check||check.status!=="completed"||check.conclusion!=="success"))return err("Required CI checks are not all successful; no deployment was requested",409);
     const form=new FormData();

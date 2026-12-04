@@ -20,12 +20,12 @@ test("GitHub browser OAuth start accepts the canonical dashboard origin",async()
  assert.match(r.headers.get("location"),/github_not_configured/);
 });
 test("GitHub browser OAuth start accepts only the AutoBot Pages project preview origin",async()=>{
- const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Ffeat-autobot-preview-http-smoke-0001.autobot-8wh.pages.dev"),env);
+ const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Ffeat-autobot-preview-http-sm.autobot-8wh.pages.dev"),env);
  assert.equal(r.status,302);
  assert.match(r.headers.get("location"),/github_not_configured/);
 });
 test("GitHub browser OAuth start rejects unrelated Pages origins",async()=>{
- const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Fevil.pages.dev"),env);
+ const r=await worker.fetch(new Request("https://worker.test/auth/github/start?return_to=https%3A%2F%2Frandom-branch.autobot-8wh.pages.dev"),env);
  assert.equal(r.status,400);
 });
 test("GitLab browser identity endpoints are disabled",async()=>{
